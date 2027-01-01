@@ -4,6 +4,8 @@ import type { AppDependencies } from './app.ts';
 import { orgEndpoints, userEndpoints } from './lib/endpoint.ts';
 import { requireOrg } from './middleware/require-org.ts';
 import { createRequireUser } from './middleware/require-user.ts';
+import { addProposalRoutes } from './modules/approvals/proposal.routes.ts';
+import { addAuditRoutes } from './modules/audit/audit.routes.ts';
 import { addEventRoutes } from './modules/events/event.routes.ts';
 import { addMemberRoutes } from './modules/organizations/member.routes.ts';
 import {
@@ -12,6 +14,7 @@ import {
 } from './modules/organizations/organization.routes.ts';
 import { addPersonRoutes } from './modules/people/person.routes.ts';
 import { addScheduleRoutes } from './modules/schedule/schedule.routes.ts';
+import { addStopRoutes } from './modules/stop-switch/stop-switch.routes.ts';
 import { getMe } from './modules/users/user.service.ts';
 
 const MINUTE_MS = 60_000;
@@ -43,5 +46,8 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addPersonRoutes(org);
   addEventRoutes(org);
   addScheduleRoutes(org);
+  addProposalRoutes(org);
+  addStopRoutes(org);
+  addAuditRoutes(org);
   return router;
 }

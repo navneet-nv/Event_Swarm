@@ -47,7 +47,7 @@ describe('a room at one time', () => {
     // The same clock time, but two hours later in the world
     [
       'at the same clock time elsewhere',
-      { startsAt: '2027-03-01T09:00:00+03:30', endsAt: '2027-03-01T10:00:00+03:30' },
+      { startsAt: '2035-03-01T09:00:00+03:30', endsAt: '2035-03-01T10:00:00+03:30' },
     ],
   ])('is free %s', async (_label, session) => {
     expect((await add(session)).status).toBe(201);

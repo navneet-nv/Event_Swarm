@@ -13,7 +13,9 @@ Plan and run an event from one place. This is version 2, built from scratch. The
 - Every change to a schedule is a numbered version that can be compared and restored
 - Invite people with a link that works once, for 7 days, and only for the address it was made for
 - Six roles, checked on every request. Nobody can see or even detect another organisation's data
-- An audit log entry for every change
+- Proposals: an action is suggested, a person approves exactly that content, and only then it is carried out
+- A stop switch for each organisation, and one for all: `pnpm --filter api stop-switch on`
+- An audit log entry for every change, and a daily hash that shows if somebody changed the log
 
 Messages, tickets, payments and the AI assistant are not built yet.
 

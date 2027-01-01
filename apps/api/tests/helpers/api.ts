@@ -1,9 +1,11 @@
 import type {
+  CreateProposal,
   CreatedInvitation,
   Event,
   Me,
   Organization,
   Person,
+  Proposal,
   Role,
   Room,
   Session,
@@ -31,13 +33,13 @@ export function as(app: Express, user: string) {
 export const EVENT = {
   name: 'Demo Fest',
   timezone: 'Asia/Kolkata',
-  startsAt: '2027-03-01T09:00:00+05:30',
-  endsAt: '2027-03-03T18:00:00+05:30',
+  startsAt: '2035-03-01T09:00:00+05:30',
+  endsAt: '2035-03-03T18:00:00+05:30',
 };
 /** A session on the first day, in Indian time. */
 export const at = (start: string, end: string) => ({
-  startsAt: `2027-03-01T${start}:00+05:30`,
-  endsAt: `2027-03-01T${end}:00+05:30`,
+  startsAt: `2035-03-01T${start}:00+05:30`,
+  endsAt: `2035-03-01T${end}:00+05:30`,
 });
 
 /** The test sign-in gives everybody a verified address of this form. */
@@ -85,8 +87,21 @@ export async function makeWorld(app: Express, user: string) {
 }
 export type World = Awaited<ReturnType<typeof makeWorld>>;
 
+/** A proposal to move the keynote by one hour. */
+export const moveKeynote = ({ event, session }: World): CreateProposal => ({
+  eventId: event.id,
+  action: {
+    kind: 'schedule.apply_changes',
+    scheduleVersion: event.scheduleVersion,
+    changes: [{ do: 'change', sessionId: session.id, set: at('10:00', '11:00') }],
+  },
+  reason: 'The speaker is late',
+});
+export const makeProposal = (world: World) =>
+  world.make<Proposal>(`/orgs/${world.org.id}/proposals`, moveKeynote(world));
+
 /** For every route inside an organisation that takes one: a body that is accepted. */
-export const BODIES: Record<string, object> = {
+export const bodiesFor = (world: World, { hash, action }: Proposal): Record<string, object> => ({
   'patch /members/:userId': { role: 'viewer', version: 1 },
   'post /invitations': { email: 'new@example.test', role: 'viewer' },
   'post /people': { name: 'New person' },
@@ -98,4 +113,8 @@ export const BODIES: Record<string, object> = {
   'post /events/:eventId/sessions': { title: 'Stolen', ...at('11:00', '12:00') },
   'patch /events/:eventId/sessions/:sessionId': { title: 'Stolen', version: 1 },
   'post /events/:eventId/schedule/versions/:number/restore': { scheduleVersion: 1 },
-};
+  'post /proposals': moveKeynote(world),
+  'post /proposals/:proposalId/approve': { hash },
+  'post /proposals/:proposalId/reject': { reason: 'Not now' },
+  'post /proposals/:proposalId/replace': { action, reason: 'Better' },
+});

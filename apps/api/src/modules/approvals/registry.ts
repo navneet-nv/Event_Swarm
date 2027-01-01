@@ -1,0 +1,51 @@
+import type { Action, Permission, Preview } from '@elswarm/shared';
+import type { ClientSession } from 'mongoose';
+import type { OrgContext } from '../../middleware/require-org.ts';
+import * as events from '../events/event.repo.ts';
+import { applyChanges, previewChanges } from '../schedule/schedule.service.ts';
+
+type Kind<A extends Action, P extends Preview> = {
+  /** Who may approve it. */
+  approve: Permission;
+  /**
+   * Shows exactly what would happen, and throws an AppError if it is not allowed or not possible.
+   * Nothing may change.
+   */
+  preview: (org: OrgContext, eventId: string, action: A) => Promise<P>;
+  /** True when the data it was made for has changed since. */
+  isOutdated: (
+    organizationId: string,
+    eventId: string,
+    action: A,
+    session?: ClientSession,
+  ) => Promise<boolean>;
+  /**
+   * Does it, with the same checks as the preview. Everything has to be in this transaction: together
+   * with the new state of the proposal it happens once or not at all.
+   */
+  carryOut: (org: OrgContext, eventId: string, action: A, session: ClientSession) => Promise<void>;
+};
+
+type Registry = {
+  [K in Action['kind']]: Kind<Extract<Action, { kind: K }>, Extract<Preview, { kind: K }>>;
+};
+
+/** Everything that can be proposed. A new kind needs a payload in packages/shared and an entry here. */
+const REGISTRY: Registry = {
+  'schedule.apply_changes': {
+    approve: 'messages:approve',
+    preview: async (org, eventId, action) => ({
+      kind: action.kind,
+      changes: await previewChanges(org, eventId, action),
+    }),
+    isOutdated: async (organizationId, eventId, action, session) => {
+      const event = await events.findEvent(organizationId, eventId, session);
+      return event?.scheduleVersion !== action.scheduleVersion;
+    },
+    carryOut: async (org, eventId, action, session) => {
+      await applyChanges(org, eventId, action, session);
+    },
+  },
+};
+
+export const kindOf = (action: Action) => REGISTRY[action.kind];

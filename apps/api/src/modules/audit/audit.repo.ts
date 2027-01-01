@@ -1,5 +1,6 @@
 import type { ClientSession } from 'mongoose';
-import { AuditModel } from './audit.model.ts';
+import { startingAfter, type Page } from '../../lib/page.ts';
+import { AuditModel, type AuditDoc } from './audit.model.ts';
 
 type Entry = {
   organizationId: string;
@@ -12,6 +13,22 @@ type Entry = {
 /** Needs the transaction of the change it describes, so neither can exist without the other. */
 export async function append(entry: Entry, session: ClientSession): Promise<void> {
   await AuditModel.create([entry], { session });
+}
+
+/** Newest first. */
+export async function list(
+  organizationId: string,
+  subjectId: string | undefined,
+  page: Page,
+): Promise<AuditDoc[]> {
+  return AuditModel.find({
+    organizationId,
+    ...(subjectId && { subjectId }),
+    ...startingAfter<AuditDoc>('at', page.after, 'down'),
+  })
+    .sort({ at: -1, _id: -1 })
+    .limit(page.limit)
+    .lean<AuditDoc[]>();
 }
 
 /** The usual case: somebody in an organisation changed one thing. */

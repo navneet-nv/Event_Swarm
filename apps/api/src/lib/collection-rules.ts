@@ -1,4 +1,11 @@
 import mongoose from 'mongoose';
+import { NEEDS_APPROVAL, TRANSITIONS } from '../modules/approvals/proposal.model.ts';
+
+/** Every step that a proposal may take, such as "pending approved". */
+const STEPS = Object.entries(TRANSITIONS).flatMap(([from, list]) =>
+  list.map((to) => `${from} ${to}`),
+);
+const stateAt = (n: unknown) => ({ $arrayElemAt: ['$history.status', n] });
 
 /** Kept by MongoDB itself, whoever writes: our code, a script or somebody in the Atlas website. */
 const RULES: Record<string, Record<string, unknown>> = {
@@ -21,6 +28,38 @@ const RULES: Record<string, Record<string, unknown>> = {
     tokenHash: { $regex: '^[0-9a-f]{64}$' },
     status: { $in: ['open', 'accepted', 'revoked'] },
   },
+  // Its history has to be a way that exists, and only a person can have approved it
+  Proposal: {
+    $and: [
+      { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
+      { hash: { $regex: '^[0-9a-f]{64}$' } },
+      { $expr: { $eq: [stateAt(0), 'pending'] } },
+      { $expr: { $eq: [stateAt(-1), '$status'] } },
+      {
+        $expr: {
+          $allElementsTrue: {
+            $map: {
+              input: { $range: [1, { $size: '$history' }] },
+              as: 'n',
+              in: {
+                $in: [
+                  { $concat: [stateAt({ $subtract: ['$$n', 1] }), ' ', stateAt('$$n')] },
+                  STEPS,
+                ],
+              },
+            },
+          },
+        },
+      },
+      {
+        $or: [
+          { status: { $nin: [...NEEDS_APPROVAL] } },
+          { approvedBy: { $type: 'objectId' }, $expr: { $eq: ['$approvedHash', '$hash'] } },
+        ],
+      },
+    ],
+  },
+  AuditSeal: { hash: { $regex: '^[0-9a-f]{64}$' } },
   AuditEntry: { organizationId: { $type: 'objectId' }, actor: { $type: 'string' } },
 };
 

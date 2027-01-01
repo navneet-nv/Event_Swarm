@@ -15,3 +15,11 @@ export const OrganizationSchema = z.strictObject({
 });
 export type Organization = z.infer<typeof OrganizationSchema>;
 export const OrganizationListSchema = z.strictObject({ data: z.array(OrganizationSchema) });
+
+/** While one of them is true, nothing that was approved is carried out. */
+export const StopStateSchema = z.strictObject({
+  organization: z.boolean(),
+  /** Set by whoever runs EL Swarm, for all organisations. */
+  everywhere: z.boolean(),
+});
+export type StopState = z.infer<typeof StopStateSchema>;

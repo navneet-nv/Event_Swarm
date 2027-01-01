@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:sync-indexes": "node --env-file-if-exists=.env src/scripts/sync-indexes.ts",
-    "contract": "node src/scripts/contract.ts"
+    "contract": "node src/scripts/contract.ts",
+    "stop-switch": "node --env-file-if-exists=.env src/scripts/stop-switch.ts",
+    "check-audit": "node --env-file-if-exists=.env src/scripts/check-audit.ts"
   },
   "dependencies": {
     "@clerk/express": "^2.1.112",

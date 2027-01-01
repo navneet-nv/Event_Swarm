@@ -1,13 +1,16 @@
 import type {
+  ApplyChanges,
   CreateSession,
   PageQuery,
   ScheduleDiff,
   ScheduleVersion,
   Session,
+  SessionChanges,
+  SessionContent as ShownContent,
   UpdateSession,
 } from '@elswarm/shared';
 import { Types, type ClientSession } from 'mongoose';
-import { inTransaction } from '../../lib/db.ts';
+import { dryRun, inTransaction } from '../../lib/db.ts';
 import { badRequest, changedByOthers, conflict, notFound } from '../../lib/errors.ts';
 import { readPage } from '../../lib/page.ts';
 import type { OrgContext } from '../../middleware/require-org.ts';
@@ -125,64 +128,80 @@ type Work<T> = (tx: {
   note: (before: SessionDoc | null, after: SessionDoc | null) => void;
 }) => Promise<T>;
 
-/** One numbered change to the schedule. */
-async function changeSchedule<T>(
+type Options = { expected?: number; restoredFrom?: number };
+
+/** One numbered change to the schedule, as a part of a transaction that does more. */
+async function changeScheduleIn<T>(
+  session: ClientSession,
   org: OrgContext,
   eventId: string,
   work: Work<T>,
-  options: { expected?: number; restoredFrom?: number } = {},
+  options: Options = {},
 ): Promise<T> {
-  return inTransaction(async (session) => {
-    const event = await events.lockSchedule(org.id, eventId, session, options.expected);
-    if (!event) {
-      if (await events.findEvent(org.id, eventId, session)) throw changedByOthers();
-      throw notFound();
-    }
-    const changes: Change[] = [];
-    const scope = { organizationId: org.id, eventId };
-    const result = await work({
-      scope,
-      session,
-      event,
-      note: (before, after) => {
-        const sessionId = (after ?? before)?._id;
-        if (!sessionId) return;
-        changes.push({
-          sessionId,
-          before: before && sessions.toSnapshot(before),
-          after: after && sessions.toSnapshot(after),
-        });
-      },
-    });
-    await sessions.insertRevision(
-      {
-        ...scope,
-        number: event.scheduleVersion,
-        by: org.userId,
-        changes,
-        ...(options.restoredFrom !== undefined && { restoredFrom: options.restoredFrom }),
-      },
-      session,
-    );
-    return result;
+  const event = await events.lockSchedule(org.id, eventId, session, options.expected);
+  if (!event) {
+    if (await events.findEvent(org.id, eventId, session)) throw changedByOthers();
+    throw notFound();
+  }
+  const changes: Change[] = [];
+  const scope = { organizationId: org.id, eventId };
+  const result = await work({
+    scope,
+    session,
+    event,
+    note: (before, after) => {
+      const sessionId = (after ?? before)?._id;
+      if (!sessionId) return;
+      changes.push({
+        sessionId,
+        before: before && sessions.toSnapshot(before),
+        after: after && sessions.toSnapshot(after),
+      });
+    },
   });
+  await sessions.insertRevision(
+    {
+      ...scope,
+      number: event.scheduleVersion,
+      by: org.userId,
+      changes,
+      ...(options.restoredFrom !== undefined && { restoredFrom: options.restoredFrom }),
+    },
+    session,
+  );
+  return result;
 }
+const changeSchedule = <T>(org: OrgContext, eventId: string, work: Work<T>, options?: Options) =>
+  inTransaction((session) => changeScheduleIn(session, org, eventId, work, options));
 
 const toPeople = (list: CreateSession['people']) =>
   list.map(({ personId, part }) => ({ personId: new Types.ObjectId(personId), part }));
+
+const toNewContent = (input: CreateSession): SessionContent => ({
+  ...input,
+  roomId: input.roomId ? new Types.ObjectId(input.roomId) : null,
+  startsAt: new Date(input.startsAt),
+  endsAt: new Date(input.endsAt),
+  people: toPeople(input.people),
+});
+const toChanges = (input: SessionChanges): Partial<SessionContent> => ({
+  ...(input.title !== undefined && { title: input.title }),
+  ...(input.audience !== undefined && { audience: input.audience }),
+  ...(input.status !== undefined && { status: input.status }),
+  ...(input.startsAt !== undefined && { startsAt: new Date(input.startsAt) }),
+  ...(input.endsAt !== undefined && { endsAt: new Date(input.endsAt) }),
+  ...(input.people !== undefined && { people: toPeople(input.people) }),
+  ...(input.roomId !== undefined && {
+    roomId: input.roomId ? new Types.ObjectId(input.roomId) : null,
+  }),
+});
 
 export async function createSession(
   org: OrgContext,
   eventId: string,
   input: CreateSession,
 ): Promise<Session> {
-  const content: SessionContent = {
-    ...input,
-    roomId: input.roomId ? new Types.ObjectId(input.roomId) : null,
-    startsAt: new Date(input.startsAt),
-    endsAt: new Date(input.endsAt),
-    people: toPeople(input.people),
-  };
+  const content = toNewContent(input);
   const created = await changeSchedule(org, eventId, async ({ scope, session, note }) => {
     await reserve(scope, content, session);
     const doc = await sessions.insert(scope, content, session);
@@ -199,17 +218,7 @@ export async function updateSession(
   sessionId: string,
   input: UpdateSession,
 ): Promise<Session> {
-  const changes: Partial<SessionContent> = {
-    ...(input.title !== undefined && { title: input.title }),
-    ...(input.audience !== undefined && { audience: input.audience }),
-    ...(input.status !== undefined && { status: input.status }),
-    ...(input.startsAt !== undefined && { startsAt: new Date(input.startsAt) }),
-    ...(input.endsAt !== undefined && { endsAt: new Date(input.endsAt) }),
-    ...(input.people !== undefined && { people: toPeople(input.people) }),
-    ...(input.roomId !== undefined && {
-      roomId: input.roomId ? new Types.ObjectId(input.roomId) : null,
-    }),
-  };
+  const changes = toChanges(input);
   const updated = await changeSchedule(org, eventId, async ({ scope, session, note }) => {
     const before = await sessions.find(scope, sessionId, session);
     if (!before) throw notFound();
@@ -239,6 +248,106 @@ export async function deleteSession(
     note(before, null);
     await audit.record(org, 'session.deleted', sessionId, session);
   });
+}
+
+// Several changes at once ------------------------------------------------------------------------------
+
+type Step = {
+  /** Keeps its ID when it comes back. */
+  sessionId?: Types.ObjectId;
+  before: SessionDoc | null;
+  after: (SessionContent & { version?: number }) | null;
+};
+type Done = { before: SessionDoc | null; after: SessionDoc | null };
+
+/**
+ * All of them leave first and then take their new places. One after the other, two sessions that swap
+ * their rooms would be in each other's way.
+ */
+async function takeSteps(
+  steps: Step[],
+  { scope, session, note }: Pick<Parameters<Work<void>>[0], 'scope' | 'session' | 'note'>,
+): Promise<Done[]> {
+  const leaving = steps.flatMap(({ before }) => (before ? [before._id] : []));
+  await sessions.remove(scope, leaving, session);
+  const done: Done[] = [];
+  for (const { before, after: content, sessionId } of steps) {
+    let after: SessionDoc | null = null;
+    if (content) {
+      await reserve(scope, content, session);
+      const version = Math.max(content.version ?? 0, before?.version ?? 0) + 1;
+      const _id = sessionId ?? before?._id ?? new Types.ObjectId();
+      after = await sessions.insert(scope, { ...content, _id, version }, session);
+    }
+    note(before, after);
+    done.push({ before, after });
+  }
+  return done;
+}
+
+/** What an approved proposal does. It is one version of the schedule, so one click undoes it. */
+export async function applyChanges(
+  org: OrgContext,
+  eventId: string,
+  { scheduleVersion, changes }: ApplyChanges,
+  transaction: ClientSession,
+): Promise<Done[]> {
+  const now = new Date();
+  const hasStarted = ({ status, startsAt }: SessionContent) =>
+    status === 'published' && startsAt <= now;
+  return changeScheduleIn(
+    transaction,
+    org,
+    eventId,
+    async (tx) => {
+      const steps: Step[] = [];
+      for (const change of changes) {
+        if (change.do === 'add') {
+          steps.push({ before: null, after: toNewContent(change.session) });
+          continue;
+        }
+        const before = await sessions.find(tx.scope, change.sessionId, tx.session);
+        if (!before) throw notFound('One of these sessions does not exist any more.');
+        if (hasStarted(before)) {
+          throw conflict('session-started', `“${before.title}” has already started.`);
+        }
+        const after = change.do === 'delete' ? null : { ...before, ...toChanges(change.set) };
+        steps.push({ before, after });
+      }
+      for (const { after } of steps) {
+        if (!after) continue;
+        if (after.endsAt <= after.startsAt) throw badRequest('The end must be after the start.');
+        if (hasStarted(after)) {
+          throw conflict('in-the-past', `“${after.title}” would start in the past.`);
+        }
+      }
+      const done = await takeSteps(steps, tx);
+      for (const { before, after } of done) {
+        const action = !before ? 'created' : after ? 'updated' : 'deleted';
+        const id = (after ?? before)?._id ?? '';
+        await audit.record(org, `session.${action}`, id, tx.session);
+      }
+      return done;
+    },
+    { expected: scheduleVersion },
+  );
+}
+
+/** Tries it out with every check, shows the result, and changes nothing. */
+export async function previewChanges(
+  org: OrgContext,
+  eventId: string,
+  action: ApplyChanges,
+): Promise<{ before: ShownContent | null; after: ShownContent | null }[]> {
+  const done = await dryRun((session) => applyChanges(org, eventId, action, session));
+  const names = await namesOf(
+    org,
+    done.flatMap(({ before, after }) => [before, after]),
+  );
+  return done.map(({ before, after }) => ({
+    before: before && toContent(before, names),
+    after: after && toContent(after, names),
+  }));
 }
 
 // History -----------------------------------------------------------------------------------------
@@ -352,18 +461,12 @@ export async function restoreVersion(
       if (found.length === 0) {
         throw conflict('nothing-to-restore', 'The schedule is already the same as that version.');
       }
-      // All of them leave first. Two sessions that swapped rooms would otherwise be in each other's way.
-      const leaving = found.flatMap(({ now }) => (now ? [now._id] : []));
-      await sessions.remove(scope, leaving, session);
-      for (const { sessionId, then, now } of found) {
-        let after: SessionDoc | null = null;
-        if (then) {
-          await reserve(scope, then, session);
-          const version = Math.max(then.version, now?.version ?? 0) + 1;
-          after = await sessions.insert(scope, { ...then, _id: sessionId, version }, session);
-        }
-        note(now, after);
-      }
+      const steps = found.map(({ sessionId, then, now }) => ({
+        sessionId,
+        before: now,
+        after: then,
+      }));
+      await takeSteps(steps, { scope, session, note });
       await audit.record(org, 'schedule.restored', eventId, session, { to: number });
     },
     { expected, restoredFrom: number },

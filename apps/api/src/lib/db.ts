@@ -33,12 +33,29 @@ export function isDbReady(): boolean {
   return mongoose.connection.readyState === mongoose.ConnectionStates.connected;
 }
 
+const SNAPSHOT = { readConcern: { level: 'snapshot' } } as const;
+
 /**
  * Everything in `work` is saved together or not at all. It can run more than once when another
  * request changed the same documents, so it must only touch the database.
  */
 export async function inTransaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
   return mongoose.connection.withSession((session) =>
-    session.withTransaction(() => work(session), { readConcern: { level: 'snapshot' } }),
+    session.withTransaction(() => work(session), SNAPSHOT),
   );
+}
+
+/** Does `work` with all its checks, returns what came out, and undoes everything. */
+export async function dryRun<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
+  const undo = new Error('Undo a dry run');
+  const result: T[] = [];
+  try {
+    await inTransaction(async (session) => {
+      result.splice(0, 1, await work(session));
+      throw undo;
+    });
+  } catch (error) {
+    if (error !== undo) throw error;
+  }
+  return result[0] as T;
 }

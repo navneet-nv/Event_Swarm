@@ -10,7 +10,7 @@ Update this at the end of each task, including anything left open.
 - [ ] S2-T04 · Sign-in. Clerk is connected and tested with a stand-in. **Open:** real Clerk keys, two-factor for owner and finance
 - [x] S2-T05 · Organisations, roles and invitations · done. Invitations are links to copy until email exists (S4-T07). **Open:** deleting an account has to hand over or close organisations first
 - [x] S2-T06 · Events, rooms, sessions and people · done. The fuzz test is our own (`tests/contract.test.ts`), because Schemathesis needs Python
-- [ ] S2-T07 · Approvals and the audit log
+- [x] S2-T07 · Approvals and the audit log · done, with one kind of action: changes to a schedule. Other kinds come with their tasks. **Open:** the daily hash of the audit log is in the database and in the server log; give it a storage of its own in S5-T01
 - [ ] S2-T08 · Background jobs that survive a crash
 - [ ] S2-T09 · Files
 - [ ] S2-T10 · Import people and schedules

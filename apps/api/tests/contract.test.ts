@@ -7,7 +7,7 @@ import { routesOf, userEndpoints } from '../src/lib/endpoint.ts';
 import { createLogger } from '../src/lib/logger.ts';
 import { breakingChanges, describeApi } from '../src/lib/openapi.ts';
 import { createErrorHandler } from '../src/middleware/error-handler.ts';
-import { BODIES, makeWorld, type World } from './helpers/api.ts';
+import { bodiesFor, makeProposal, makeWorld, type World } from './helpers/api.ts';
 import { testApp } from './helpers/test-app.ts';
 import { useTestDb } from './helpers/test-db.ts';
 
@@ -113,17 +113,20 @@ describe('junk', () => {
   }
 
   it('never causes a server error, on any route', async () => {
+    const proposal = await makeProposal(world);
+    const good = bodiesFor(world, proposal);
     const ids: Record<string, string> = {
       orgId: world.org.id,
       eventId: world.event.id,
       sessionId: world.session.id,
       roomId: world.room.id,
       personId: world.speaker.id,
+      proposalId: proposal.id,
       number: '1',
     };
-    const session = BODIES['post /events/:eventId/sessions'];
+    const session = good['post /events/:eventId/sessions'];
     const bodies: Record<string, object> = {
-      ...BODIES,
+      ...good,
       'post /events/:eventId/sessions': { ...session, roomId: null, people: [], audience: '' },
       'post /people': { name: 'A', email: null, phone: null },
     };
@@ -133,8 +136,8 @@ describe('junk', () => {
       if (method === 'delete') continue;
       const name = `${method} ${path.replace('/orgs/:orgId', '')}`;
       const address = `/api/v1${path.replace(/:(\w+)/g, (_all, id: string) => ids[id] ?? 'f'.repeat(24))}`;
-      const good = spec.query ? { limit: '2' } : (bodies[name] ?? {});
-      const withAll = spec.query ? { ...good, cursor: '', q: '' } : good;
+      const valid = spec.query ? { limit: '2' } : (bodies[name] ?? {});
+      const withAll = spec.query ? { ...valid, cursor: '', q: '' } : valid;
       for (const input of spec.query || spec.body
         ? spoiled(withAll as Record<string, unknown>)
         : [{}]) {

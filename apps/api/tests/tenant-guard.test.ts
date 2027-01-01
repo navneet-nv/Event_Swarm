@@ -14,7 +14,13 @@ const times = { startsAt: new Date('2027-03-01T09:00Z'), endsAt: new Date('2027-
 const event = { organizationId, name: 'Fest', timezone: 'Asia/Kolkata', ...times };
 
 /** Models without an organisation. Everyone's rows are in reach of a query, so each is a decision. */
-const WITHOUT_GUARD = ['Membership', 'Organization', 'User'];
+const WITHOUT_GUARD = [
+  'AuditSeal', // One hash for the log of all organisations. It says nothing about any of them.
+  'Membership',
+  'Organization',
+  'Stop', // Also has the switch for everybody
+  'User',
+];
 
 describe('a query that forgets the organisation', () => {
   const some = mongoose.trusted({ $ne: null });

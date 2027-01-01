@@ -6,7 +6,7 @@ import { PARTS } from './person.ts';
 const name = (max: number) => z.string().trim().min(1, 'Give it a name').max(max);
 /** A moment with its offset, so that it can never be read in the wrong time zone. */
 const moment = z.iso.datetime({ offset: true });
-const id = z.string().regex(/^[0-9a-f]{24}$/, 'This is not an ID');
+export const IdSchema = z.string().regex(/^[0-9a-f]{24}$/, 'This is not an ID');
 /** `version` is the one the change is based on. If somebody else saved first, the answer is 409. */
 const version = z.number().int().min(1);
 
@@ -76,7 +76,7 @@ export const RoomListSchema = z.strictObject({ data: z.array(RoomSchema) });
 export const SESSION_STATUSES = ['draft', 'published', 'cancelled'] as const;
 const part = z.enum(PARTS);
 const people = z
-  .array(z.strictObject({ personId: id, part }))
+  .array(z.strictObject({ personId: IdSchema, part }))
   .max(50)
   .refine(
     (list) => new Set(list.map(({ personId }) => personId)).size === list.length,
@@ -84,7 +84,7 @@ const people = z
   );
 const sessionFields = {
   title: name(300),
-  roomId: id.nullable(),
+  roomId: IdSchema.nullable(),
   startsAt: moment,
   endsAt: moment,
   status: z.enum(SESSION_STATUSES),
@@ -107,6 +107,13 @@ export const UpdateSessionSchema = z
   .extend({ version })
   .refine(endsAfterStart, ORDER);
 export type UpdateSession = z.infer<typeof UpdateSessionSchema>;
+/** The same as a part of something bigger, which has a version of its own. */
+export const SessionChangesSchema = z
+  .strictObject(sessionFields)
+  .partial()
+  .refine((fields) => Object.keys(fields).length > 0, 'Nothing would change')
+  .refine(endsAfterStart, ORDER);
+export type SessionChanges = z.infer<typeof SessionChangesSchema>;
 
 const sessionContent = {
   title: z.string(),
@@ -117,6 +124,8 @@ const sessionContent = {
   people: z.array(z.strictObject({ personId: z.string(), name: z.string(), part })),
   audience: z.string(),
 };
+export const SessionContentSchema = z.strictObject(sessionContent);
+export type SessionContent = z.infer<typeof SessionContentSchema>;
 export const SessionSchema = z.strictObject({ id: z.string(), version, ...sessionContent });
 export type Session = z.infer<typeof SessionSchema>;
 export const SessionPageSchema = PaginatedSchema(SessionSchema);
@@ -135,7 +144,7 @@ export const ScheduleVersionSchema = z.strictObject({
 export type ScheduleVersion = z.infer<typeof ScheduleVersionSchema>;
 export const ScheduleVersionPageSchema = PaginatedSchema(ScheduleVersionSchema);
 
-const content = z.strictObject(sessionContent).nullable();
+const content = SessionContentSchema.nullable();
 /** What is different now from how it was. `then` is null for a session that did not exist yet. */
 export const ScheduleDiffSchema = z.strictObject({
   data: z.array(z.strictObject({ sessionId: z.string(), then: content, now: content })),

@@ -4,13 +4,22 @@ import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { routesOf, type RouteInfo } from '../src/lib/endpoint.ts';
 import { MembershipModel } from '../src/modules/organizations/organization.model.ts';
-import { as, at, BODIES, invite, join as letIn, makeWorld, type World } from './helpers/api.ts';
+import {
+  as,
+  at,
+  bodiesFor,
+  invite,
+  join as letIn,
+  makeProposal,
+  makeWorld,
+  type World,
+} from './helpers/api.ts';
 import { testApp } from './helpers/test-app.ts';
 import { useTestDb } from './helpers/test-db.ts';
 
 useTestDb();
 const app: Express = testApp();
-type FullWorld = World & { ids: Record<string, string> };
+type FullWorld = World & { ids: Record<string, string>; bodies: Record<string, object> };
 let mine: FullWorld;
 let theirs: FullWorld;
 
@@ -22,8 +31,10 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
   const invitation = await invite(world, `${user}-friend`, 'viewer');
   const room = await world.make<Room>(`${world.base}/rooms`, { name: 'Spare room' });
   const person = await world.make<Person>(`/orgs/${world.org.id}/people`, { name: 'Spare person' });
+  const proposal = await makeProposal(world);
   return {
     ...world,
+    bodies: bodiesFor(world, proposal),
     ids: {
       orgId: world.org.id,
       eventId: world.event.id,
@@ -32,6 +43,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       invitationId: invitation.id,
       roomId: room.id,
       personId: person.id,
+      proposalId: proposal.id,
     },
   };
 }
@@ -62,13 +74,13 @@ const fill = (path: string, ids: Record<string, string>) =>
 describe('another organisation', () => {
   it('has every route in this test', () => {
     const withBody = inside.filter(({ spec }) => spec.body).map(({ name }) => name);
-    expect(Object.keys(BODIES).toSorted()).toEqual(withBody.toSorted());
+    expect(Object.keys(mine.bodies).toSorted()).toEqual(withBody.toSorted());
     expect(inside.length).toBeGreaterThan(20);
   });
 
   it.each(inside)('is a 404 for $name, with any one ID of theirs', async (route) => {
     const call = (ids: Record<string, string>) =>
-      mine.call(route.method, fill(route.path, { ...mine.ids, ...ids }), BODIES[route.name]);
+      mine.call(route.method, fill(route.path, { ...mine.ids, ...ids }), mine.bodies[route.name]);
 
     for (const name of namesIn(route.path)) {
       const foreign = await call({ [name]: theirs.ids[name] ?? '' });
@@ -133,7 +145,11 @@ describe('members', () => {
     const allowed = ({ allow }: RouteInfo) =>
       allow === 'every member' || can(role, allow as Permission);
     for (const route of inside.filter((candidate) => !allowed(candidate))) {
-      const res = await mine.call(route.method, fill(route.path, mine.ids), BODIES[route.name]);
+      const res = await mine.call(
+        route.method,
+        fill(route.path, mine.ids),
+        mine.bodies[route.name],
+      );
       expect(res.status, route.name).toBe(403);
     }
     for (const route of inside.filter((info) => allowed(info) && info.method === 'get')) {
