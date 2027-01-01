@@ -1,4 +1,4 @@
-import { FILE_STATUSES, MAX_FILE_BYTES } from '@elswarm/shared';
+import { FILE_STATUSES, IMPORT_STATUSES, MAX_FILE_BYTES } from '@elswarm/shared';
 import mongoose from 'mongoose';
 import { NEEDS_APPROVAL, TRANSITIONS } from '../modules/approvals/proposal.model.ts';
 import { CAMPAIGN_STATUSES, DELIVERY_STATUSES } from '../modules/messages/campaign.models.ts';
@@ -66,6 +66,11 @@ const RULES: Record<string, Record<string, unknown>> = {
     status: { $in: [...FILE_STATUSES] },
     size: { $gte: 1, $lte: MAX_FILE_BYTES },
   },
+  Import: {
+    organizationId: { $type: 'objectId' },
+    status: { $in: [...IMPORT_STATUSES] },
+  },
+  ImportRow: { organizationId: { $type: 'objectId' }, importId: { $type: 'objectId' } },
   FailedJob: { organizationId: { $type: 'objectId' }, name: { $type: 'string' } },
   Campaign: {
     organizationId: { $type: 'objectId' },

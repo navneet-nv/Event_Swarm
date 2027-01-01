@@ -40,6 +40,20 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ['**/tests/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'CallExpression[callee.property.name=/^(toMatchObject|toEqual|toStrictEqual)$/] :matches(Property, ArrayExpression) > Literal[regex]',
+          message:
+            'A regex here fits everything. Write the value, or expect.stringMatching(/…/) as string.',
+        },
+      ],
+    },
+  },
   { files: ['**/*.js'], extends: [tseslint.configs.disableTypeChecked] },
   prettier,
 );

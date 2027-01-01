@@ -1,5 +1,5 @@
 import type { CreatePerson } from '@elswarm/shared';
-import mongoose, { type ClientSession } from 'mongoose';
+import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { startingAfter, type Page } from '../../lib/page.ts';
 import { PersonModel, type PersonDoc } from './person.model.ts';
 
@@ -93,4 +93,67 @@ export async function lockPeople(
     { session },
   );
   return findMany(organizationId, ids, session);
+}
+
+export async function findByEmails(
+  organizationId: string,
+  emails: string[],
+  session: ClientSession | null = null,
+): Promise<PersonDoc[]> {
+  if (emails.length === 0) return [];
+  return PersonModel.find({ organizationId, email: mongoose.trusted({ $in: emails }) })
+    .session(session)
+    .lean<PersonDoc[]>();
+}
+
+/** People without an address who have one of these names. */
+export async function findWithoutEmail(
+  organizationId: string,
+  names: string[],
+): Promise<PersonDoc[]> {
+  if (names.length === 0) return [];
+  const name = mongoose.trusted({ $in: names });
+  return PersonModel.find({ organizationId, email: null, name }).lean<PersonDoc[]>();
+}
+
+/** Whoever is called exactly like one of these, in any letters, or has it as their address. */
+export async function findByNameOrEmail(
+  organizationId: string,
+  wanted: string[],
+): Promise<PersonDoc[]> {
+  if (wanted.length === 0) return [];
+  // searchText is the name, a space and the address
+  const patterns = wanted.map((text) => {
+    const words = escapeRegex(text.toLowerCase());
+    return new RegExp(text.includes('@') ? `(^| )${words}$` : `^${words}($| )`);
+  });
+  return PersonModel.find({
+    organizationId,
+    searchText: mongoose.trusted({ $in: patterns }),
+  }).lean<PersonDoc[]>();
+}
+
+type NewPerson = CreatePerson & { _id: Types.ObjectId };
+export async function insertMany(
+  organizationId: string,
+  list: NewPerson[],
+  session: ClientSession,
+): Promise<void> {
+  if (list.length === 0) return;
+  await PersonModel.insertMany(
+    list.map((person) => ({ ...person, organizationId, searchText: searchText(person) })),
+    { session },
+  );
+}
+
+export async function removeMany(
+  organizationId: string,
+  ids: Types.ObjectId[],
+  session: ClientSession,
+): Promise<void> {
+  if (ids.length === 0) return;
+  await PersonModel.deleteMany(
+    { organizationId, _id: mongoose.trusted({ $in: ids }) },
+    { session },
+  );
 }

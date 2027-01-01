@@ -58,6 +58,7 @@ const auditOf = async (subjectId: string) => {
 /** Past the models and their rules, like a script or somebody in the Atlas website. */
 const raw = () => ProposalModel.collection;
 const rawId = (proposal: Proposal) => ({ _id: new Types.ObjectId(proposal.id) });
+const problem = (code: string) => `urn:elswarm:problem:${code}`;
 const TEN = new Date(at('10:00', '11:00').startsAt).toISOString();
 
 describe('a proposal', () => {
@@ -157,7 +158,10 @@ describe('a proposal', () => {
     });
     const clash = { ...moveKeynote(world), action: { ...moveKeynote(world).action } };
     const post = (body: object) => world.call('post', `${orgPath}/proposals`, body);
-    expect((await post(clash)).body).toMatchObject({ status: 409, type: /changed-by-others/ });
+    expect((await post(clash)).body).toMatchObject({
+      status: 409,
+      type: problem('changed-by-others'),
+    });
     clash.action.scheduleVersion = 2;
     expect((await post(clash)).body).toMatchObject({
       status: 409,
@@ -248,7 +252,10 @@ describe('approval', () => {
     const old = await make();
     await raw().updateOne(rawId(old), { $set: { expiresAt: new Date(Date.now() - 1) } });
     expect((await read(old.id)).status).toBe('expired');
-    expect((await approve(old)).body).toMatchObject({ status: 409, type: /proposal-expired/ });
+    expect((await approve(old)).body).toMatchObject({
+      status: 409,
+      type: problem('proposal-expired'),
+    });
 
     const proposal = await make();
     const late = await approved();
@@ -298,7 +305,7 @@ describe('the stop switch', () => {
     expect((await press('stop')).body).toEqual({ organization: true, everywhere: false });
     expect(await run(proposal)).toBe('stopped');
     expect(await keynote()).toEqual(world.session);
-    expect((await approve(await make())).body).toMatchObject({ type: /actions-stopped/ });
+    expect((await approve(await make())).body).toMatchObject({ type: problem('actions-stopped') });
 
     // Starting again does not bring back what was stopped. Somebody has to ask for it again.
     expect((await press('resume')).body).toEqual({ organization: false, everywhere: false });

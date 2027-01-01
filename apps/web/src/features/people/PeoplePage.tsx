@@ -132,7 +132,14 @@ export function PeoplePage() {
             <Link to={`/app/orgs/${orgId}`} className="text-sm text-muted-foreground underline">
               {name}
             </Link>
-            <h1 className="display text-3xl">People</h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="display text-3xl">People</h1>
+              {can(role, 'event:edit') && (
+                <Button asChild variant="outline" size="sm">
+                  <Link to="import">Import</Link>
+                </Button>
+              )}
+            </div>
             <p className="text-muted-foreground">
               Speakers, hosts, judges and mentors. They do not need an account.
             </p>

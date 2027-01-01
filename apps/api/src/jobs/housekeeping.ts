@@ -1,6 +1,7 @@
 import { close, isOver } from '../modules/approvals/proposal.service.ts';
 import * as proposals from '../modules/approvals/proposal.repo.ts';
 import * as files from '../modules/files/file.repo.ts';
+import * as imports from '../modules/imports/import.repo.ts';
 import * as campaigns from '../modules/messages/campaign.repo.ts';
 import * as organizations from '../modules/organizations/organization.repo.ts';
 import type { JobSender } from './job-sender.ts';
@@ -26,6 +27,10 @@ export async function keepHouse(jobs: Pick<JobSender, 'add'>): Promise<void> {
     }
     // Its address is not good any more, so the content will never come
     await files.removeWaiting(organizationId, ago(10 * MINUTE_MS));
+    for (const doc of await imports.listSilent(organizationId, ago(MINUTE_MS))) {
+      const importId = doc._id.toString();
+      await jobs.add('import.step', { organizationId, importId, round: doc.round });
+    }
     for (const doc of await campaigns.listSilent(organizationId, ago(10 * MINUTE_MS))) {
       const campaignId = doc._id.toString();
       // A part of its own, because the ID of the lost one may still be taken

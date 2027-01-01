@@ -1,12 +1,7 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: [
-    'src/server.ts',
-    'src/worker.ts',
-    'src/scripts/sync-indexes.ts',
-    'src/threads/inspect-file.ts',
-  ],
+  entry: ['src/server.ts', 'src/worker.ts', 'src/scripts/sync-indexes.ts', 'src/threads/*.ts'],
   format: ['esm'],
   target: 'node26',
   sourcemap: true,

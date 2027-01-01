@@ -3,6 +3,7 @@ import {
   ROLES,
   type CreatedFile,
   type FailedJob,
+  type Import,
   type Permission,
   type Person,
   type Room,
@@ -12,6 +13,7 @@ import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { routesOf, type RouteInfo } from '../src/lib/endpoint.ts';
 import { FileModel } from '../src/modules/files/file.model.ts';
+import { ImportModel } from '../src/modules/imports/import.models.ts';
 import { noteFailedJob } from '../src/modules/jobs/failed-job.service.ts';
 import { MembershipModel } from '../src/modules/organizations/organization.model.ts';
 import {
@@ -29,7 +31,12 @@ import { useTestDb } from './helpers/test-db.ts';
 
 useTestDb();
 const app: Express = testApp();
-type FullWorld = World & { ids: Record<string, string>; bodies: Record<string, object> };
+type FullWorld = World & {
+  /** Brings an import to the step that a route is for. */
+  setImport: (route: string) => Promise<void>;
+  ids: Record<string, string>;
+  bodies: Record<string, object>;
+};
 let mine: FullWorld;
 let theirs: FullWorld;
 
@@ -57,11 +64,26 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
     { organizationId: world.org.id, _id: file.id },
     { status: 'ready', storageKey: 'nowhere' },
   );
+  const imported = await world.make<Import>(`/orgs/${world.org.id}/imports`, {
+    fileId: file.id,
+    kind: 'people',
+  });
+  const setImport = async (route: string) => {
+    const [, step = ''] = /^post \/imports\/:importId\/(\w+)$/.exec(route) ?? [];
+    const states: Record<string, object> = {
+      check: { status: 'matching', header: ['Name'] },
+      apply: { status: 'checked', counts: { new: 1 } },
+      undo: { status: 'done', counts: { new: 1 }, doneAt: new Date() },
+    };
+    const scope = { organizationId: world.org.id, _id: imported.id };
+    if (states[step]) await ImportModel.updateOne(scope, { $set: states[step] });
+  };
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
   const [failedJob] = (failed.body as { data: FailedJob[] }).data;
   return {
     ...world,
-    bodies: bodiesFor(world, proposal),
+    setImport,
+    bodies: bodiesFor(world, proposal, file),
     ids: {
       orgId: world.org.id,
       eventId: world.event.id,
@@ -73,6 +95,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       proposalId: proposal.id,
       failedJobId: failedJob?.id ?? '',
       fileId: file.id,
+      importId: imported.id,
     },
   };
 }
@@ -123,6 +146,7 @@ describe('another organisation', () => {
       expect((await call({ [name]: 'not-an-id' })).status).toBe(404);
     }
     // The same request with our own IDs works, so the 404s above were really about the owner
+    await mine.setImport(route.name);
     expect((await call({})).status).toBeLessThan(300);
   });
 

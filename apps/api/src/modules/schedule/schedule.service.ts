@@ -333,6 +333,22 @@ export async function applyChanges(
   );
 }
 
+/** New sessions from an import. Returns the version of the schedule that this made. */
+export async function addSessions(
+  org: OrgContext,
+  eventId: string,
+  list: CreateSession[],
+  transaction: ClientSession,
+): Promise<number> {
+  return changeScheduleIn(transaction, org, eventId, async (tx) => {
+    await takeSteps(
+      list.map((input) => ({ before: null, after: toNewContent(input) })),
+      tx,
+    );
+    return tx.event.scheduleVersion;
+  });
+}
+
 /** Tries it out with every check, shows the result, and changes nothing. */
 export async function previewChanges(
   org: OrgContext,
@@ -451,9 +467,22 @@ export async function restoreVersion(
   number: number,
   expected: number,
 ): Promise<ScheduleDiff> {
-  const event = await requireEvent(org, eventId);
-  if (number > event.scheduleVersion) throw notFound();
-  await changeSchedule(
+  await inTransaction((session) => restoreVersionIn(session, org, eventId, number, expected));
+  return compareVersion(org, eventId, number);
+}
+
+/** The same as a part of a transaction that does more. */
+export async function restoreVersionIn(
+  transaction: ClientSession,
+  org: OrgContext,
+  eventId: string,
+  number: number,
+  expected: number,
+): Promise<void> {
+  const event = await events.findEvent(org.id, eventId, transaction);
+  if (!event || number > event.scheduleVersion) throw notFound();
+  await changeScheduleIn(
+    transaction,
     org,
     eventId,
     async ({ scope, session, note }) => {
@@ -471,5 +500,4 @@ export async function restoreVersion(
     },
     { expected, restoredFrom: number },
   );
-  return compareVersion(org, eventId, number);
 }

@@ -1,3 +1,4 @@
+import type { CreatedFile } from '@elswarm/shared';
 import { readFile } from 'node:fs/promises';
 import express from 'express';
 import request from 'supertest';
@@ -6,6 +7,7 @@ import { z } from 'zod';
 import { routesOf, userEndpoints } from '../src/lib/endpoint.ts';
 import { createLogger } from '../src/lib/logger.ts';
 import { breakingChanges, describeApi } from '../src/lib/openapi.ts';
+import { FileModel } from '../src/modules/files/file.model.ts';
 import { createErrorHandler } from '../src/middleware/error-handler.ts';
 import { bodiesFor, makeProposal, makeWorld, type World } from './helpers/api.ts';
 import { testApp } from './helpers/test-app.ts';
@@ -116,7 +118,15 @@ describe('junk', () => {
 
   it('never causes a server error, on any route', async () => {
     const proposal = await makeProposal(world);
-    const good = bodiesFor(world, proposal);
+    const { file } = await world.make<CreatedFile>(`/orgs/${world.org.id}/files`, {
+      name: 'guests.csv',
+      size: 3,
+    });
+    await FileModel.updateOne(
+      { organizationId: world.org.id, _id: file.id },
+      { status: 'ready', storageKey: 'nowhere' },
+    );
+    const good = bodiesFor(world, proposal, file);
     const ids: Record<string, string> = {
       orgId: world.org.id,
       eventId: world.event.id,
@@ -124,6 +134,7 @@ describe('junk', () => {
       roomId: world.room.id,
       personId: world.speaker.id,
       proposalId: proposal.id,
+      fileId: file.id,
       number: '1',
     };
     const session = good['post /events/:eventId/sessions'];

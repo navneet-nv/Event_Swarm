@@ -253,3 +253,42 @@ test('everything can be stopped with one button', async ({ page }) => {
   await page.getByRole('button', { name: 'Allow actions again' }).click();
   await expect(page.getByRole('button', { name: 'Stop all actions' })).toBeVisible();
 });
+
+test('a guest list becomes people, and can be taken back', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel('Name of the organisation').fill('Robotics Club');
+  await page.getByRole('button', { name: 'Create organisation' }).click();
+  await page.getByRole('link', { name: 'People' }).click();
+  await page.getByRole('link', { name: 'Import' }).click();
+  await expectNoAccessibilityProblems(page);
+
+  const choose = (name: string, content: string) =>
+    page.getByLabel('CSV or Excel file').setInputFiles({
+      name,
+      mimeType: 'text/csv',
+      buffer: Buffer.from(content),
+    });
+  await choose('guests.csv', 'MZ this is a program');
+  await expect(page.getByText('This is not a CSV file, but a program.')).toBeVisible();
+
+  const guests = ['Who,E-mail', '"Verma, आशा",asha@example.test', 'Ben,ben@example', 'Carol,'];
+  await choose('guests.csv', guests.join('\n'));
+  await expect(page.getByRole('heading', { name: 'Which column is which?' })).toBeVisible();
+  await page.getByLabel('Name', { exact: true }).selectOption({ label: 'Who' });
+  await expectNoAccessibilityProblems(page);
+  await page.getByRole('button', { name: 'Check the rows' }).click();
+  await expect(page.getByRole('button', { name: 'Broken: 1' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /ben@example/ })).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+
+  await page.getByRole('button', { name: 'Import 2 people' }).click();
+  await expect(page.getByText('Done. 2 people added.')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to people' }).click();
+  await expect(page.getByText('Verma, आशा')).toBeVisible();
+  await page.goBack();
+  await page.getByRole('button', { name: /^Undo/ }).click();
+  await page.getByRole('button', { name: 'Take it back' }).click();
+  await expect(page.getByText('The import was taken back.')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to people' }).click();
+  await expect(page.getByText('Nobody yet.')).toBeVisible();
+});

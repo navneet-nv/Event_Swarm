@@ -7,6 +7,8 @@ import { ActionsPage } from '../../src/features/actions/ActionsPage';
 import { EventsPage } from '../../src/features/events/EventsPage';
 import { HistoryPage } from '../../src/features/events/HistoryPage';
 import { SchedulePage } from '../../src/features/events/SchedulePage';
+import { ImportPage } from '../../src/features/imports/ImportPage';
+import { StartImportPage } from '../../src/features/imports/StartImportPage';
 import { InvitePage } from '../../src/features/members/InvitePage';
 import { MembersPage } from '../../src/features/members/MembersPage';
 import { OrganizationsPage } from '../../src/features/organizations/OrganizationsPage';
@@ -24,6 +26,9 @@ export function renderPage(address: string) {
       { path: '/app/orgs/:orgId', Component: EventsPage },
       { path: '/app/orgs/:orgId/members', Component: MembersPage },
       { path: '/invite/:token', Component: InvitePage },
+      { path: '/app/orgs/:orgId/people/import', Component: StartImportPage },
+      { path: '/app/orgs/:orgId/events/:eventId/import', Component: StartImportPage },
+      { path: '/app/orgs/:orgId/imports/:importId', Component: ImportPage },
       { path: '/app/orgs/:orgId/actions', Component: ActionsPage },
       { path: '/app/orgs/:orgId/people', Component: PeoplePage },
       { path: '/app/orgs/:orgId/events/:eventId/history', Component: HistoryPage },

@@ -51,6 +51,12 @@ export const JOBS = {
     id: ({ fileId }) => fileId,
     label: 'Check a file',
   }),
+  'import.step': job({
+    queue: 'default',
+    data: z.strictObject({ organizationId: IdSchema, importId: IdSchema, round: z.number() }),
+    id: ({ importId, round }) => `${importId}.${round}`,
+    label: 'Import a file',
+  }),
   /** Finds what was forgotten, for example because Redis lost its jobs. */
   housekeeping: job({
     queue: 'default',

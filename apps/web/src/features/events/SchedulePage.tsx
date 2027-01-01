@@ -194,9 +194,14 @@ export function SchedulePage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className="display text-3xl">{event.name}</h1>
               {mayEdit && (
-                <Button asChild variant="outline" size="sm">
-                  <Link to="history">History</Link>
-                </Button>
+                <div className="flex gap-2">
+                  <Button asChild variant="outline" size="sm">
+                    <Link to="import">Import</Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
+                    <Link to="history">History</Link>
+                  </Button>
+                </div>
               )}
             </div>
             <p className="text-muted-foreground">All times are in {event.timezone}.</p>

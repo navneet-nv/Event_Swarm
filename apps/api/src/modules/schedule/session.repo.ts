@@ -191,3 +191,21 @@ export async function revisionsAfter(
     .session(session)
     .lean<RevisionDoc[]>();
 }
+
+/** Every session of an event. An import compares its rows with them. */
+export async function listAll({ organizationId, eventId }: Scope): Promise<SessionDoc[]> {
+  return SessionModel.find({ organizationId, eventId }).lean<SessionDoc[]>();
+}
+
+/** Which of these people are in a session, as IDs. */
+export async function whoIsIn(
+  organizationId: string,
+  personIds: string[],
+  session: ClientSession,
+): Promise<string[]> {
+  const found = await SessionModel.distinct('people.personId', {
+    organizationId,
+    'people.personId': mongoose.trusted({ $in: personIds }),
+  }).session(session);
+  return found.map(String);
+}

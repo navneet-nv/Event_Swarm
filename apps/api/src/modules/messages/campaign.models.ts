@@ -79,5 +79,6 @@ const deliverySchema = new Schema<DeliveryDoc>({
 deliverySchema.plugin(tenantGuard);
 // Nobody is in one campaign twice, whatever the code does
 deliverySchema.index({ organizationId: 1, campaignId: 1, personId: 1 }, { unique: true });
+deliverySchema.index({ organizationId: 1, personId: 1 });
 deliverySchema.index({ organizationId: 1, campaignId: 1, status: 1, notBefore: 1, _id: 1 });
 export const DeliveryModel = model<DeliveryDoc>('Delivery', deliverySchema, 'deliveries');

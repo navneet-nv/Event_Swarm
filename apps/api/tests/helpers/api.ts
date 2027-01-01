@@ -9,6 +9,7 @@ import type {
   Role,
   Room,
   Session,
+  StoredFile,
 } from '@elswarm/shared';
 import type { Express } from 'express';
 import request from 'supertest';
@@ -101,7 +102,11 @@ export const makeProposal = (world: World) =>
   world.make<Proposal>(`/orgs/${world.org.id}/proposals`, moveKeynote(world));
 
 /** For every route inside an organisation that takes one: a body that is accepted. */
-export const bodiesFor = (world: World, { hash, action }: Proposal): Record<string, object> => ({
+export const bodiesFor = (
+  world: World,
+  { hash, action }: Proposal,
+  file: Pick<StoredFile, 'id'>,
+): Record<string, object> => ({
   'patch /members/:userId': { role: 'viewer', version: 1 },
   'post /invitations': { email: 'new@example.test', role: 'viewer' },
   'post /people': { name: 'New person' },
@@ -114,6 +119,8 @@ export const bodiesFor = (world: World, { hash, action }: Proposal): Record<stri
   'patch /events/:eventId/sessions/:sessionId': { title: 'Stolen', version: 1 },
   'post /events/:eventId/schedule/versions/:number/restore': { scheduleVersion: 1 },
   'post /files': { name: 'guests.csv', size: 10 },
+  'post /imports': { fileId: file.id, kind: 'people', eventId: null },
+  'post /imports/:importId/check': { columns: { name: 0 }, isDayFirst: true },
   'post /proposals': moveKeynote(world),
   'post /proposals/:proposalId/approve': { hash },
   'post /proposals/:proposalId/reject': { reason: 'Not now' },

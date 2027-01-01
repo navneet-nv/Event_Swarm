@@ -130,3 +130,16 @@ export async function nextTime(scope: Scope): Promise<Date | null> {
     .lean<DeliveryDoc & { _id: Types.ObjectId }>();
   return next?.notBefore ?? null;
 }
+
+/** Which of these people are in a campaign, as IDs. */
+export async function whoGotSomething(
+  organizationId: string,
+  personIds: string[],
+  session: ClientSession,
+): Promise<string[]> {
+  const found = await DeliveryModel.distinct('personId', {
+    organizationId,
+    personId: mongoose.trusted({ $in: personIds }),
+  }).session(session);
+  return found.map(String);
+}
