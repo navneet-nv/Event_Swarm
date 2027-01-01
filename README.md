@@ -8,10 +8,11 @@ Plan and run an event from one place. This is version 2, built from scratch. The
 - Sign in, create organisations, and create events in their own time zone
 - Rooms and sessions, as draft, published or cancelled
 - Two published sessions can never have one room at the same time, even when people save in the same moment
+- Invite people with a link that works once, for 7 days, and only for the address it was made for
 - Six roles, checked on every request. Nobody can see or even detect another organisation's data
 - An audit log entry for every change
 
-Inviting people, speakers, messages, tickets, payments and the AI assistant are not built yet.
+Speakers, messages, tickets, payments and the AI assistant are not built yet.
 
 ## Run it on your computer
 

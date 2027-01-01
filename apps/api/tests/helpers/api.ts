@@ -1,4 +1,12 @@
-import type { Event, Organization, Room, Session } from '@elswarm/shared';
+import type {
+  CreatedInvitation,
+  Event,
+  Me,
+  Organization,
+  Role,
+  Room,
+  Session,
+} from '@elswarm/shared';
 import type { Express } from 'express';
 import request from 'supertest';
 import { expect } from 'vitest';
@@ -31,6 +39,27 @@ export const at = (start: string, end: string) => ({
   endsAt: `2027-03-01T${end}:00+05:30`,
 });
 
+/** The test sign-in gives everybody a verified address of this form. */
+export const emailOf = (user: string) => `${user}@example.test`;
+
+export async function invite(world: Pick<World, 'make' | 'org'>, user: string, role: Role) {
+  const path = `/orgs/${world.org.id}/invitations`;
+  return world.make<CreatedInvitation>(path, { email: emailOf(user), role });
+}
+
+/** Lets somebody into the organisation through an invitation, and returns their user ID. */
+export async function join(
+  app: Express,
+  world: Pick<World, 'make' | 'org'>,
+  user: string,
+  role: Role,
+) {
+  const { token } = await invite(world, user, role);
+  const res = await as(app, user).call('post', '/invitations/accept', { token });
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return ((await as(app, user).call('get', '/me')).body as Me).id;
+}
+
 /** One organisation with one of everything. */
 export async function makeWorld(app: Express, user: string) {
   const { call, make } = as(app, user);
@@ -44,6 +73,7 @@ export async function makeWorld(app: Express, user: string) {
     status: 'published',
     ...at('09:00', '10:00'),
   });
-  return { user, call, make, org, event, room, session, base };
+  const { id: userId } = (await call('get', '/me')).body as Me;
+  return { user, userId, call, make, org, event, room, session, base };
 }
 export type World = Awaited<ReturnType<typeof makeWorld>>;

@@ -13,6 +13,12 @@ const RULES: Record<string, Record<string, unknown>> = {
       { $expr: { $gt: ['$endsAt', '$startsAt'] } },
     ],
   },
+  Invitation: {
+    organizationId: { $type: 'objectId' },
+    // A hash, never the secret itself
+    tokenHash: { $regex: '^[0-9a-f]{64}$' },
+    status: { $in: ['open', 'accepted', 'revoked'] },
+  },
   AuditEntry: { organizationId: { $type: 'objectId' }, actor: { $type: 'string' } },
 };
 

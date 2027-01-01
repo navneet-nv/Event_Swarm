@@ -7,6 +7,7 @@ import { QueryState } from '@/components/QueryState';
 import { TextField } from '@/components/TextField';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { LeaveButton } from '@/features/members/LeaveButton';
 import { useOrganization } from '@/features/organizations/api';
 import { useCreateEvent, useEvents } from './api';
 import { formatDay } from './format';
@@ -97,7 +98,17 @@ export function EventsPage() {
             <Link to="/app" className="text-sm text-muted-foreground underline">
               All organisations
             </Link>
-            <h1 className="display text-3xl">{name}</h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="display text-3xl">{name}</h1>
+              <div className="flex gap-2">
+                {can(role, 'members:manage') && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link to={`/app/orgs/${orgId}/members`}>Members</Link>
+                  </Button>
+                )}
+                <LeaveButton orgId={orgId} name={name} />
+              </div>
+            </div>
           </div>
           <QueryState query={events}>
             {(list) =>

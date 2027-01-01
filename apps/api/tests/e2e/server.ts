@@ -35,6 +35,7 @@ const auth: AuthProvider = {
   getClerkUserId: (req) =>
     /^Bearer e2e:(\S+@example\.test)$/.exec(req.get('authorization') ?? '')?.[1] ?? null,
   fetchProfile: (email) => Promise.resolve({ email, name: email.split('@')[0] ?? email }),
+  fetchVerifiedEmails: (email) => Promise.resolve([email.toLowerCase()]),
   deleteUser: () => Promise.resolve(),
 };
 const prefix = 'elswarm-e2e';

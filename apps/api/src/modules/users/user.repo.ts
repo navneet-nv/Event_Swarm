@@ -1,3 +1,4 @@
+import mongoose, { type Types } from 'mongoose';
 import type { AuthProfile } from '../../auth/auth-provider.ts';
 import { UserModel, type UserDoc } from './user.model.ts';
 
@@ -28,4 +29,8 @@ export async function upsertByClerkUserId(
 
 export async function findById(userId: string): Promise<UserDoc | null> {
   return UserModel.findOne({ _id: userId }).lean<UserDoc>();
+}
+
+export async function findMany(ids: Types.ObjectId[]): Promise<UserDoc[]> {
+  return UserModel.find({ _id: mongoose.trusted({ $in: ids }) }).lean<UserDoc[]>();
 }

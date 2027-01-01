@@ -5,6 +5,8 @@ import { RouterProvider } from 'react-router/dom';
 import { Toaster } from '../../src/components/ui/sonner';
 import { EventsPage } from '../../src/features/events/EventsPage';
 import { SchedulePage } from '../../src/features/events/SchedulePage';
+import { InvitePage } from '../../src/features/members/InvitePage';
+import { MembersPage } from '../../src/features/members/MembersPage';
 import { OrganizationsPage } from '../../src/features/organizations/OrganizationsPage';
 import { createApiClient } from '../../src/lib/api-client';
 import { ApiClientContext } from '../../src/lib/api-client-context';
@@ -17,6 +19,8 @@ export function renderPage(address: string) {
     [
       { path: '/app', Component: OrganizationsPage },
       { path: '/app/orgs/:orgId', Component: EventsPage },
+      { path: '/app/orgs/:orgId/members', Component: MembersPage },
+      { path: '/invite/:token', Component: InvitePage },
       { path: '/app/orgs/:orgId/events/:eventId', Component: SchedulePage },
     ],
     { initialEntries: [address] },

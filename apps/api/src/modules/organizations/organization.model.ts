@@ -1,12 +1,21 @@
 import { ROLES, type Role } from '@elswarm/shared';
 import { model, Schema, type Types } from 'mongoose';
 
-export type OrganizationDoc = { _id: Types.ObjectId; name: string; createdAt: Date };
+export type OrganizationDoc = {
+  _id: Types.ObjectId;
+  name: string;
+  /** Counts up with every change to who belongs here. See lockMembers in organization.repo.ts. */
+  memberChanges: number;
+  createdAt: Date;
+};
 
 export const OrganizationModel = model<OrganizationDoc>(
   'Organization',
   new Schema<OrganizationDoc>(
-    { name: { type: String, required: true, maxlength: 200 } },
+    {
+      name: { type: String, required: true, maxlength: 200 },
+      memberChanges: { type: Number, default: 0 },
+    },
     { timestamps: { updatedAt: false }, strict: 'throw' },
   ),
   'organizations',
@@ -17,6 +26,7 @@ export type MembershipDoc = {
   organizationId: Types.ObjectId;
   userId: Types.ObjectId;
   role: Role;
+  version: number;
   createdAt: Date;
 };
 
@@ -30,6 +40,7 @@ const membershipSchema = new Schema<MembershipDoc>(
     },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
     role: { type: String, enum: ROLES, required: true },
+    version: { type: Number, default: 1 },
   },
   { timestamps: { updatedAt: false }, strict: 'throw' },
 );

@@ -8,7 +8,7 @@ Update this at the end of each task, including anything left open.
 - [x] S2-T02 · Database and migrations · done for organisations, events, rooms, sessions and the audit log. Other tables come with their tasks
 - [x] S2-T03 · Keep organisations apart · done
 - [ ] S2-T04 · Sign-in. Clerk is connected and tested with a stand-in. **Open:** real Clerk keys, two-factor for owner and finance
-- [ ] S2-T05 · Organisations, roles and invitations. Creating organisations, roles and permissions work. **Open:** invitations, changing and removing members, the last owner
+- [x] S2-T05 · Organisations, roles and invitations · done. Invitations are links to copy until email exists (S4-T07). **Open:** deleting an account has to hand over or close organisations first
 - [ ] S2-T06 · Events, rooms, sessions and people. Events, rooms and sessions work. **Open:** people, speakers and their clashes, numbered versions of the schedule, the API contract file
 - [ ] S2-T07 · Approvals and the audit log
 - [ ] S2-T08 · Background jobs that survive a crash

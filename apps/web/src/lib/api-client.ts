@@ -74,7 +74,10 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       }
 
       if (!response.ok) throw await toApiError(response);
-      const parsed = schema.safeParse(await response.json().catch(() => null));
+      // 204 has no body, which z.undefined() expects
+      const answer: unknown =
+        response.status === 204 ? undefined : await response.json().catch(() => null);
+      const parsed = schema.safeParse(answer);
       if (!parsed.success) {
         throw new ApiError('We got an unexpected answer. Please try again.', response.status);
       }

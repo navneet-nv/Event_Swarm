@@ -66,6 +66,12 @@ export const conflict = (code: string, detail: string, retryAfterSeconds?: numbe
     ...(retryAfterSeconds !== undefined && { retryAfterSeconds }),
   });
 
+export const changedByOthers = () =>
+  conflict(
+    'changed-by-others',
+    'Somebody else changed this just now. Look at it again, then save.',
+  );
+
 export const tooMany = (
   detail = 'That was very fast. Please wait a minute and try again.',
   retryAfterSeconds?: number,

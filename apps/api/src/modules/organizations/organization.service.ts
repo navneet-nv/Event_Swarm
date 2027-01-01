@@ -7,7 +7,7 @@ import * as memberships from './membership.repo.ts';
 import type { OrganizationDoc } from './organization.model.ts';
 import * as organizations from './organization.repo.ts';
 
-const toOrganization = (doc: OrganizationDoc, role: Role): Organization => ({
+export const toOrganization = (doc: OrganizationDoc, role: Role): Organization => ({
   id: doc._id.toString(),
   name: doc.name,
   role,

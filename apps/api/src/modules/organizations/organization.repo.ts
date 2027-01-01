@@ -14,3 +14,19 @@ export async function findMany(ids: Types.ObjectId[]): Promise<OrganizationDoc[]
 export async function findById(id: string): Promise<OrganizationDoc | null> {
   return OrganizationModel.findOne({ _id: id }).lean<OrganizationDoc>();
 }
+
+/**
+ * Makes changes to who belongs to an organisation wait for each other, until the transaction ends.
+ * It has to be the first thing in the transaction. Without it two owners could remove each other at
+ * the same moment: each would still see the other one, and nobody would be left.
+ */
+export async function lockMembers(
+  id: string,
+  session: ClientSession,
+): Promise<OrganizationDoc | null> {
+  return OrganizationModel.findOneAndUpdate(
+    { _id: id },
+    { $inc: { memberChanges: 1 } },
+    { session, returnDocument: 'after' },
+  ).lean<OrganizationDoc>();
+}

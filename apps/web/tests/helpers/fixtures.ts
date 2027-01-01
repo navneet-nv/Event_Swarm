@@ -1,4 +1,13 @@
-import type { Event, Me, Organization, ProblemDetails, Room, Session } from '@elswarm/shared';
+import type {
+  Event,
+  Invitation,
+  Me,
+  Member,
+  Organization,
+  ProblemDetails,
+  Room,
+  Session,
+} from '@elswarm/shared';
 
 export const API_URL = 'http://api.test/api/v1';
 
@@ -37,6 +46,25 @@ export const session = (changes: Partial<Session> = {}): Session => ({
   version: 1,
   ...changes,
 });
+
+export const member = (changes: Partial<Member> = {}): Member => ({
+  userId: id(6),
+  name: 'Ben',
+  email: 'ben@example.test',
+  role: 'organizer',
+  version: 1,
+  joinedAt: '2026-12-25T00:00:00.000Z',
+  ...changes,
+});
+export const invitation = (changes: Partial<Invitation> = {}): Invitation => ({
+  id: id(7),
+  email: 'carol@example.test',
+  role: 'viewer',
+  expiresAt: '2099-03-01T10:00:00.000Z',
+  isExpired: false,
+  ...changes,
+});
+export const TOKEN = `${id(2)}.${'A'.repeat(43)}`;
 
 export const problem = (status: number, detail: string): ProblemDetails => ({
   type: 'urn:elswarm:problem:test',

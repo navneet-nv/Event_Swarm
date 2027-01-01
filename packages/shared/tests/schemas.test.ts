@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { can, CreateEventSchema, PERMISSIONS, ROLES, UpdateSessionSchema } from '../src/index.ts';
+import {
+  can,
+  CreateEventSchema,
+  CreateInvitationSchema,
+  mayGrant,
+  PERMISSIONS,
+  ROLES,
+  UpdateSessionSchema,
+} from '../src/index.ts';
 
 const event = {
   name: ' Demo Fest ',
@@ -53,4 +61,22 @@ it.each(ROLES)('%s can do exactly what the plan says', (role) => {
     can(role, p),
   );
   expect(allowed.toSorted()).toEqual(TABLE[role].toSorted());
+});
+
+it('owners give every role, admins every role but owner, and others none', () => {
+  for (const role of ROLES) {
+    expect(mayGrant('owner', role)).toBe(true);
+    expect(mayGrant('admin', role)).toBe(role !== 'owner');
+    for (const actor of ['organizer', 'finance', 'checkin', 'viewer'] as const) {
+      expect(mayGrant(actor, role)).toBe(false);
+    }
+  }
+});
+
+it('stores one form of an email address', () => {
+  const parse = (email: string) => CreateInvitationSchema.safeParse({ email, role: 'viewer' });
+  expect(parse(' Asha@Example.COM ').data?.email).toBe('asha@example.com');
+  for (const bad of ['', 'asha', 'asha@', 'a b@example.com', 'a@example.com, b@example.com']) {
+    expect(parse(bad).success).toBe(false);
+  }
 });

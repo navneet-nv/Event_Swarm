@@ -26,27 +26,38 @@ export const routes: RouteObject[] = [
             }),
           },
           {
-            path: '/app',
             lazy: async () => ({ Component: (await import('./RequireAuth')).RequireAuth }),
             children: [
               {
                 lazy: async () => ({ Component: (await import('./AppLayout')).AppLayout }),
                 children: [
                   {
-                    index: true,
+                    path: '/invite/:token',
+                    lazy: async () => ({
+                      Component: (await import('@/features/members/InvitePage')).InvitePage,
+                    }),
+                  },
+                  {
+                    path: '/app',
                     lazy: async () => ({
                       Component: (await import('@/features/organizations/OrganizationsPage'))
                         .OrganizationsPage,
                     }),
                   },
                   {
-                    path: 'orgs/:orgId',
+                    path: '/app/orgs/:orgId',
                     lazy: async () => ({
                       Component: (await import('@/features/events/EventsPage')).EventsPage,
                     }),
                   },
                   {
-                    path: 'orgs/:orgId/events/:eventId',
+                    path: '/app/orgs/:orgId/members',
+                    lazy: async () => ({
+                      Component: (await import('@/features/members/MembersPage')).MembersPage,
+                    }),
+                  },
+                  {
+                    path: '/app/orgs/:orgId/events/:eventId',
                     lazy: async () => ({
                       Component: (await import('@/features/events/SchedulePage')).SchedulePage,
                     }),

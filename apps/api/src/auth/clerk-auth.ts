@@ -24,6 +24,14 @@ export function createClerkAuth(
       const name = user.fullName ?? user.username ?? email.split('@')[0];
       return { email, name: name || 'there' };
     },
+    fetchVerifiedEmails: async (clerkUserId) => {
+      const user = await clerk.users.getUser(clerkUserId).catch((error: unknown) => {
+        throw isNotFound(error) ? unauthorized() : error;
+      });
+      return user.emailAddresses
+        .filter(({ verification }) => verification?.status === 'verified')
+        .map(({ emailAddress }) => emailAddress.toLowerCase());
+    },
     deleteUser: async (clerkUserId) => {
       try {
         await clerk.users.deleteUser(clerkUserId);

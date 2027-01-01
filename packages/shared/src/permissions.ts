@@ -17,3 +17,11 @@ export type Permission = keyof typeof PERMISSIONS;
 export function can(role: Role, permission: Permission): boolean {
   return (PERMISSIONS[permission] as readonly Role[]).includes(role);
 }
+
+/**
+ * Who may give or take away a role. It counts for both the old and the new role of a person: only an
+ * owner can make another owner, and only an owner can touch one.
+ */
+export function mayGrant(actor: Role, role: Role): boolean {
+  return can(actor, 'members:manage') && (role !== 'owner' || actor === 'owner');
+}

@@ -33,3 +33,21 @@ it('deletes a sign-in, also when it is gone already, and reports real failures',
   users.deleteUser.mockRejectedValueOnce(answer(500));
   await expect(auth.deleteUser('user_a')).rejects.toThrow('Clerk');
 });
+
+it('counts only addresses that Clerk has verified', async () => {
+  const address = (emailAddress: string, status?: string) => ({
+    emailAddress,
+    verification: status ? { status } : null,
+  });
+  users.getUser.mockResolvedValue({
+    emailAddresses: [
+      address('Asha@Example.com', 'verified'),
+      address('boss@example.com', 'unverified'),
+      address('old@example.com', 'expired'),
+      address('new@example.com'),
+    ],
+  });
+  expect(await auth.fetchVerifiedEmails('user_a')).toEqual(['asha@example.com']);
+  users.getUser.mockRejectedValue(answer(404));
+  await expect(auth.fetchVerifiedEmails('user_gone')).rejects.toMatchObject({ status: 401 });
+});

@@ -9,6 +9,11 @@ export interface AuthProvider {
   getClerkUserId(req: Request): string | null;
   /** Throws a 401 when the account was deleted: a session outlives it by up to a minute. */
   fetchProfile(clerkUserId: string): Promise<AuthProfile>;
+  /**
+   * The addresses this person has proved to own, in lower case. Asked for each time and never kept:
+   * somebody can lose an address.
+   */
+  fetchVerifiedEmails(clerkUserId: string): Promise<string[]>;
   /** Removes the sign-in for good. Fine to repeat. */
   deleteUser(clerkUserId: string): Promise<void>;
 }

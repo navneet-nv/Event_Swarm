@@ -29,6 +29,7 @@ and every one of these has a test that fails when the protection is removed.
 |---|---|
 | One organisation reads another one's data | `requireOrg` checks membership on every request. Repositories take `organizationId`. `lib/tenant-guard.ts` stops any query that does not name one |
 | Two sessions in one room at the same time | `lockRoom` in `session.repo.ts` writes to the room inside a transaction, so two bookings at once cannot both succeed |
+| An organisation ends up without an owner | `lockMembers` in `organization.repo.ts` makes changes to members wait for each other. Every such change goes through `changeMembers`, which also reads the sender's role again |
 | A change without its audit entry, or the other way round | Both are in one transaction |
 | The audit log is edited | The model refuses. In production the database user must get insert and find rights only (S5-T01) |
 | Nonsense in the database | `lib/collection-rules.ts` puts rules into MongoDB itself |

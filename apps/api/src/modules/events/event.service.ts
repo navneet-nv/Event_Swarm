@@ -11,7 +11,7 @@ import type {
 } from '@elswarm/shared';
 import { decodeCursor, encodeCursor } from '../../lib/cursor.ts';
 import { inTransaction } from '../../lib/db.ts';
-import { badRequest, conflict, notFound } from '../../lib/errors.ts';
+import { badRequest, changedByOthers, conflict, notFound } from '../../lib/errors.ts';
 import { isDuplicateKey } from '../../lib/mongo-errors.ts';
 import type { OrgContext } from '../../middleware/require-org.ts';
 import * as audit from '../audit/audit.repo.ts';
@@ -42,12 +42,6 @@ const toSession = (doc: SessionDoc): Session => ({
   status: doc.status,
   version: doc.version,
 });
-
-const changedByOthers = () =>
-  conflict(
-    'changed-by-others',
-    'Somebody else changed this just now. Look at it again, then save.',
-  );
 
 /** The fields that were sent, with times as dates. */
 function toChanges<T extends { version: number }>({ version: _version, ...fields }: T) {
