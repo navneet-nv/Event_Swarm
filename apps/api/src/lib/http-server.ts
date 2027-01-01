@@ -1,6 +1,7 @@
 import { createServer, type RequestListener, type Server } from 'node:http';
 
-const REQUEST_TIMEOUT_MS = 30_000;
+/** Enough for 10 MB from a phone with a bad connection. */
+const REQUEST_TIMEOUT_MS = 180_000;
 /** Longer than any proxy keeps an unused connection. Node's own 5 seconds are far too short. */
 const KEEP_ALIVE_MS = 120_000;
 

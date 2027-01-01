@@ -1,6 +1,7 @@
 import {
   can,
   ROLES,
+  type CreatedFile,
   type FailedJob,
   type Permission,
   type Person,
@@ -10,6 +11,7 @@ import type { Express } from 'express';
 import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { routesOf, type RouteInfo } from '../src/lib/endpoint.ts';
+import { FileModel } from '../src/modules/files/file.model.ts';
 import { noteFailedJob } from '../src/modules/jobs/failed-job.service.ts';
 import { MembershipModel } from '../src/modules/organizations/organization.model.ts';
 import {
@@ -46,6 +48,15 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
     data: { organizationId: world.org.id, proposalId: proposal.id },
     problem: 'It broke',
   });
+  const { file } = await world.make<CreatedFile>(`/orgs/${world.org.id}/files`, {
+    name: 'guests.csv',
+    size: 3,
+  });
+  // As if it had arrived and was checked
+  await FileModel.updateOne(
+    { organizationId: world.org.id, _id: file.id },
+    { status: 'ready', storageKey: 'nowhere' },
+  );
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
   const [failedJob] = (failed.body as { data: FailedJob[] }).data;
   return {
@@ -61,6 +72,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       personId: person.id,
       proposalId: proposal.id,
       failedJobId: failedJob?.id ?? '',
+      fileId: file.id,
     },
   };
 }

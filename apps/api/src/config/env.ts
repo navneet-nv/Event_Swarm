@@ -10,30 +10,45 @@ function isAnchoredRegex(value: string): boolean {
   }
 }
 
-const EnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(0).max(65_535).default(4100),
-  APP_ENV: z.enum(['dev', 'staging', 'prod']).default('dev'),
-  WEB_ORIGIN: z.url(),
-  WEB_PREVIEW_ORIGIN_PATTERN: z
-    .string()
-    .refine(isAnchoredRegex, 'Must be a valid regex that starts with ^ and ends with $')
-    .optional(),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(0).max(65_535).default(4100),
+    APP_ENV: z.enum(['dev', 'staging', 'prod']).default('dev'),
+    WEB_ORIGIN: z.url(),
+    WEB_PREVIEW_ORIGIN_PATTERN: z
+      .string()
+      .refine(isAnchoredRegex, 'Must be a valid regex that starts with ^ and ends with $')
+      .optional(),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
 
-  MONGODB_URI: z
-    .string()
-    .regex(/^mongodb(\+srv)?:\/\//, 'Must start with mongodb:// or mongodb+srv://'),
-  REDIS_URL: z.string().regex(/^rediss?:\/\//, 'Must start with redis:// or rediss://'),
-  CLERK_PUBLISHABLE_KEY: z.string().startsWith('pk_'),
-  CLERK_SECRET_KEY: z.string().startsWith('sk_'),
+    MONGODB_URI: z
+      .string()
+      .regex(/^mongodb(\+srv)?:\/\//, 'Must start with mongodb:// or mongodb+srv://'),
+    REDIS_URL: z.string().regex(/^rediss?:\/\//, 'Must start with redis:// or rediss://'),
+    CLERK_PUBLISHABLE_KEY: z.string().startsWith('pk_'),
+    CLERK_SECRET_KEY: z.string().startsWith('sk_'),
 
-  /** true = the API does the background jobs as well, which saves a second server. */
-  RUN_WORKER_IN_PROCESS: z.stringbool().default(false),
+    /** Signs the addresses for uploads and downloads. Changing it only ends the open ones. */
+    LINK_SECRET: z.string().min(32, 'Must have at least 32 characters'),
+    /** host:port of clamd. Without it files are not checked for viruses, and the app says so. */
+    CLAMAV_ADDRESS: z
+      .string()
+      .regex(/^[\w.-]+:\d+$/, 'Must look like host:3310')
+      .optional(),
 
-  // Optional until the stage that first uses them; that stage makes them required.
-  SENTRY_DSN: z.url().optional(),
-});
+    /** true = the API does the background jobs as well, which saves a second server. */
+    RUN_WORKER_IN_PROCESS: z.stringbool().default(false),
+
+    // Optional until the stage that first uses them; that stage makes them required.
+    SENTRY_DSN: z.url().optional(),
+  })
+  .refine(
+    ({ NODE_ENV, LINK_SECRET }) => NODE_ENV !== 'production' || !LINK_SECRET.startsWith('only-for'),
+    { path: ['LINK_SECRET'], message: 'Is still the example. Make a random one' },
+  );
 
 export type Env = z.infer<typeof EnvSchema>;
 

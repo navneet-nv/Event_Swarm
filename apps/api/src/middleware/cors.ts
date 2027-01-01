@@ -12,7 +12,7 @@ export function createCors(env: Pick<Env, 'WEB_ORIGIN' | 'WEB_PREVIEW_ORIGIN_PAT
     origin: (origin, callback) => {
       callback(null, origin === webOrigin || (!!origin && !!preview?.test(origin)));
     },
-    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key', 'X-Request-Id'],
     exposedHeaders: ['X-Request-Id', 'Retry-After'],
     maxAge: 600,

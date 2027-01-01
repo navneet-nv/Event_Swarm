@@ -8,6 +8,7 @@ import { createProcessors } from '../../src/jobs/processors.ts';
 import { startWorkers } from '../../src/jobs/workers.ts';
 import { connectDb, isDbReady } from '../../src/lib/db.ts';
 import { createHttpServer } from '../../src/lib/http-server.ts';
+import { createDatabaseStorage } from '../../src/modules/files/file-storage.ts';
 import { createLogger } from '../../src/lib/logger.ts';
 import { connectRedis, createWorkerRedis } from '../../src/lib/redis.ts';
 import { noteFailedJob } from '../../src/modules/jobs/failed-job.service.ts';
@@ -48,7 +49,13 @@ startWorkers({
   connection: createWorkerRedis(env.REDIS_URL, logger),
   logger,
   prefix: `${prefix}-jobs`,
-  processors: createProcessors({ jobs, logger, email: null }),
+  processors: createProcessors({
+    jobs,
+    logger,
+    email: null,
+    files: createDatabaseStorage(),
+    scan: null,
+  }),
   onFailed: noteFailedJob,
 });
 const app = createApp({
@@ -58,6 +65,7 @@ const app = createApp({
   rateLimiter: createRateLimiter({ redis, logger, prefix }),
   idempotency: createIdempotency({ redis, logger, prefix }),
   jobs,
+  files: createDatabaseStorage(),
   isReady: () => isDbReady() && redis.status === 'ready',
 });
 createHttpServer(app).listen(4100);

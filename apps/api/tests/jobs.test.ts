@@ -6,6 +6,7 @@ import { createJobSender } from '../src/jobs/job-sender.ts';
 import { createProcessors } from '../src/jobs/processors.ts';
 import { startWorkers, type Processors, type Workers } from '../src/jobs/workers.ts';
 import { conflict } from '../src/lib/errors.ts';
+import { createDatabaseStorage } from '../src/modules/files/file-storage.ts';
 import { createLogger } from '../src/lib/logger.ts';
 import { ProposalModel } from '../src/modules/approvals/proposal.model.ts';
 import { noteFailedJob } from '../src/modules/jobs/failed-job.service.ts';
@@ -19,7 +20,13 @@ const { redis, prefix } = useTestRedis();
 const logger = createLogger({ NODE_ENV: 'test', LOG_LEVEL: 'silent' });
 const jobs = createJobSender({ connection: redis, logger, prefix: `${prefix}:jobs` });
 const app = testApp({}, { jobs });
-const real = createProcessors({ jobs, logger, email: null });
+const real = createProcessors({
+  jobs,
+  logger,
+  email: null,
+  files: createDatabaseStorage(),
+  scan: null,
+});
 let workers: Workers | null = null;
 const start = (changes: Partial<Processors> = {}) => {
   workers = startWorkers({

@@ -11,6 +11,7 @@ import { closeRedis } from './lib/redis.ts';
 import { createShutdown, drain } from './lib/shutdown.ts';
 import { createIdempotency } from './middleware/idempotency.ts';
 import { createRateLimiter } from './middleware/rate-limit.ts';
+import { createDatabaseStorage } from './modules/files/file-storage.ts';
 
 const env = loadEnvOrExit();
 const logger = createLogger(env);
@@ -24,6 +25,7 @@ const app = createApp({
   rateLimiter: createRateLimiter({ redis, logger }),
   idempotency: createIdempotency({ redis, logger }),
   jobs,
+  files: createDatabaseStorage(),
   isReady: () => isDbReady() && redis.status === 'ready',
 });
 const server = createHttpServer(app);

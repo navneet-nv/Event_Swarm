@@ -19,6 +19,7 @@ app.use(
     env,
     auth: createAuth(env),
     idempotency: pass,
+    files: {},
     jobs: {},
     rateLimiter: { limitPerIp: pass, limitPerUser: pass, dailyQuota: pass },
   } as unknown as AppDependencies),

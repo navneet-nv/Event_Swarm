@@ -15,6 +15,8 @@ Plan and run an event from one place. This is version 2, built from scratch. The
 - Six roles, checked on every request. Nobody can see or even detect another organisation's data
 - Proposals: an action is suggested, a person approves exactly that content, and only then it is carried out
 - A stop switch for each organisation, and one for all: `pnpm --filter api stop-switch on`
+- Files up to 10 MB with their own short-lived addresses. A file can only be used after its real type and its
+  unpacked size were checked, and for viruses too if a ClamAV server is connected
 - Background jobs that survive a crash, and a list for owners of what did not work
 - An audit log entry for every change, and a daily hash that shows if somebody changed the log
 

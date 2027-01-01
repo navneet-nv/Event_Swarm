@@ -22,6 +22,8 @@ services:
           name: elswarm-redis
           type: keyvalue
           property: connectionString
+      - key: LINK_SECRET
+        generateValue: true
       # The API does the background jobs too. For a worker of its own, which costs money, add a service
       # with startCommand: node apps/api/dist/worker.js and set this to false.
       - key: RUN_WORKER_IN_PROCESS

@@ -113,6 +113,7 @@ export const bodiesFor = (world: World, { hash, action }: Proposal): Record<stri
   'post /events/:eventId/sessions': { title: 'Stolen', ...at('11:00', '12:00') },
   'patch /events/:eventId/sessions/:sessionId': { title: 'Stolen', version: 1 },
   'post /events/:eventId/schedule/versions/:number/restore': { scheduleVersion: 1 },
+  'post /files': { name: 'guests.csv', size: 10 },
   'post /proposals': moveKeynote(world),
   'post /proposals/:proposalId/approve': { hash },
   'post /proposals/:proposalId/reject': { reason: 'Not now' },

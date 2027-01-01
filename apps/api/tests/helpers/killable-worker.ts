@@ -2,6 +2,7 @@ import { createJobSender } from '../../src/jobs/job-sender.ts';
 import { createProcessors } from '../../src/jobs/processors.ts';
 import { startWorkers } from '../../src/jobs/workers.ts';
 import { connectDb } from '../../src/lib/db.ts';
+import { createDatabaseStorage } from '../../src/modules/files/file-storage.ts';
 import { createLogger } from '../../src/lib/logger.ts';
 import { createWorkerRedis } from '../../src/lib/redis.ts';
 import { createCampaignJob } from '../../src/modules/messages/send-campaign.ts';
@@ -19,7 +20,7 @@ startWorkers({
   logger,
   prefix,
   processors: {
-    ...createProcessors({ jobs, logger, email }),
+    ...createProcessors({ jobs, logger, email, files: createDatabaseStorage(), scan: null }),
     'campaign.send': createCampaignJob({ jobs, email, staleMs: 1000 }),
   },
   onFailed: () => Promise.resolve(),

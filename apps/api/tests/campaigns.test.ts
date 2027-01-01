@@ -6,6 +6,7 @@ import { createJobSender, type JobSender } from '../src/jobs/job-sender.ts';
 import { createProcessors } from '../src/jobs/processors.ts';
 import { startWorkers, type Workers } from '../src/jobs/workers.ts';
 import { inTransaction } from '../src/lib/db.ts';
+import { createDatabaseStorage } from '../src/modules/files/file-storage.ts';
 import { createLogger } from '../src/lib/logger.ts';
 import { CampaignModel, DeliveryModel } from '../src/modules/messages/campaign.models.ts';
 import * as campaigns from '../src/modules/messages/campaign.repo.ts';
@@ -76,7 +77,7 @@ function start(options: Parameters<typeof fakeEmail>[2] = {}, times: { staleMs?:
     logger,
     prefix: jobPrefix,
     processors: {
-      ...createProcessors({ jobs, logger, email }),
+      ...createProcessors({ jobs, logger, email, files: createDatabaseStorage(), scan: null }),
       'campaign.send': createCampaignJob({ jobs, email, ...times }),
     },
     onFailed: () => Promise.resolve(),

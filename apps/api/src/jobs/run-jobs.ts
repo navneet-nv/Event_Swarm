@@ -2,6 +2,8 @@ import type { Env } from '../config/env.ts';
 import { createEmailSender } from '../email/index.ts';
 import type { Logger } from '../lib/logger.ts';
 import { closeRedis, createWorkerRedis } from '../lib/redis.ts';
+import { createDatabaseStorage } from '../modules/files/file-storage.ts';
+import { createClamScanner, type VirusScanner } from '../modules/files/virus-scanner.ts';
 import { noteFailedJob } from '../modules/jobs/failed-job.service.ts';
 import type { JobSender } from './job-sender.ts';
 import { createProcessors } from './processors.ts';
@@ -15,13 +17,26 @@ export type RunningJobs = {
 
 type Options = { env: Env; logger: Logger; jobs: JobSender };
 
+/** null = no scanner is connected. Files then say that they were not scanned. */
+function scannerOf({ CLAMAV_ADDRESS }: Env): VirusScanner | null {
+  if (!CLAMAV_ADDRESS) return null;
+  const [host = '', port] = CLAMAV_ADDRESS.split(':');
+  return createClamScanner({ host, port: Number(port) });
+}
+
 /** Does the background work in this process: in the worker, or on a small setup in the API. */
 export async function runJobs({ env, logger, jobs }: Options): Promise<RunningJobs> {
   const connection = createWorkerRedis(env.REDIS_URL, logger);
   const workers = startWorkers({
     connection,
     logger,
-    processors: createProcessors({ jobs, logger, email: createEmailSender(env) }),
+    processors: createProcessors({
+      jobs,
+      logger,
+      email: createEmailSender(env),
+      files: createDatabaseStorage(),
+      scan: scannerOf(env),
+    }),
     onFailed: noteFailedJob,
   });
   await jobs.schedule('housekeeping', { every: 60_000 });

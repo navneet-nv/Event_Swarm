@@ -3,6 +3,7 @@ import '../modules/approvals/proposal.model.ts';
 import '../modules/audit/audit.model.ts';
 import '../modules/audit/seal.model.ts';
 import '../modules/events/event.models.ts';
+import '../modules/files/file.model.ts';
 import '../modules/jobs/failed-job.model.ts';
 import '../modules/messages/campaign.models.ts';
 import '../modules/organizations/invitation.model.ts';

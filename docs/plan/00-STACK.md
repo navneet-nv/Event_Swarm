@@ -12,7 +12,7 @@ for stays the same; only the tools change.
 | Database | PostgreSQL | MongoDB with Mongoose. Atlas in production |
 | Background jobs | DBOS | BullMQ on Redis |
 | Sign-in | Better Auth | Clerk |
-| Files | S3 | Cloudinary for images; decide on other files in S2-T09 |
+| Files | S3 | In MongoDB (GridFS), behind `FileStorage`. Private, in the same backup, no further account. Move to a bucket when they outgrow the database. Cloudinary for public images later |
 | AI | LangGraph, OpenAI | OpenAI, with model names from the environment |
 | Hosting | AWS, Render for staging | Render for the API and worker, Vercel for the website |
 | Errors | Sentry | Sentry |

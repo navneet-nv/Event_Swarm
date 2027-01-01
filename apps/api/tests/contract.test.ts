@@ -21,12 +21,14 @@ it('contracts/openapi.json is up to date', async () => {
 });
 
 it('every route of the API is in the contract', () => {
-  type Layer = { route?: object; handle: { stack?: Layer[] } };
-  const count = (stack: Layer[]): number =>
-    stack.reduce((sum, { route, handle }) => sum + (route ? 1 : count(handle.stack ?? [])), 0);
-  const total = count((app as unknown as { router: { stack: Layer[] } }).router.stack);
-  // All but /health and /ready
-  expect(routesOf(app)).toHaveLength(total - 2);
+  type Layer = { route?: { path: string }; handle: { stack?: Layer[] } };
+  const all = (stack: Layer[]): string[] =>
+    stack.flatMap(({ route, handle }) => (route ? [route.path] : all(handle.stack ?? [])));
+  const paths = all((app as unknown as { router: { stack: Layer[] } }).router.stack);
+  // For the host, and for browsers that send or fetch a file with a link
+  const others = ['/health', '/ready', '/uploads/:token', '/downloads/:token'];
+  expect(paths.filter((path) => others.includes(path))).toHaveLength(others.length);
+  expect(routesOf(app)).toHaveLength(paths.length - others.length);
 });
 
 describe('a breaking change', () => {

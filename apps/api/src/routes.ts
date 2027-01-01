@@ -7,6 +7,7 @@ import { createRequireUser } from './middleware/require-user.ts';
 import { addProposalRoutes } from './modules/approvals/proposal.routes.ts';
 import { addAuditRoutes } from './modules/audit/audit.routes.ts';
 import { addEventRoutes } from './modules/events/event.routes.ts';
+import { addFileRoutes } from './modules/files/file.routes.ts';
 import { addFailedJobRoutes } from './modules/jobs/failed-job.routes.ts';
 import { addMemberRoutes } from './modules/organizations/member.routes.ts';
 import {
@@ -49,6 +50,7 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addScheduleRoutes(org);
   addProposalRoutes(org, jobs);
   addStopRoutes(org);
+  addFileRoutes(org, dependencies);
   addAuditRoutes(org);
   addFailedJobRoutes(org, jobs);
   return router;

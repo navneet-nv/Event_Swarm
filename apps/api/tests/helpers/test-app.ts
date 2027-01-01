@@ -3,6 +3,7 @@ import { createAuth } from '../../src/auth/index.ts';
 import { parseEnv, type Env } from '../../src/config/env.ts';
 import type { JobSender } from '../../src/jobs/job-sender.ts';
 import { createLogger } from '../../src/lib/logger.ts';
+import { createDatabaseStorage } from '../../src/modules/files/file-storage.ts';
 import type { RateLimiter } from '../../src/middleware/rate-limit.ts';
 
 export const validEnv = {
@@ -14,10 +15,11 @@ export const validEnv = {
   CLERK_PUBLISHABLE_KEY: `pk_test_${Buffer.from('example.clerk.accounts.dev$').toString('base64')}`,
   CLERK_SECRET_KEY: 'sk_test_fake',
   REDIS_URL: 'redis://localhost:6380',
+  LINK_SECRET: 'only-for-tests-0123456789abcdef-0123',
 };
 
 // Nobody does the work here. Tests that need it use real queues, or call the work themselves.
-const noJobs: JobSender = {
+export const noJobs: JobSender = {
   add: () => Promise.resolve(),
   addOrLater: () => Promise.resolve(),
   addAgain: () => Promise.resolve(),
@@ -41,6 +43,7 @@ export function testApp(overrides: Partial<Env> = {}, deps: Partial<AppDependenc
     rateLimiter: noLimits,
     idempotency: () => (_req, _res, next) => next(),
     jobs: noJobs,
+    files: createDatabaseStorage(),
     isReady: () => true,
     ...deps,
   });

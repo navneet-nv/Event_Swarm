@@ -10,6 +10,8 @@ import { createCors } from './middleware/cors.ts';
 import { createErrorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import type { Idempotency } from './middleware/idempotency.ts';
 import { requestId } from './middleware/request-id.ts';
+import type { FileStorage } from './modules/files/file-storage.ts';
+import { createLinkRouter } from './modules/files/file.routes.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
 import { createApiRouter } from './routes.ts';
 
@@ -20,6 +22,7 @@ export type AppDependencies = {
   rateLimiter: RateLimiter;
   idempotency: Idempotency;
   jobs: JobSender;
+  files: FileStorage;
   isReady: () => boolean;
 };
 
@@ -59,7 +62,12 @@ export function createApp(dependencies: AppDependencies): Express {
   );
   app.use(createCors(env));
   app.use(createHealthRouter(isReady));
-  app.use('/api/v1', rateLimiter.limitPerIp(1200, MINUTE_MS), createApiRouter(dependencies));
+  app.use(
+    '/api/v1',
+    rateLimiter.limitPerIp(1200, MINUTE_MS),
+    createLinkRouter(dependencies),
+    createApiRouter(dependencies),
+  );
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));
   return app;

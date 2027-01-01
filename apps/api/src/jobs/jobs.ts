@@ -45,6 +45,12 @@ export const JOBS = {
     id: ({ campaignId, part }) => `${campaignId}.${part}`,
     label: 'Send a message to a group',
   }),
+  'file.check': job({
+    queue: 'default',
+    data: z.strictObject({ organizationId: IdSchema, fileId: IdSchema }),
+    id: ({ fileId }) => fileId,
+    label: 'Check a file',
+  }),
   /** Finds what was forgotten, for example because Redis lost its jobs. */
   housekeeping: job({
     queue: 'default',
