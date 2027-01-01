@@ -1,4 +1,5 @@
 export * from './permissions.ts';
+export * from './schemas/agent.ts';
 export * from './schemas/api.ts';
 export * from './schemas/event.ts';
 export * from './schemas/file.ts';
@@ -10,4 +11,5 @@ export * from './schemas/people.ts';
 export * from './schemas/person.ts';
 export * from './schemas/proposal.ts';
 export * from './schemas/user.ts';
+export * from './server-events.ts';
 export * from './zoned.ts';

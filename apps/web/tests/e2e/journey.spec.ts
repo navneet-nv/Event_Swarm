@@ -292,3 +292,38 @@ test('a guest list becomes people, and can be taken back', async ({ page }) => {
   await page.getByRole('link', { name: 'Back to people' }).click();
   await expect(page.getByText('Nobody yet.')).toBeVisible();
 });
+
+test('a late keynote: say it, see the change, approve it, and find it in the schedule', async ({
+  page,
+}, info) => {
+  await signUp(page);
+  await page.getByLabel('Name of the organisation').fill('Robotics Club');
+  await page.getByRole('button', { name: 'Create organisation' }).click();
+  await page.getByLabel('Name of the event').fill('Demo Fest');
+  await page.getByLabel('Time zone').fill('Asia/Kolkata');
+  await page.getByLabel('First day').fill('2035-03-01');
+  await page.getByLabel('Last day').fill('2035-03-02');
+  await page.getByRole('button', { name: 'Create event' }).click();
+  await page.getByLabel('Room name').fill('Hall A');
+  await page.getByRole('button', { name: 'Add room' }).click();
+  await addSession(page, 'Opening keynote', '09:00', '10:00', 'Hall A');
+  await page.getByRole('link', { name: 'Assistant' }).click();
+  await expectNoAccessibilityProblems(page);
+
+  await page.getByLabel('Message').fill('The keynote is 30 minutes late');
+  await page.getByRole('button', { name: 'Send' }).click();
+  const card = page.getByRole('article', { name: 'Suggested change' });
+  await expect(card.getByText(/09:00–10:00/)).toBeVisible();
+  await expect(card.getByText(/09:30–10:30/)).toBeVisible();
+  await expect(page.getByText('I prepared the change.')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('assistant.png'), fullPage: true });
+
+  // It is still there after a reload, and nothing has happened yet
+  await page.reload();
+  await expect(card.getByText('Waiting for you')).toBeVisible();
+  await card.getByRole('button', { name: 'Approve' }).click();
+  await expect(card.getByText('Done', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Demo Fest' }).click();
+  await expect(page.getByText('09:30–10:30')).toBeVisible();
+});

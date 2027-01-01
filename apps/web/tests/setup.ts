@@ -20,6 +20,7 @@ vi.stubGlobal('matchMedia', (media: string) => ({
   removeEventListener: () => undefined,
 }));
 vi.stubGlobal('scrollTo', () => undefined);
+Element.prototype.scrollIntoView = () => undefined;
 
 // An unmocked request is a bug: tests never touch the network
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));

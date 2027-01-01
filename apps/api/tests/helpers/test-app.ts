@@ -1,3 +1,4 @@
+import { createRunner } from '../../src/agents/runner.ts';
 import { createApp, type AppDependencies } from '../../src/app.ts';
 import { createAuth } from '../../src/auth/index.ts';
 import { parseEnv, type Env } from '../../src/config/env.ts';
@@ -5,6 +6,7 @@ import type { JobSender } from '../../src/jobs/job-sender.ts';
 import { createLogger } from '../../src/lib/logger.ts';
 import { createDatabaseStorage } from '../../src/modules/files/file-storage.ts';
 import type { RateLimiter } from '../../src/middleware/rate-limit.ts';
+import { scripted } from './fake-model.ts';
 
 export const validEnv = {
   NODE_ENV: 'test',
@@ -44,6 +46,11 @@ export function testApp(overrides: Partial<Env> = {}, deps: Partial<AppDependenc
     idempotency: () => (_req, _res, next) => next(),
     jobs: noJobs,
     files: createDatabaseStorage(),
+    runner: createRunner({
+      model: scripted('Nothing to do.'),
+      logger: createLogger(env),
+      dailyTokens: env.AI_DAILY_TOKENS,
+    }),
     isReady: () => true,
     ...deps,
   });

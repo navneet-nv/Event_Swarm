@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createRunner } from '../../src/agents/runner.ts';
 import { createApp } from '../../src/app.ts';
 import type { AuthProvider } from '../../src/auth/auth-provider.ts';
 import { parseEnv } from '../../src/config/env.ts';
@@ -15,6 +16,7 @@ import { noteFailedJob } from '../../src/modules/jobs/failed-job.service.ts';
 import { createIdempotency } from '../../src/middleware/idempotency.ts';
 import { createRateLimiter } from '../../src/middleware/rate-limit.ts';
 import '../../src/scripts/models.ts';
+import { ruleModel } from '../helpers/fake-model.ts';
 import { validEnv } from '../helpers/test-app.ts';
 
 // What the browser tests of apps/web talk to: the real API, with its own database and Redis keys.
@@ -66,6 +68,7 @@ const app = createApp({
   idempotency: createIdempotency({ redis, logger, prefix }),
   jobs,
   files: createDatabaseStorage(),
+  runner: createRunner({ model: ruleModel, logger, dailyTokens: env.AI_DAILY_TOKENS }),
   isReady: () => isDbReady() && redis.status === 'ready',
 });
 createHttpServer(app).listen(4100);

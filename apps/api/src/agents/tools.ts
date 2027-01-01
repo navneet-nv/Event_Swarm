@@ -1,0 +1,299 @@
+import { fromLocal, toLocal, type Permission } from '@elswarm/shared';
+import { z } from 'zod';
+import { badRequest, notFound } from '../lib/errors.ts';
+import { propose } from '../modules/approvals/proposal.service.ts';
+import * as people from '../modules/people/person.repo.ts';
+import type { SessionDoc } from '../modules/schedule/schedule.models.ts';
+import {
+  loadSchedule,
+  requireRoom,
+  requireSession,
+  type AgentContext,
+  type Schedule,
+} from './context.ts';
+
+/**
+ * There are two kinds of tools. "read" returns facts. "propose" creates a proposal, which a person has
+ * to approve. There is no third kind, so an agent cannot do anything by itself.
+ */
+export type Tool = {
+  name: string;
+  kind: 'read' | 'propose';
+  /** For people, while it runs. */
+  label: string;
+  /** For the model. */
+  description: string;
+  allow: Permission;
+  input: z.ZodType;
+  run: (context: AgentContext, input: unknown) => Promise<ToolResult>;
+};
+export type ToolResult = { result: unknown; proposalId?: string };
+
+function tool<Input extends z.ZodType>(
+  definition: Omit<Tool, 'input' | 'run'> & {
+    input: Input;
+    run: (context: AgentContext, input: z.output<Input>) => Promise<ToolResult>;
+  },
+): Tool {
+  return {
+    ...definition,
+    run: (context, input) => definition.run(context, definition.input.parse(input)),
+  };
+}
+
+const MAX_LINES = 25;
+const day = z.iso.date('Write a day like 2027-03-01');
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Write a time like 09:30');
+const sessionId = z.string().describe('The id from find_sessions or from the schedule');
+
+const overlaps = (a: Pick<SessionDoc, 'startsAt' | 'endsAt'>, b: typeof a) =>
+  a.startsAt < b.endsAt && b.startsAt < a.endsAt;
+const includes = (text: string | null, part: string) =>
+  text?.toLowerCase().includes(part.trim().toLowerCase()) ?? false;
+
+function momentOf({ event }: Schedule, onDay: string, at: string): string {
+  const moment = fromLocal(`${onDay}T${at}`, event.timezone);
+  if (!moment) throw badRequest(`${onDay} ${at} does not exist there, because the clocks change.`);
+  return moment;
+}
+
+const findSessions = tool({
+  name: 'find_sessions',
+  kind: 'read',
+  label: 'Looks at the schedule',
+  description:
+    'Finds sessions of this event. Give null for what does not matter. Returns their ids, times, rooms and people.',
+  allow: 'event:view',
+  input: z.strictObject({
+    text: z.string().nullable().describe('A word from the title or from who it is for'),
+    day: day.nullable(),
+    room: z.string().nullable(),
+    person: z.string().nullable().describe('A part of a name'),
+  }),
+  async run(context, { text, day: onDay, room, person }) {
+    const schedule = await loadSchedule(context);
+    const found = schedule.sessions.filter((doc) => {
+      const line = schedule.line(doc);
+      return (
+        (!text || includes(line.title, text) || includes(doc.audience, text)) &&
+        (!onDay || line.day === onDay) &&
+        (!room || includes(line.room, room)) &&
+        (!person || line.people.some((name) => includes(name, person)))
+      );
+    });
+    return {
+      result: {
+        count: found.length,
+        sessions: found.slice(0, MAX_LINES).map(schedule.line),
+        ...(found.length > MAX_LINES && { note: `Only the first ${MAX_LINES} are listed` }),
+      },
+    };
+  },
+});
+
+const freeRooms = tool({
+  name: 'find_free_rooms',
+  kind: 'read',
+  label: 'Looks for free rooms',
+  description: 'Finds the rooms that no published session uses in this time.',
+  allow: 'event:view',
+  input: z.strictObject({ day, start: time, end: time }),
+  async run(context, { day: onDay, start, end }) {
+    const schedule = await loadSchedule(context);
+    const wanted = {
+      startsAt: new Date(momentOf(schedule, onDay, start)),
+      endsAt: new Date(momentOf(schedule, onDay, end)),
+    };
+    if (wanted.endsAt <= wanted.startsAt) throw badRequest('The end must be after the start.');
+    const taken = schedule.sessions.filter(
+      (doc) => doc.status === 'published' && overlaps(doc, wanted),
+    );
+    const isFree = (id: string) => !taken.some(({ roomId }) => roomId?.toString() === id);
+    const free = schedule.rooms.filter(({ _id }) => isFree(_id.toString()));
+    return { result: { free: free.map(({ name, capacity }) => ({ name, seats: capacity })) } };
+  },
+});
+
+const findClashes = tool({
+  name: 'find_clashes',
+  kind: 'read',
+  label: 'Checks the schedule for clashes',
+  description:
+    'Finds sessions, drafts too, that need the same room or the same person at the same time.',
+  allow: 'event:view',
+  input: z.strictObject({}),
+  async run(context) {
+    const schedule = await loadSchedule(context);
+    const active = schedule.sessions.filter(({ status }) => status !== 'cancelled');
+    const clashes = active.flatMap((a, at) =>
+      active.slice(at + 1).flatMap((b) => {
+        if (!overlaps(a, b)) return [];
+        const inA = new Set(a.people.map(({ personId }) => personId.toString()));
+        const both = b.people.filter(({ personId }) => inA.has(personId.toString()));
+        const isSameRoom = a.roomId !== null && a.roomId.toString() === b.roomId?.toString();
+        if (both.length === 0 && !isSameRoom) return [];
+        return [
+          {
+            sessions: [schedule.line(a), schedule.line(b)],
+            sameRoom: isSameRoom,
+            samePeople: schedule.line({ ...b, people: both }).people,
+          },
+        ];
+      }),
+    );
+    return { result: { count: clashes.length, clashes: clashes.slice(0, 10) } };
+  },
+});
+
+const change = z.strictObject({
+  session: sessionId,
+  shiftMinutes: z
+    .number()
+    .int()
+    .min(-1440)
+    .max(1440)
+    .nullable()
+    .describe(
+      'Moves start and end. Use this when something is late or early: 30 is half an hour later',
+    ),
+  day: day.nullable(),
+  start: time
+    .nullable()
+    .describe('A new start. Without an end, the session stays as long as it is'),
+  end: time.nullable(),
+  room: z.string().nullable().describe('The name of another room'),
+  status: z.enum(['draft', 'published', 'cancelled']).nullable(),
+  title: z.string().max(300).nullable(),
+});
+
+/** What one change means in real times. Code does this, because models are bad at clocks. */
+function toSet(schedule: Schedule, doc: SessionDoc, input: z.output<typeof change>) {
+  const { shiftMinutes, day: onDay, start, end, room, status, title } = input;
+  const movesTo = onDay ?? start ?? end;
+  if (shiftMinutes !== null && movesTo !== null) {
+    throw badRequest('Use shiftMinutes, or a day and times, but not both.');
+  }
+  const line = schedule.line(doc);
+  const length = +doc.endsAt - +doc.startsAt;
+  let times = {};
+  if (shiftMinutes !== null) {
+    const shifted = (moment: Date) => new Date(+moment + shiftMinutes * 60_000).toISOString();
+    times = { startsAt: shifted(doc.startsAt), endsAt: shifted(doc.endsAt) };
+  } else if (movesTo !== null) {
+    const startsAt = momentOf(schedule, onDay ?? line.day, start ?? line.start);
+    const endsAt = end
+      ? momentOf(schedule, onDay ?? line.day, end)
+      : new Date(Date.parse(startsAt) + length).toISOString();
+    times = { startsAt, endsAt };
+  }
+  const set = {
+    ...times,
+    ...(room !== null && { roomId: requireRoom(schedule, room)._id.toString() }),
+    ...(status !== null && { status }),
+    ...(title !== null && { title }),
+  };
+  if (Object.keys(set).length === 0) throw badRequest(`Nothing would change in ${line.title}.`);
+  return set;
+}
+
+const reason = z.string().max(500).describe('Why, in one sentence, for the person who decides');
+
+async function proposeChanges(
+  context: AgentContext,
+  schedule: Schedule,
+  changes: unknown[],
+  why: string,
+): Promise<ToolResult> {
+  const { event } = schedule;
+  const proposal = await propose(
+    context.org,
+    {
+      eventId: context.eventId,
+      action: {
+        kind: 'schedule.apply_changes',
+        scheduleVersion: event.scheduleVersion,
+        changes: changes as never,
+      },
+      reason: why,
+    },
+    'agent:assistant',
+  );
+  const clock = (iso: string) => toLocal(iso, event.timezone).replace('T', ' ');
+  const say = (content: (typeof proposal.preview.changes)[number]['after']) =>
+    content &&
+    `${content.title}, ${clock(content.startsAt)} to ${clock(content.endsAt).slice(11)}, ${content.status}`;
+  return {
+    proposalId: proposal.id,
+    result: {
+      status: 'waiting for approval, nothing has changed yet',
+      changes: proposal.preview.changes.map(({ before, after }) => ({
+        before: say(before),
+        after: say(after),
+      })),
+    },
+  };
+}
+
+const proposeScheduleChanges = tool({
+  name: 'propose_schedule_changes',
+  kind: 'propose',
+  label: 'Prepares a change for approval',
+  description:
+    'Prepares changes to existing sessions. A person has to approve them before anything happens. Put everything that belongs together into one call. Give null for what stays as it is.',
+  allow: 'agents:ask',
+  input: z.strictObject({ changes: z.array(change).min(1).max(50), reason }),
+  async run(context, { changes, reason: why }) {
+    const schedule = await loadSchedule(context);
+    const list = changes.map((input) => {
+      const doc = requireSession(schedule, input.session);
+      return { do: 'change', sessionId: doc._id.toString(), set: toSet(schedule, doc, input) };
+    });
+    return proposeChanges(context, schedule, list, why);
+  },
+});
+
+const proposeNewSession = tool({
+  name: 'propose_new_session',
+  kind: 'propose',
+  label: 'Prepares a new session for approval',
+  description: 'Prepares a new session as a draft. A person has to approve it.',
+  allow: 'agents:ask',
+  input: z.strictObject({
+    title: z.string().min(1).max(300),
+    day,
+    start: time,
+    end: time,
+    room: z.string().nullable(),
+    speakers: z.array(z.string()).max(10).describe('Full names'),
+    reason,
+  }),
+  async run(context, { title, day: onDay, start, end, room, speakers, reason: why }) {
+    const schedule = await loadSchedule(context);
+    const found = await people.findByNameOrEmail(context.org.id, speakers);
+    const list = speakers.map((name) => {
+      const fits = found.filter(
+        (person) => person.name.toLowerCase() === name.trim().toLowerCase(),
+      );
+      const [person] = fits;
+      if (!person) throw notFound(`There is no person called ${name}.`);
+      if (fits.length > 1) throw badRequest(`${fits.length} people are called ${name}. Ask which.`);
+      return { personId: person._id.toString(), part: 'speaker' };
+    });
+    const session = {
+      title,
+      startsAt: momentOf(schedule, onDay, start),
+      endsAt: momentOf(schedule, onDay, end),
+      roomId: room ? requireRoom(schedule, room)._id.toString() : null,
+      people: list,
+    };
+    return proposeChanges(context, schedule, [{ do: 'add', session }], why);
+  },
+});
+
+export const ORGANIZER_TOOLS: readonly Tool[] = [
+  findSessions,
+  freeRooms,
+  findClashes,
+  proposeScheduleChanges,
+  proposeNewSession,
+];

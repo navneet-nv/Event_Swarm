@@ -15,7 +15,7 @@ function operation({ path, allow, spec }: RouteInfo): Json {
   const names = [...path.matchAll(/:(\w+)/g)].map(([, name]) => name ?? '');
   const query = spec.query ? toJson(spec.query, 'input') : null;
   const required = (query?.['required'] ?? []) as string[];
-  const status = spec.response ? (spec.status ?? 200) : 204;
+  const status = spec.response || spec.event ? (spec.status ?? 200) : 204;
   return {
     summary: spec.summary,
     'x-permission': allow,
@@ -41,6 +41,9 @@ function operation({ path, allow, spec }: RouteInfo): Json {
       [status]: {
         description: 'It worked',
         ...(spec.response && body(toJson(spec.response, 'output'))),
+        ...(spec.event && {
+          content: { 'text/event-stream': { schema: toJson(spec.event, 'output') } },
+        }),
       },
       default: {
         description: 'It did not work (RFC 9457)',

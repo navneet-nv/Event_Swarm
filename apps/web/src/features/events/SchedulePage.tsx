@@ -194,7 +194,10 @@ export function SchedulePage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className="display text-3xl">{event.name}</h1>
               {mayEdit && (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild variant="outline" size="sm">
+                    <Link to="assistant">Assistant</Link>
+                  </Button>
                   <Button asChild variant="outline" size="sm">
                     <Link to="import">Import</Link>
                   </Button>

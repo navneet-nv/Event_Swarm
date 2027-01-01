@@ -116,6 +116,11 @@ export function EventsPage() {
                     <Link to={`/app/orgs/${orgId}/actions`}>Actions</Link>
                   </Button>
                 )}
+                {can(role, 'agents:ask') && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link to={`/app/orgs/${orgId}/proposals`}>Approvals</Link>
+                  </Button>
+                )}
                 <LeaveButton orgId={orgId} name={name} />
               </div>
             </div>

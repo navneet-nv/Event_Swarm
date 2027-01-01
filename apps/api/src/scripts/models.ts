@@ -10,6 +10,7 @@ import '../modules/messages/campaign.models.ts';
 import '../modules/organizations/invitation.model.ts';
 import '../modules/organizations/organization.model.ts';
 import '../modules/people/person.model.ts';
+import '../modules/runs/run.models.ts';
 import '../modules/schedule/schedule.models.ts';
 import '../modules/stop-switch/stop-switch.model.ts';
 import '../modules/users/user.model.ts';

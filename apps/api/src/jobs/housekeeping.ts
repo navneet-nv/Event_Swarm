@@ -1,3 +1,4 @@
+import { closeSilentRuns } from '../agents/runner.ts';
 import { close, isOver } from '../modules/approvals/proposal.service.ts';
 import * as proposals from '../modules/approvals/proposal.repo.ts';
 import * as files from '../modules/files/file.repo.ts';
@@ -25,6 +26,7 @@ export async function keepHouse(jobs: Pick<JobSender, 'add'>): Promise<void> {
     for (const doc of await files.listOlder(organizationId, 'checking', ago(MINUTE_MS))) {
       await jobs.add('file.check', { organizationId, fileId: doc._id.toString() });
     }
+    await closeSilentRuns(organizationId);
     // Its address is not good any more, so the content will never come
     await files.removeWaiting(organizationId, ago(10 * MINUTE_MS));
     for (const doc of await imports.listSilent(organizationId, ago(MINUTE_MS))) {

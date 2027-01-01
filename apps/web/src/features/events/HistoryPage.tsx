@@ -1,4 +1,4 @@
-import type { Event, Room, ScheduleDiff, ScheduleVersion } from '@elswarm/shared';
+import type { Event, Room, ScheduleVersion } from '@elswarm/shared';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -6,25 +6,8 @@ import { ConfirmButton } from '@/components/ConfirmButton';
 import { QueryState } from '@/components/QueryState';
 import { Button } from '@/components/ui/button';
 import { useSchedule, useScheduleChanges, useVersionDiff, useVersions } from './api';
+import { describe } from './describe';
 import { formatDay, formatTime } from './format';
-
-type Content = ScheduleDiff['data'][number]['then'];
-
-function describe(content: Content, { timezone }: Event, rooms: Room[]): string {
-  if (!content) return 'Not there';
-  const { title, startsAt, endsAt, roomId, people, status } = content;
-  const room =
-    rooms.find(({ id }) => id === roomId)?.name ?? (roomId ? 'A deleted room' : 'No room');
-  return [
-    title,
-    `${formatDay(startsAt, timezone)}, ${formatTime(startsAt, timezone)}–${formatTime(endsAt, timezone)}`,
-    room,
-    people.map(({ name }) => name).join(', '),
-    status,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
 
 type DiffProps = { orgId: string; event: Event; rooms: Room[]; number: number };
 

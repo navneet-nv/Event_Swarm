@@ -20,11 +20,13 @@ Update this at the end of each task, including anything left open.
 
 ## Stage 3: Agents
 
-- [ ] S3-T01 · One place for models
+Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assistant first, then voice.
+
+- [x] S3-T01 · One place for models · done for any service with an OpenAI-compatible API, with a second one as a backup and a limit of tokens per day. **Open:** limits in money with a warning at 80%, the weekly look at shutdown lists
 - [ ] S3-T02 · See every step
 - [ ] S3-T03 · Tests for AI quality
-- [ ] S3-T04 · Tools
-- [ ] S3-T05 · The planner
+- [x] S3-T04 · Tools · done for the schedule. Tools for budget, messages and documents come with those parts
+- [ ] S3-T05 · The planner. One agent with tools and limits instead of a fixed plan; runs, conversations and cancelling work. **Open:** the scores, which need S3-T03
 - [ ] S3-T06 · Scheduling with a solver
 - [ ] S3-T07 · Communications
 - [ ] S3-T08 · Content
@@ -32,7 +34,7 @@ Update this at the end of each task, including anything left open.
 - [ ] S3-T10 · Q&A with sources
 - [ ] S3-T11 · Safety
 - [ ] S3-T12 · Open it to other AI apps
-- [ ] S3-T13 · Live progress
+- [x] S3-T13 · Live progress · done
 - [ ] S3-T14 · The watch officer
 - [ ] Gate 3
 
@@ -40,7 +42,7 @@ Update this at the end of each task, including anything left open.
 
 - [ ] S4-T01 · Design system and app frame
 - [ ] S4-T02 · Create an event
-- [ ] S4-T03 · Schedule board, approvals and chat
+- [ ] S4-T03 · Schedule board, approvals and chat. Inbox and chat work. **Open:** the board
 - [ ] S4-T04 · Public event page and registration
 - [ ] S4-T05 · Payments
 - [ ] S4-T06 · QR tickets and check-in without internet

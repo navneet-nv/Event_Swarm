@@ -39,6 +39,18 @@ const EnvSchema = z
       .regex(/^[\w.-]+:\d+$/, 'Must look like host:3310')
       .optional(),
 
+    /** The language model: any service with an OpenAI-compatible API, such as OpenAI or Gemini. */
+    AI_API_KEY: z.string().min(1).optional(),
+    AI_BASE_URL: z.url().default('https://api.openai.com/v1'),
+    AI_MODEL: z.string().min(1).default('gpt-6-luna'),
+    AI_REASONING_EFFORT: z.string().min(1).optional(),
+    /** A second one from somebody else, for when the first does not answer. */
+    AI_FALLBACK_API_KEY: z.string().min(1).optional(),
+    AI_FALLBACK_BASE_URL: z.url().optional(),
+    AI_FALLBACK_MODEL: z.string().min(1).optional(),
+    /** Tokens that one organisation may use in a day, in and out together. */
+    AI_DAILY_TOKENS: z.coerce.number().int().min(1000).default(500_000),
+
     /** true = the API does the background jobs as well, which saves a second server. */
     RUN_WORKER_IN_PROCESS: z.stringbool().default(false),
 

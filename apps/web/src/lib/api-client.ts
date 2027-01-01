@@ -1,4 +1,4 @@
-import { ProblemDetailsSchema, type ProblemDetails } from '@elswarm/shared';
+import { ProblemDetailsSchema, readServerEvents, type ProblemDetails } from '@elswarm/shared';
 import type { z } from 'zod';
 
 const TIMEOUT_MS = 15_000;
@@ -31,6 +31,11 @@ type RequestOptions<T extends z.ZodType> = {
 
 export type ApiClient = {
   request<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
+  /** Events as they happen, until the API closes the line. */
+  stream<T extends z.ZodType>(
+    path: string,
+    options: { schema: T; signal: AbortSignal },
+  ): AsyncGenerator<z.output<T>>;
   /** Sends a file to an address from the API. That address is the permission, so no token goes along. */
   upload(path: string, content: Blob): Promise<void>;
 };
@@ -46,6 +51,21 @@ async function toApiError(response: Response): Promise<ApiError> {
   const problem = ProblemDetailsSchema.safeParse(body);
   if (problem.success) return new ApiError(problem.data.detail, response.status, problem.data);
   return new ApiError('Something went wrong on our side. Please try again.', response.status);
+}
+
+/** By hand, because not every browser can loop over a stream. */
+async function* textOf(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      yield decoder.decode(value, { stream: true });
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined); // The connection may be gone already
+  }
 }
 
 /** Returns only answers that are fine. Everything else is an ApiError with a text for people. */
@@ -97,6 +117,25 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         throw new ApiError('We got an unexpected answer. Please try again.', response.status);
       }
       return parsed.data;
+    },
+    async *stream(path, { schema, signal }) {
+      const token = await getToken();
+      const timeout = new AbortController();
+      const timer = setTimeout(() => timeout.abort(), usualTimeoutMs);
+      const call = {
+        headers: { ...(token && { Authorization: `Bearer ${token}` }) },
+        signal: AbortSignal.any([signal, timeout.signal]),
+      };
+      const response = await reach(`${baseUrl}${path}`, call, timeout.signal, signal);
+      // The limit is for the first answer. After that, silence can be normal.
+      clearTimeout(timer);
+      if (!response.body) return;
+      for await (const { data } of readServerEvents(textOf(response.body))) {
+        const parsed = schema.safeParse(JSON.parse(data));
+        if (!parsed.success)
+          throw new ApiError('We got an unexpected answer. Please try again.', 200);
+        yield parsed.data;
+      }
     },
     async upload(path, content) {
       const timeout = AbortSignal.timeout(UPLOAD_TIMEOUT_MS);

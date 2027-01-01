@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import type { AuthProvider } from './auth/auth-provider.ts';
 import type { Env } from './config/env.ts';
+import type { Runner } from './agents/runner.ts';
 import type { JobSender } from './jobs/job-sender.ts';
 import type { Logger } from './lib/logger.ts';
 import type { RateLimiter } from './middleware/rate-limit.ts';
@@ -23,6 +24,7 @@ export type AppDependencies = {
   idempotency: Idempotency;
   jobs: JobSender;
   files: FileStorage;
+  runner: Runner;
   isReady: () => boolean;
 };
 

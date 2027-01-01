@@ -1,4 +1,6 @@
 import { createApp } from './app.ts';
+import { createModel } from './agents/index.ts';
+import { createRunner } from './agents/runner.ts';
 import { createAuth } from './auth/index.ts';
 import { loadEnvOrExit } from './config/load-env.ts';
 import { createJobSender } from './jobs/job-sender.ts';
@@ -17,6 +19,11 @@ const env = loadEnvOrExit();
 const logger = createLogger(env);
 const redis = await connectServicesOrExit(env, logger);
 const jobs = createJobSender({ connection: redis, logger });
+const runner = createRunner({
+  model: createModel(env, logger),
+  logger,
+  dailyTokens: env.AI_DAILY_TOKENS,
+});
 
 const app = createApp({
   env,
@@ -26,6 +33,7 @@ const app = createApp({
   idempotency: createIdempotency({ redis, logger }),
   jobs,
   files: createDatabaseStorage(),
+  runner,
   isReady: () => isDbReady() && redis.status === 'ready',
 });
 const server = createHttpServer(app);
@@ -35,7 +43,8 @@ const running = env.RUN_WORKER_IN_PROCESS ? await runJobs({ env, logger, jobs })
 if (running) logger.info('worker running inside the api');
 
 const shutdown = createShutdown({
-  finishWork: () => Promise.all([drain(server), running?.finish()]),
+  // The runs first: an answer that is being streamed keeps its connection open
+  finishWork: () => Promise.all([runner.close().then(() => drain(server)), running?.finish()]),
   closeResources: async () => {
     await jobs.close();
     await Promise.all([closeRedis(redis), running?.disconnect(), disconnectDb()]);

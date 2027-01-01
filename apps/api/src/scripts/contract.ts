@@ -21,6 +21,7 @@ app.use(
     idempotency: pass,
     files: {},
     jobs: {},
+    runner: { isConnected: false },
     rateLimiter: { limitPerIp: pass, limitPerUser: pass, dailyQuota: pass },
   } as unknown as AppDependencies),
 );

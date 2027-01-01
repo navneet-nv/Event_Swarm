@@ -1,11 +1,17 @@
 import type { Permission } from '@elswarm/shared';
-import type { Request, RequestHandler, Router } from 'express';
+import type { Request, RequestHandler, Response, Router } from 'express';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth-provider.ts';
 import type { Idempotency } from '../middleware/idempotency.ts';
-import { currentOrg, requirePermission, type OrgContext } from '../middleware/require-org.ts';
+import {
+  currentOrg,
+  requireOrg,
+  requirePermission,
+  type OrgContext,
+} from '../middleware/require-org.ts';
 import { currentUser } from '../middleware/require-user.ts';
 import { notFound } from './errors.ts';
+import { sendEvents } from './server-events.ts';
 
 type Method = 'get' | 'post' | 'patch' | 'delete';
 
@@ -29,6 +35,8 @@ type Spec<Query, Body, Response> = {
   /** Leave it out for an answer without a body (204). */
   response?: Response;
   status?: 200 | 201 | 202;
+  /** For a stream: what each of its events is. */
+  event?: z.ZodType;
   /** Why a POST must not keep its answer for a repeat with the same Idempotency-Key. */
   notRepeatable?: string;
 };
@@ -84,7 +92,20 @@ type Define<Context, Extra> = <
   spec: Spec<Query, Body, Response> & Extra,
   handler: (input: Input<Path, Query, Body> & Context) => Promise<Result<Response>>,
 ) => void;
-type Endpoints<Context, Extra> = Record<Method, Define<Context, Extra>>;
+type DefineStream<Context, Extra> = <
+  const Path extends string,
+  Query extends z.ZodType | undefined = undefined,
+>(
+  path: Path,
+  spec: Pick<Spec<Query, undefined, undefined>, 'summary' | 'query'> & { event: z.ZodType } & Extra,
+  handler: (
+    input: Input<Path, Query, undefined> & Context & { signal: AbortSignal },
+  ) => AsyncIterable<object>,
+) => void;
+type Endpoints<Context, Extra> = Record<Method, Define<Context, Extra>> & {
+  /** Server-Sent Events. The answer stays open until the last event. */
+  stream: DefineStream<Context, Extra>;
+};
 
 function endpoints<Context, Extra>(options: {
   router: Router;
@@ -118,12 +139,53 @@ function endpoints<Context, Extra>(options: {
       const repeatable = method === 'post' && !spec.notRepeatable;
       router[method](path || '/', ...guards(spec), ...(repeatable ? [idempotency()] : []), run);
     };
+  const stream: DefineStream<Context, Extra> = (path, spec, handler) => {
+    const check = guards(spec);
+    const run: RequestHandler = async (req, res) => {
+      const controller = new AbortController();
+      res.on('close', () => controller.abort());
+      const input = {
+        params: readParams(req),
+        query: spec.query?.parse(req.query),
+        req,
+        ...context(req),
+        signal: controller.signal,
+      };
+      const events = handler(input as never)[Symbol.asyncIterator]();
+      // The first one before the headers, so that a mistake is still an ordinary answer
+      const first = await events.next();
+      const isStillAllowed = () => recheck(req, res, check);
+      await sendEvents(res, events, first, {
+        check: (event) => promised(spec.event, event, `an event of ${path}`),
+        isStillAllowed,
+        signal: controller.signal,
+      });
+    };
+    described.set(run, { method: 'get', path: `${prefix}${path}`, allow: allow(spec), spec });
+    router.get(path, ...check, run);
+  };
   return {
+    stream,
     get: define('get'),
     post: define('post'),
     patch: define('patch'),
     delete: define('delete'),
   };
+}
+
+/** Runs the doors of a route again, for an answer that stays open. */
+async function recheck(req: Request, res: Response, guards: RequestHandler[]): Promise<boolean> {
+  try {
+    // The role is read from the database, as for a new request
+    for (const guard of [requireOrg, ...guards]) {
+      await guard(req, res, (error?: unknown) => {
+        if (error instanceof Error) throw error;
+      });
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 type Options = { router: Router; idempotency: Idempotency };

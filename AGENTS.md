@@ -12,7 +12,7 @@ EL Swarm helps organisers run events: schedule, people, messages, budget, logist
 
 ## Rules that are never broken
 
-1. **Agents propose, people approve, workers execute.** No code path lets a model send, post, pay, delete or publish. It creates a row in action_proposals. A signed-in person approves the exact content. A background worker runs it. What can be proposed is in `modules/approvals/registry.ts`; every effect calls `requireNotStopped` directly before it.
+1. **Agents propose, people approve, workers execute.** No code path lets a model send, post, pay, delete or publish. It creates a row in action_proposals. A signed-in person approves the exact content. A background worker runs it. Agent tools are of two kinds, read and propose (`agents/tools.ts`). What can be proposed is in `modules/approvals/registry.ts`; every effect calls `requireNotStopped` directly before it.
 2. **No fake results.** Never show invented metrics, sample data or “Posted” when nothing happened. If a feature is not connected, the screen says so.
 3. **No silent fallbacks to a wider effect.** Unknown session: error. Empty audience: error. Never “use the first one” or “send to everyone”.
 4. **Code does arithmetic, time and permissions. Models do language.** Never ask a model to add money, compute times, count people or decide who may do something.
@@ -52,6 +52,7 @@ apps/api/src/
   config/                 environment, checked with Zod at start
   auth/                   Clerk behind a small interface; a header in tests
   middleware/             sign-in, organisation, permission, limits, idempotency
+  agents/                 the assistant: models, tools, prompt, and runs with their events
   jobs/                   queues, workers, and what each job does
   threads/                risky work on files from outside, with limits on time and memory
   lib/                    endpoints, database, transactions, tenant guard, errors, logging

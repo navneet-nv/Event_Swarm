@@ -7,6 +7,7 @@ import {
   type Permission,
   type Person,
   type Room,
+  type Run,
 } from '@elswarm/shared';
 import type { Express } from 'express';
 import { Types } from 'mongoose';
@@ -78,6 +79,9 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
     const scope = { organizationId: world.org.id, _id: imported.id };
     if (states[step]) await ImportModel.updateOne(scope, { $set: states[step] });
   };
+  const run = await world.make<Run>(`${world.base}/runs`, { text: 'What is on?' });
+  // Until its last event, so that nothing of it happens during a test
+  await world.call('get', `${world.base}/runs/${run.id}/events`);
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
   const [failedJob] = (failed.body as { data: FailedJob[] }).data;
   return {
@@ -96,6 +100,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       failedJobId: failedJob?.id ?? '',
       fileId: file.id,
       importId: imported.id,
+      runId: run.id,
     },
   };
 }

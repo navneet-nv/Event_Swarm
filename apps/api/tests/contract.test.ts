@@ -1,4 +1,4 @@
-import type { CreatedFile } from '@elswarm/shared';
+import type { CreatedFile, Run } from '@elswarm/shared';
 import { readFile } from 'node:fs/promises';
 import express from 'express';
 import request from 'supertest';
@@ -126,6 +126,7 @@ describe('junk', () => {
       { organizationId: world.org.id, _id: file.id },
       { status: 'ready', storageKey: 'nowhere' },
     );
+    const run = await world.make<Run>(`${world.base}/runs`, { text: 'What is on?' });
     const good = bodiesFor(world, proposal, file);
     const ids: Record<string, string> = {
       orgId: world.org.id,
@@ -135,6 +136,7 @@ describe('junk', () => {
       personId: world.speaker.id,
       proposalId: proposal.id,
       fileId: file.id,
+      runId: run.id,
       number: '1',
     };
     const session = good['post /events/:eventId/sessions'];
