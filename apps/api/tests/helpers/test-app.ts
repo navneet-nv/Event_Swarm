@@ -1,0 +1,36 @@
+import { createApp, type AppDependencies } from '../../src/app.ts';
+import { createAuth } from '../../src/auth/index.ts';
+import { parseEnv, type Env } from '../../src/config/env.ts';
+import { createLogger } from '../../src/lib/logger.ts';
+import type { RateLimiter } from '../../src/middleware/rate-limit.ts';
+
+export const validEnv = {
+  NODE_ENV: 'test',
+  WEB_ORIGIN: 'http://localhost:5273',
+  LOG_LEVEL: 'silent',
+  MONGODB_URI: 'mongodb://localhost:27018/unused',
+  // Fake keys: the publishable key only has to be well formed
+  CLERK_PUBLISHABLE_KEY: `pk_test_${Buffer.from('example.clerk.accounts.dev$').toString('base64')}`,
+  CLERK_SECRET_KEY: 'sk_test_fake',
+  REDIS_URL: 'redis://localhost:6380',
+};
+
+// Rate limits have their own tests; everywhere else they would only add a Redis dependency
+const noLimits: RateLimiter = {
+  limitPerIp: () => (_req, _res, next) => next(),
+  limitPerUser: () => (_req, _res, next) => next(),
+  dailyQuota: () => (_req, _res, next) => next(),
+};
+
+export function testApp(overrides: Partial<Env> = {}, deps: Partial<AppDependencies> = {}) {
+  const env = { ...parseEnv(validEnv), ...overrides };
+  return createApp({
+    env,
+    logger: createLogger(env),
+    auth: createAuth(env),
+    rateLimiter: noLimits,
+    idempotency: () => (_req, _res, next) => next(),
+    isReady: () => true,
+    ...deps,
+  });
+}

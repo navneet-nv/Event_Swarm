@@ -1,0 +1,33 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render } from '@testing-library/react';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import { Toaster } from '../../src/components/ui/sonner';
+import { EventsPage } from '../../src/features/events/EventsPage';
+import { SchedulePage } from '../../src/features/events/SchedulePage';
+import { OrganizationsPage } from '../../src/features/organizations/OrganizationsPage';
+import { createApiClient } from '../../src/lib/api-client';
+import { ApiClientContext } from '../../src/lib/api-client-context';
+import { createQueryClient } from '../../src/lib/query-client';
+import { API_URL } from './fixtures';
+
+export function renderPage(address: string) {
+  const api = createApiClient({ baseUrl: API_URL, getToken: () => Promise.resolve('t') });
+  const router = createMemoryRouter(
+    [
+      { path: '/app', Component: OrganizationsPage },
+      { path: '/app/orgs/:orgId', Component: EventsPage },
+      { path: '/app/orgs/:orgId/events/:eventId', Component: SchedulePage },
+    ],
+    { initialEntries: [address] },
+  );
+  render(
+    <ApiClientContext value={api}>
+      <QueryClientProvider client={createQueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+      <Toaster />
+    </ApiClientContext>,
+  );
+  return { path: () => router.state.location.pathname };
+}

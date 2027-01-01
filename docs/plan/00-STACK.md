@@ -1,0 +1,48 @@
+# The stack of this project
+
+The plan in this folder was written for Python and PostgreSQL. This project uses the same stack as WearWise
+instead. **Where this file and another file in the folder differ, this file is right.** What the plan asks
+for stays the same; only the tools change.
+
+| Job | In the plan | Here |
+|---|---|---|
+| Language | Python, TypeScript | TypeScript everywhere, Node.js 26, pnpm workspaces |
+| API | FastAPI, Pydantic | Express 5, Zod schemas in `packages/shared` |
+| Website | Next.js | React 19 with Vite, React Router, TanStack Query, Tailwind CSS, shadcn/ui |
+| Database | PostgreSQL | MongoDB with Mongoose. Atlas in production |
+| Background jobs | DBOS | BullMQ on Redis |
+| Sign-in | Better Auth | Clerk |
+| Files | S3 | Cloudinary for images; decide on other files in S2-T09 |
+| AI | LangGraph, OpenAI | OpenAI, with model names from the environment |
+| Hosting | AWS, Render for staging | Render for the API and worker, Vercel for the website |
+| Errors | Sentry | Sentry |
+
+Stage 1 repairs version 1, which has its own repository. It does not apply here, and neither do S2-T11
+(copy v1 data) and S4-T14 (retire v1).
+
+## What PostgreSQL would have done for us
+
+The plan chose PostgreSQL because it refuses some mistakes by itself. MongoDB does not, so the code has to,
+and every one of these has a test that fails when the protection is removed.
+
+| Risk | Protection here |
+|---|---|
+| One organisation reads another one's data | `requireOrg` checks membership on every request. Repositories take `organizationId`. `lib/tenant-guard.ts` stops any query that does not name one |
+| Two sessions in one room at the same time | `lockRoom` in `session.repo.ts` writes to the room inside a transaction, so two bookings at once cannot both succeed |
+| A change without its audit entry, or the other way round | Both are in one transaction |
+| The audit log is edited | The model refuses. In production the database user must get insert and find rights only (S5-T01) |
+| Nonsense in the database | `lib/collection-rules.ts` puts rules into MongoDB itself |
+
+Two things follow from this:
+
+- **MongoDB must be a replica set,** because transactions need one. Atlas always is. The API refuses to start
+  without one.
+- **Never write to `sessions` outside `session.repo.ts`.** A script that does can double-book a room.
+
+## Decisions that are still open
+
+- **Scheduling solver (S3-T06, S4-T10).** The plan uses Google OR-Tools, which has no official version for
+  Node.js. Choose between a small Python service and a solver in TypeScript when that task starts.
+- **Crash-safe sending (S2-T08).** DBOS resumes a half-finished workflow; BullMQ runs the job again from the
+  start. Each recipient therefore needs its own saved state: pending, attempting, sent, failed, unknown.
+- **Clerk** has a fee above its free number of users, and nobody can sign in while it is down.

@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Poisoned releases are usually caught within days, so never install a brand new one. In minutes: 7 days.
+minimumReleaseAge: 10080
+
+# Install scripts run only for packages listed as true here.
+allowBuilds:
+  esbuild: true
+
+overrides:
+  # 6.10.2 only declares ESLint <= 9, but ESLint 9 is end-of-life. Its rules were checked on 10.
+  'eslint-plugin-jsx-a11y>eslint:peer': '>=9'
