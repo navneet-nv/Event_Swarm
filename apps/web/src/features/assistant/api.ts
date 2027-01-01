@@ -55,6 +55,8 @@ export function useAssistant(orgId: string, eventId: string) {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isAsking, setAsking] = useState(false);
+  /** Counts the conversations on this page. A talk belongs to one of them. */
+  const [number, setNumber] = useState(1);
   const leaving = useRef(new AbortController());
 
   const addEvent = useCallback((runId: string, event: RunEvent) => {
@@ -129,13 +131,31 @@ export function useAssistant(orgId: string, eventId: string) {
     }
   };
 
+  /** Shows a run that began somewhere else: in a talk. */
+  const show = async (runId: string) => {
+    const { signal } = leaving.current;
+    try {
+      const run = await api.request(`${base}/${runId}`, { schema: RunSchema, signal });
+      sessionStorage.setItem(storageKey, run.conversationId);
+      setConversationId(run.conversationId);
+      // Its events come from the beginning, so none is counted twice
+      setRuns((list) => [...list, { ...run, events: [], status: 'running' }]);
+      await watch(run, signal);
+    } catch (problem) {
+      if (!signal.aborted && problem instanceof Error) setError(problem.message);
+    }
+  };
+
   const running = runs.find(({ status }) => status === 'running');
   return {
     runs,
     draft,
     error,
     isBusy: isAsking || running !== undefined,
+    number,
+    conversationId,
     ask,
+    show,
     stop: async () => {
       if (!running) return;
       await api.request(`${base}/${running.id}/cancel`, { method: 'POST', schema: z.undefined() });
@@ -144,6 +164,7 @@ export function useAssistant(orgId: string, eventId: string) {
       sessionStorage.removeItem(storageKey);
       setConversationId(null);
       setRuns([]);
+      setNumber((now) => now + 1);
       setError(null);
     },
   };

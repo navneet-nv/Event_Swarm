@@ -13,10 +13,13 @@ import { createDatabaseStorage } from '../../src/modules/files/file-storage.ts';
 import { createLogger } from '../../src/lib/logger.ts';
 import { connectRedis, createWorkerRedis } from '../../src/lib/redis.ts';
 import { noteFailedJob } from '../../src/modules/jobs/failed-job.service.ts';
+import { createOriginCheck } from '../../src/middleware/cors.ts';
 import { createIdempotency } from '../../src/middleware/idempotency.ts';
 import { createRateLimiter } from '../../src/middleware/rate-limit.ts';
 import '../../src/scripts/models.ts';
+import { createVoiceServer } from '../../src/voice/voice-server.ts';
 import { ruleModel } from '../helpers/fake-model.ts';
+import { fakeEars, fakeMouth } from '../helpers/fake-voice.ts';
 import { validEnv } from '../helpers/test-app.ts';
 
 // What the browser tests of apps/web talk to: the real API, with its own database and Redis keys.
@@ -60,6 +63,15 @@ startWorkers({
   }),
   onFailed: noteFailedJob,
 });
+const runner = createRunner({ model: ruleModel, logger, dailyTokens: env.AI_DAILY_TOKENS });
+// The browser sends a tone instead of a voice, and this is what is understood
+const voice = createVoiceServer({
+  voice: { ears: fakeEars('The keynote is 30 minutes late').ears, mouth: fakeMouth().mouth },
+  runner,
+  logger,
+  secret: env.LINK_SECRET,
+  isAllowedOrigin: createOriginCheck(env),
+});
 const app = createApp({
   env,
   logger,
@@ -68,7 +80,10 @@ const app = createApp({
   idempotency: createIdempotency({ redis, logger, prefix }),
   jobs,
   files: createDatabaseStorage(),
-  runner: createRunner({ model: ruleModel, logger, dailyTokens: env.AI_DAILY_TOKENS }),
+  runner,
+  voice,
   isReady: () => isDbReady() && redis.status === 'ready',
 });
-createHttpServer(app).listen(4100);
+const server = createHttpServer(app);
+voice.attach(server);
+server.listen(4100);

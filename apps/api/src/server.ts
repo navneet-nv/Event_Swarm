@@ -11,9 +11,12 @@ import { createHttpServer } from './lib/http-server.ts';
 import { createLogger } from './lib/logger.ts';
 import { closeRedis } from './lib/redis.ts';
 import { createShutdown, drain } from './lib/shutdown.ts';
+import { createOriginCheck } from './middleware/cors.ts';
 import { createIdempotency } from './middleware/idempotency.ts';
 import { createRateLimiter } from './middleware/rate-limit.ts';
 import { createDatabaseStorage } from './modules/files/file-storage.ts';
+import { createVoice } from './voice/index.ts';
+import { createVoiceServer } from './voice/voice-server.ts';
 
 const env = loadEnvOrExit();
 const logger = createLogger(env);
@@ -23,6 +26,13 @@ const runner = createRunner({
   model: createModel(env, logger),
   logger,
   dailyTokens: env.AI_DAILY_TOKENS,
+});
+const voice = createVoiceServer({
+  voice: createVoice(env),
+  runner,
+  logger,
+  secret: env.LINK_SECRET,
+  isAllowedOrigin: createOriginCheck(env),
 });
 
 const app = createApp({
@@ -34,17 +44,23 @@ const app = createApp({
   jobs,
   files: createDatabaseStorage(),
   runner,
+  voice,
   isReady: () => isDbReady() && redis.status === 'ready',
 });
 const server = createHttpServer(app);
+voice.attach(server);
 server.listen(env.PORT, () => logger.info({ port: env.PORT }, 'api listening'));
 
 const running = env.RUN_WORKER_IN_PROCESS ? await runJobs({ env, logger, jobs }) : null;
 if (running) logger.info('worker running inside the api');
 
 const shutdown = createShutdown({
-  // The runs first: an answer that is being streamed keeps its connection open
-  finishWork: () => Promise.all([runner.close().then(() => drain(server)), running?.finish()]),
+  // Talks and runs first: both keep a connection open, and the server waits for those
+  finishWork: async () => {
+    await voice.close();
+    await runner.close();
+    await Promise.all([drain(server), running?.finish()]);
+  },
   closeResources: async () => {
     await jobs.close();
     await Promise.all([closeRedis(redis), running?.disconnect(), disconnectDb()]);

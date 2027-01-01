@@ -36,6 +36,8 @@ export type ApiClient = {
     path: string,
     options: { schema: T; signal: AbortSignal },
   ): AsyncGenerator<z.output<T>>;
+  /** For a WebSocket, which needs its address as a whole. */
+  socketAddress(path: string): string;
   /** Sends a file to an address from the API. That address is the permission, so no token goes along. */
   upload(path: string, content: Blob): Promise<void>;
 };
@@ -137,6 +139,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         yield parsed.data;
       }
     },
+    socketAddress: (path) => `${baseUrl}${path}`.replace(/^http/, 'ws'),
     async upload(path, content) {
       const timeout = AbortSignal.timeout(UPLOAD_TIMEOUT_MS);
       await reach(`${baseUrl}${path}`, { method: 'PUT', body: content, signal: timeout }, timeout);

@@ -43,3 +43,21 @@ Voice and text use the same agent, the same tools and the same limits. Voice onl
 | A4 | An MCP server, so that other AI apps can ask and propose | S3-T12 |
 | A5 | Evaluation cases in English, Hindi and both mixed, and attacks | S3-T03, T11 |
 | A6 | Phone calls, each one or each list approved by a person | S4-T08 |
+
+Done so far: A1 and A2. Neither has spoken with a real provider yet, only with stand-ins that follow the
+documentation of each one.
+
+## How a talk works
+
+- **Messages.** JSON over one WebSocket, with 16-bit sound at 24,000 samples per second as Base64. All of them are in
+  `packages/shared/src/schemas/voice.ts`. A browser cannot send its sign-in with a WebSocket, so it first gets a
+  signed address that is good for one minute.
+- **Who speaks.** `voice/vad.ts` decides that from the loudness, compared with the quietest moment of the last two
+  seconds. Recognisers can do this too, but each in its own way and some not at all. With our own, interrupting
+  works the same with every provider.
+- **Speed.** Ears, agent and mouth work at the same time. The first sentence is spoken while the model still writes
+  the second. Each answer reports three times: when the question was understood, when the first word was written and
+  when the first sound was ready.
+- **Interrupting.** When somebody speaks, the model, the voice and the loudspeaker stop at once. The browser reports
+  how much it has played, so the conversation only remembers what was really heard.
+- **Providers.** `voice/speech.ts` has two small interfaces. A new provider is one file in `voice/providers`.

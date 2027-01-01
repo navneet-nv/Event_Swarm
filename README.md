@@ -15,6 +15,8 @@ Plan and run an event from one place. This is version 2, built from scratch. The
 - Six roles, checked on every request. Nobody can see or even detect another organisation's data
 - An assistant for each event: it reads the schedule, finds clashes and free rooms, and prepares changes. It works
   with OpenAI, Gemini or any other service with the same API, and every step can be followed live
+- Talk to the assistant in the browser, in English, Hindi or both mixed, and interrupt it at any time. Speech comes
+  from OpenAI, Deepgram, ElevenLabs or Sarvam, with your own keys
 - Proposals: an action is suggested, a person approves exactly that content, and only then it is carried out
 - A stop switch for each organisation, and one for all: `pnpm --filter api stop-switch on`
 - Import people and schedules from CSV or Excel: match the columns, see what every row would do, then confirm.
@@ -24,7 +26,7 @@ Plan and run an event from one place. This is version 2, built from scratch. The
 - Background jobs that survive a crash, and a list for owners of what did not work
 - An audit log entry for every change, and a daily hash that shows if somebody changed the log
 
-Messages, tickets and payments are not built yet. Voice is next: see
+Messages, tickets and payments are not built yet. How the assistant and its voice work, and what comes next, is in
 [06-agents-and-voice.md](docs/plan/06-agents-and-voice.md).
 
 ## Run it on your computer

@@ -22,6 +22,7 @@ app.use(
     files: {},
     jobs: {},
     runner: { isConnected: false },
+    voice: { isConnected: false },
     rateLimiter: { limitPerIp: pass, limitPerUser: pass, dailyQuota: pass },
   } as unknown as AppDependencies),
 );

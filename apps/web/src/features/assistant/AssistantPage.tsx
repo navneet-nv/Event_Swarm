@@ -8,6 +8,7 @@ import { useSchedule } from '@/features/events/api';
 import { useOrganization } from '@/features/organizations/api';
 import { ProposalCard } from '@/features/proposals/ProposalCard';
 import { useAiStatus, useAssistant } from './api';
+import { VoicePanel } from './voice/VoicePanel';
 
 const EXAMPLES = [
   'What is on tomorrow morning?',
@@ -67,7 +68,9 @@ function Turn({ orgId, role, run, draft }: TurnProps) {
   );
 }
 
-function Chat({ orgId, eventId, role }: { orgId: string; eventId: string; role: Role }) {
+type ChatProps = { orgId: string; eventId: string; role: Role; hasVoice: boolean };
+
+function Chat({ orgId, eventId, role, hasVoice }: ChatProps) {
   const assistant = useAssistant(orgId, eventId);
   const { runs, draft, error, isBusy, ask } = assistant;
   const [text, setText] = useState('');
@@ -126,6 +129,16 @@ function Chat({ orgId, eventId, role }: { orgId: string; eventId: string; role: 
           {error}
         </p>
       )}
+      {hasVoice && (
+        <VoicePanel
+          key={assistant.number}
+          orgId={orgId}
+          eventId={eventId}
+          conversationId={assistant.conversationId}
+          isBusy={isBusy}
+          onRun={(runId) => void assistant.show(runId)}
+        />
+      )}
       <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
         <TextField
           label="Message"
@@ -180,9 +193,15 @@ export function AssistantPage() {
             {({ role }) =>
               can(role, 'agents:ask') ? (
                 <QueryState query={status}>
-                  {({ assistant }) =>
+                  {({ assistant, voice }) =>
                     assistant ? (
-                      <Chat key={eventId} orgId={orgId} eventId={eventId} role={role} />
+                      <Chat
+                        key={eventId}
+                        orgId={orgId}
+                        eventId={eventId}
+                        role={role}
+                        hasVoice={voice}
+                      />
                     ) : (
                       <p>
                         No AI model is connected to this server, so the assistant cannot answer.

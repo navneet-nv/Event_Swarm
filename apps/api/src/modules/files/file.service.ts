@@ -7,6 +7,7 @@ import {
   type StoredFile,
 } from '@elswarm/shared';
 import type { Readable } from 'node:stream';
+import { z } from 'zod';
 import type { Env } from '../../config/env.ts';
 import { inTransaction } from '../../lib/db.ts';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.ts';
@@ -18,6 +19,7 @@ import { incomplete, tooLarge, type FileStorage } from './file-storage.ts';
 import type { FileDoc } from './file.model.ts';
 import * as files from './file.repo.ts';
 
+const LinkedFileSchema = z.strictObject({ organizationId: z.string(), fileId: z.string() });
 const LINK_MS = 5 * 60_000;
 
 const toFile = (doc: FileDoc): StoredFile => ({
@@ -36,7 +38,7 @@ type Act = 'upload' | 'download';
 
 function makeLink(env: LinkEnv, act: Act, organizationId: string, fileId: string): FileLink {
   const until = Date.now() + LINK_MS;
-  const token = signLink(env.LINK_SECRET, { act, organizationId, fileId, until });
+  const token = signLink(env.LINK_SECRET, act, { organizationId, fileId }, until);
   return { path: `/${act}s/${token}`, expiresAt: new Date(until).toISOString() };
 }
 
@@ -100,9 +102,9 @@ export async function deleteFile(
 // With a link, and without signing in ---------------------------------------------------------------
 
 function requireLink(env: LinkEnv, token: string, act: Act) {
-  const link = readLink(env.LINK_SECRET, token, act);
+  const link = readLink(env.LINK_SECRET, token, act, LinkedFileSchema);
   if (!link) throw forbidden('This link is not valid any more. Ask for a new one.');
-  return { organizationId: link.organizationId, fileId: link.fileId };
+  return link;
 }
 
 /** Takes the content that was announced, once. Returns which file now needs its check. */

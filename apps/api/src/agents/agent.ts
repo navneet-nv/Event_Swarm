@@ -77,8 +77,9 @@ export async function* runAgent(options: Options): AsyncGenerator<AgentStep> {
   };
 
   for (let calls = 0; calls < MAX_MODEL_CALLS; calls += 1) {
-    signal.throwIfAborted();
     await check();
+    // Last: somebody may have cancelled during the check
+    signal.throwIfAborted();
     let content = '';
     const toolCalls: ToolCall[] = [];
     // In the last round there are no tools, so that it ends with words
@@ -99,8 +100,9 @@ export async function* runAgent(options: Options): AsyncGenerator<AgentStep> {
     }
     messages.push({ role: 'assistant', content, toolCalls });
     for (const call of toolCalls) {
-      signal.throwIfAborted();
       await check();
+      // Last: somebody may have cancelled during the check
+      signal.throwIfAborted();
       const label = tools.find(({ name }) => name === call.name)?.label ?? 'Tries something';
       yield { type: 'tool.started', tool: call.name, label };
       let answer: unknown;

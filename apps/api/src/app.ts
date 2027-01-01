@@ -15,6 +15,7 @@ import type { FileStorage } from './modules/files/file-storage.ts';
 import { createLinkRouter } from './modules/files/file.routes.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
 import { createApiRouter } from './routes.ts';
+import type { VoiceServer } from './voice/voice-server.ts';
 
 export type AppDependencies = {
   env: Env;
@@ -25,6 +26,7 @@ export type AppDependencies = {
   jobs: JobSender;
   files: FileStorage;
   runner: Runner;
+  voice: VoiceServer;
   isReady: () => boolean;
 };
 

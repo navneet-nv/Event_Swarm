@@ -1,0 +1,164 @@
+import type { IncomingMessage, Server } from 'node:http';
+import type { Duplex } from 'node:stream';
+import {
+  can,
+  StartVoiceSchema,
+  VOICE_SAMPLE_RATE,
+  VoiceInSchema,
+  type StartVoice,
+  type VoiceEnd,
+  type VoiceOut,
+  type VoiceTicket,
+} from '@elswarm/shared';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { z } from 'zod';
+import type { Runner } from '../agents/runner.ts';
+import { AppError, unavailable } from '../lib/errors.ts';
+import type { Logger } from '../lib/logger.ts';
+import { readLink, signLink } from '../lib/signed-link.ts';
+import type { OrgContext } from '../middleware/require-org.ts';
+import { findRole } from '../modules/organizations/membership.repo.ts';
+import type { Voice } from './index.ts';
+import { startVoiceSession, type VoiceSession, type VoiceTimes } from './session.ts';
+
+const TICKET_MS = 60_000;
+const PATH = /^\/api\/v1\/voice\/([\w.-]+)$/;
+/** One server can do this many talks at once. */
+const MAX_TALKS = 50;
+/** A browser that cannot keep up gets no more sound than this, in bytes. */
+const MAX_WAITING = 8 * 1024 * 1024;
+
+const TicketSchema = z.strictObject({
+  organizationId: z.string(),
+  eventId: z.string(),
+  userId: z.string(),
+  start: StartVoiceSchema,
+});
+
+type Options = {
+  voice: Voice | null;
+  runner: Runner;
+  logger: Logger;
+  secret: string;
+  isAllowedOrigin: (origin: string | undefined) => boolean;
+  times?: VoiceTimes;
+};
+
+export type VoiceServer = {
+  isConnected: boolean;
+  /** For a browser, which cannot send its sign-in with a WebSocket. */
+  createTicket(org: OrgContext, eventId: string, start: StartVoice): VoiceTicket;
+  attach(server: Server): void;
+  close(): Promise<void>;
+};
+
+const refuse = (socket: Duplex, status: string) => socket.end(`HTTP/1.1 ${status}\r\n\r\n`);
+
+/** Talks over WebSockets. Messages are JSON, with sound as Base64: see shared/schemas/voice.ts. */
+export function createVoiceServer(options: Options): VoiceServer {
+  const { voice, runner, logger, secret, isAllowedOrigin, times } = options;
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 300_000 });
+  const talks = new Map<WebSocket, VoiceSession | null>();
+
+  async function talk(socket: WebSocket, org: OrgContext, eventId: string, start: StartVoice) {
+    if (!voice) return;
+    talks.set(socket, null);
+    const send = (message: VoiceOut) => {
+      if (socket.readyState !== socket.OPEN) return;
+      if (message.type === 'audio' && socket.bufferedAmount > MAX_WAITING) return;
+      socket.send(JSON.stringify(message));
+    };
+    let session: VoiceSession | null = null;
+    let hasLeft = false;
+    socket.on('close', () => {
+      hasLeft = true;
+      talks.delete(socket);
+      session?.end('user');
+    });
+    socket.on('error', (error) => logger.warn({ err: error }, 'a talk lost its connection'));
+    socket.on('message', (data: Buffer) => {
+      let message: unknown;
+      try {
+        message = JSON.parse(data.toString());
+      } catch {
+        message = null;
+      }
+      const parsed = VoiceInSchema.safeParse(message);
+      if (parsed.success) session?.receive(parsed.data);
+      else socket.close(1008, 'This message is not part of the protocol');
+    });
+    try {
+      session = await startVoiceSession({
+        org,
+        eventId,
+        start,
+        runner,
+        ears: voice.ears,
+        mouth: voice.mouth,
+        send,
+        onEnd: (reason) => socket.close(1000, reason),
+        logger,
+        ...(times && { times }),
+      });
+      if (hasLeft) session.end('user');
+      else talks.set(socket, session);
+    } catch (error) {
+      logger.error({ err: error }, 'a talk could not begin');
+      const text =
+        error instanceof AppError ? error.detail : 'Speech is not available at the moment.';
+      send({ type: 'problem', text });
+      send({ type: 'end', reason: 'error' });
+      socket.close(1000, 'error');
+    }
+  }
+
+  async function upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
+    const [, token] = PATH.exec(req.url ?? '') ?? [];
+    if (!token) return void refuse(socket, '404 Not Found');
+    if (!isAllowedOrigin(req.headers.origin)) return void refuse(socket, '403 Forbidden');
+    const ticket = readLink(secret, token, 'voice', TicketSchema);
+    if (!ticket) return void refuse(socket, '403 Forbidden');
+    const { organizationId, eventId, userId, start } = ticket;
+    // Read again, because the person may have been removed a moment ago
+    const role = await findRole(organizationId, userId);
+    if (!role || !can(role, 'agents:ask')) return void refuse(socket, '403 Forbidden');
+    if (talks.size >= MAX_TALKS) return void refuse(socket, '503 Service Unavailable');
+    sockets.handleUpgrade(req, socket, head, (accepted) => {
+      void talk(accepted, { id: organizationId, userId, role }, eventId, start);
+    });
+  }
+
+  return {
+    isConnected: voice !== null && runner.isConnected,
+    createTicket(org, eventId, start) {
+      if (!voice || !runner.isConnected) {
+        throw unavailable('No speech service is connected to this server. You can type instead.');
+      }
+      const content = { organizationId: org.id, eventId, userId: org.userId, start };
+      const token = signLink(secret, 'voice', content, Date.now() + TICKET_MS);
+      return { path: `/voice/${token}`, sampleRate: VOICE_SAMPLE_RATE };
+    },
+    attach(server) {
+      server.on('upgrade', (req, socket, head) => {
+        socket.on('error', () => socket.destroy());
+        upgrade(req, socket, head).catch((error: unknown) => {
+          logger.error({ err: error }, 'a talk could not be opened');
+          refuse(socket, '500 Internal Server Error');
+        });
+      });
+    },
+    async close() {
+      const reason: VoiceEnd = 'stopped';
+      const closing = [...talks].map(
+        ([socket, session]) =>
+          new Promise<void>((resolve) => {
+            socket.once('close', () => resolve());
+            if (session) session.end(reason);
+            else socket.close(1001);
+          }),
+      );
+      await Promise.all(closing);
+      sockets.close();
+    },
+  };
+}

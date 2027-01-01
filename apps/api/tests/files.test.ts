@@ -167,13 +167,12 @@ describe('a link', () => {
     const secret = validEnv.LINK_SECRET;
     const soon = Date.now() + 60_000;
     const [text = '', signature = ''] = upload.path.slice('/uploads/'.length).split('.');
-    const other = Buffer.from(
-      JSON.stringify({ act: 'upload', ...ids, fileId: 'a'.repeat(24), until: soon }),
-    ).toString('base64url');
+    const forged = { act: 'upload', until: soon, content: { ...ids, fileId: 'a'.repeat(24) } };
+    const other = Buffer.from(JSON.stringify(forged)).toString('base64url');
     const bad = {
-      'too old': signLink(secret, { act: 'upload', ...ids, until: Date.now() - 1 }),
-      'for downloading': signLink(secret, { act: 'download', ...ids, until: soon }),
-      'from somebody else': signLink('x'.repeat(40), { act: 'upload', ...ids, until: soon }),
+      'too old': signLink(secret, 'upload', ids, Date.now() - 1),
+      'for downloading': signLink(secret, 'download', ids, soon),
+      'from somebody else': signLink('x'.repeat(40), 'upload', ids, soon),
       'for another file': `${other}.${signature}`,
       'without a signature': text,
       nonsense: 'nonsense',
@@ -187,8 +186,8 @@ describe('a link', () => {
 
   it('for downloading does not open a file that was refused', async () => {
     const { id } = await send('guests.csv', 'MZ');
-    const link = { act: 'download' as const, organizationId: world.org.id, fileId: id };
-    const token = signLink(validEnv.LINK_SECRET, { ...link, until: Date.now() + 60_000 });
+    const ids = { organizationId: world.org.id, fileId: id };
+    const token = signLink(validEnv.LINK_SECRET, 'download', ids, Date.now() + 60_000);
     expect((await request(app).get(`/api/v1/downloads/${token}`)).status).toBe(404);
   });
 });

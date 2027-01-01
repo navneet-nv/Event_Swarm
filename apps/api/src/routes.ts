@@ -28,7 +28,7 @@ const MINUTE_MS = 60_000;
  * anonymous callers cannot make us parse their request bodies.
  */
 export function createApiRouter(dependencies: AppDependencies): Router {
-  const { auth, idempotency, jobs, rateLimiter, runner } = dependencies;
+  const { auth, idempotency, jobs, rateLimiter, runner, voice } = dependencies;
   const router = Router();
   router.use(auth.middleware, createRequireUser(auth));
   router.use(rateLimiter.limitPerUser('all', 240, MINUTE_MS));
@@ -51,7 +51,7 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addEventRoutes(org);
   addScheduleRoutes(org);
   addProposalRoutes(org, jobs);
-  addRunRoutes(org, runner, false);
+  addRunRoutes(org, runner, voice);
   addStopRoutes(org);
   addFileRoutes(org, dependencies);
   addImportRoutes(org, jobs);

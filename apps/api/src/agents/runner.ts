@@ -46,6 +46,8 @@ export type Runner = {
     signal: AbortSignal,
   ): AsyncGenerator<RunEvent | RunDelta>;
   cancel(scope: RunScope, runId: string): Promise<void>;
+  /** After an interruption: what the person heard of the answer. */
+  setHeard(run: RunDoc, text: string): Promise<void>;
   /** Ends all runs of this process, for a shutdown. */
   close(): Promise<void>;
 };
@@ -260,6 +262,8 @@ export function createRunner({ model, logger, dailyTokens }: Options): Runner {
         at: new Date(),
       });
     },
+
+    setHeard: (run, text) => runs.setHeard(run, text),
 
     async close() {
       const reason = unavailable('The server is being updated. Please ask again in a minute.');

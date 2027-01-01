@@ -6,7 +6,9 @@ import type { JobSender } from '../../src/jobs/job-sender.ts';
 import { createLogger } from '../../src/lib/logger.ts';
 import { createDatabaseStorage } from '../../src/modules/files/file-storage.ts';
 import type { RateLimiter } from '../../src/middleware/rate-limit.ts';
+import { createVoiceServer } from '../../src/voice/voice-server.ts';
 import { scripted } from './fake-model.ts';
+import { fakeEars, fakeMouth } from './fake-voice.ts';
 
 export const validEnv = {
   NODE_ENV: 'test',
@@ -38,18 +40,29 @@ const noLimits: RateLimiter = {
 
 export function testApp(overrides: Partial<Env> = {}, deps: Partial<AppDependencies> = {}) {
   const env = { ...parseEnv(validEnv), ...overrides };
+  const logger = createLogger(env);
+  const runner =
+    deps.runner ??
+    createRunner({
+      model: scripted('Nothing to do.'),
+      logger,
+      dailyTokens: env.AI_DAILY_TOKENS,
+    });
   return createApp({
     env,
-    logger: createLogger(env),
+    logger,
     auth: createAuth(env),
     rateLimiter: noLimits,
     idempotency: () => (_req, _res, next) => next(),
     jobs: noJobs,
     files: createDatabaseStorage(),
-    runner: createRunner({
-      model: scripted('Nothing to do.'),
-      logger: createLogger(env),
-      dailyTokens: env.AI_DAILY_TOKENS,
+    runner,
+    voice: createVoiceServer({
+      voice: { ears: fakeEars('').ears, mouth: fakeMouth().mouth },
+      runner,
+      logger,
+      secret: env.LINK_SECRET,
+      isAllowedOrigin: () => true,
     }),
     isReady: () => true,
     ...deps,

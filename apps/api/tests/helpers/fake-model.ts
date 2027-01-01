@@ -10,6 +10,7 @@ const THINK: Turn = 'think for ever';
 async function* play(turn: Turn, { signal }: ModelRequest): AsyncGenerator<ModelPart> {
   if (turn instanceof Error) throw turn;
   if (turn === THINK) {
+    signal.throwIfAborted();
     await new Promise((_resolve, reject) => {
       signal.addEventListener('abort', () => reject(signal.reason as Error), { once: true });
     });

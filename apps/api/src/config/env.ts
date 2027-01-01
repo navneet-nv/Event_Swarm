@@ -51,6 +51,19 @@ const EnvSchema = z
     /** Tokens that one organisation may use in a day, in and out together. */
     AI_DAILY_TOKENS: z.coerce.number().int().min(1000).default(500_000),
 
+    /** Who listens and who speaks. OpenAI uses the key from above. */
+    VOICE_EARS: z.enum(['openai', 'deepgram', 'sarvam']).default('openai'),
+    VOICE_MOUTH: z.enum(['openai', 'elevenlabs', 'sarvam']).default('openai'),
+    VOICE_OPENAI_EARS: z.string().min(1).default('gpt-live-transcribe'),
+    VOICE_OPENAI_MOUTH: z.string().min(1).default('gpt-realtime-2.1-mini'),
+    VOICE_OPENAI_VOICE: z.string().min(1).default('marin'),
+    DEEPGRAM_API_KEY: z.string().min(1).optional(),
+    ELEVENLABS_API_KEY: z.string().min(1).optional(),
+    ELEVENLABS_VOICE_ID: z.string().min(1).optional(),
+    ELEVENLABS_MODEL: z.string().min(1).default('eleven_flash_v2_5'),
+    SARVAM_API_KEY: z.string().min(1).optional(),
+    SARVAM_SPEAKER: z.string().min(1).optional(),
+
     /** true = the API does the background jobs as well, which saves a second server. */
     RUN_WORKER_IN_PROCESS: z.stringbool().default(false),
 

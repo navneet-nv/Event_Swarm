@@ -53,6 +53,7 @@ apps/api/src/
   auth/                   Clerk behind a small interface; a header in tests
   middleware/             sign-in, organisation, permission, limits, idempotency
   agents/                 the assistant: models, tools, prompt, and runs with their events
+  voice/                  talks over a WebSocket, and the speech providers
   jobs/                   queues, workers, and what each job does
   threads/                risky work on files from outside, with limits on time and memory
   lib/                    endpoints, database, transactions, tenant guard, errors, logging

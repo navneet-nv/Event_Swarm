@@ -5,13 +5,16 @@ import {
   RunSchema,
   RunStreamSchema,
   StartRunSchema,
+  StartVoiceSchema,
   StreamQuerySchema,
+  VoiceTicketSchema,
   type Run,
 } from '@elswarm/shared';
 import { toEvent, type Runner } from '../../agents/runner.ts';
 import type { OrgEndpoints } from '../../lib/endpoint.ts';
 import { notFound } from '../../lib/errors.ts';
 import { readPage } from '../../lib/page.ts';
+import type { VoiceServer } from '../../voice/voice-server.ts';
 import * as events from '../events/event.repo.ts';
 import type { RunDoc } from './run.models.ts';
 import * as runs from './run.repo.ts';
@@ -35,9 +38,9 @@ const scopeOf = (org: { id: string; userId: string }, eventId: string) => ({
   by: org.userId,
 });
 
-export function addRunRoutes(route: OrgEndpoints, runner: Runner, hasVoice: boolean): void {
+export function addRunRoutes(route: OrgEndpoints, runner: Runner, voice: VoiceServer): void {
   route.get('/ai', { summary: 'See what is connected', allow, response: AiStatusSchema }, () =>
-    Promise.resolve({ assistant: runner.isConnected, voice: hasVoice }),
+    Promise.resolve({ assistant: runner.isConnected, voice: voice.isConnected }),
   );
   route.get(
     all,
@@ -87,5 +90,19 @@ export function addRunRoutes(route: OrgEndpoints, runner: Runner, hasVoice: bool
   );
   route.post(`${one}/cancel`, { summary: 'Stop the assistant', allow }, ({ org, params }) =>
     runner.cancel(scopeOf(org, params.eventId), params.runId),
+  );
+  route.post(
+    '/events/:eventId/voice',
+    {
+      summary: 'Get an address for talking to the assistant over a WebSocket',
+      allow,
+      body: StartVoiceSchema,
+      response: VoiceTicketSchema,
+      notRepeatable: 'An address is only good for one minute',
+    },
+    async ({ org, params, body }) => {
+      if (!(await events.findEvent(org.id, params.eventId))) throw notFound();
+      return voice.createTicket(org, params.eventId, body);
+    },
   );
 }
