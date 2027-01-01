@@ -19,7 +19,8 @@ jobs:
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        # Two commits, to compare the API contract with the one before
+        with: { persist-credentials: false, fetch-depth: 2 }
       # Reads the pnpm version from "packageManager" in package.json
       - &pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -31,6 +32,12 @@ jobs:
       - run: docker compose up -d --wait
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+      - name: The API contract does not break existing clients
+        run: |
+          if git cat-file -e HEAD^1:contracts/openapi.json; then
+            git show HEAD^1:contracts/openapi.json > "$RUNNER_TEMP/old.json"
+            pnpm --filter api contract "$RUNNER_TEMP/old.json"
+          fi
 
   # Whole journeys in a real browser. Only Clerk is replaced, so no keys are needed.
   e2e:

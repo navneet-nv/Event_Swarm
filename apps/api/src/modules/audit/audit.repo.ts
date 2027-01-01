@@ -13,3 +13,23 @@ type Entry = {
 export async function append(entry: Entry, session: ClientSession): Promise<void> {
   await AuditModel.create([entry], { session });
 }
+
+/** The usual case: somebody in an organisation changed one thing. */
+export async function record(
+  { id, userId }: { id: string; userId: string },
+  action: string,
+  subject: { toString(): string },
+  session: ClientSession,
+  details?: Record<string, unknown>,
+): Promise<void> {
+  await append(
+    {
+      organizationId: id,
+      actor: userId,
+      action,
+      subjectId: subject.toString(),
+      ...(details && { details }),
+    },
+    session,
+  );
+}

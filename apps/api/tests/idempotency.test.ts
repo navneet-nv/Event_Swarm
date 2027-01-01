@@ -21,7 +21,7 @@ function appWith(work: () => Promise<object>, client: Redis = redis) {
     next();
   });
   const idempotency = createIdempotency({ redis: client, logger, prefix });
-  app.post('/work', idempotency('work'), async (_req, res) => {
+  app.post('/work{/:where}', idempotency(), async (_req, res) => {
     res.status(202).json(await work());
   });
   app.use(createErrorHandler(logger));

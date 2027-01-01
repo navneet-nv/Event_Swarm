@@ -28,7 +28,8 @@ and every one of these has a test that fails when the protection is removed.
 | Risk | Protection here |
 |---|---|
 | One organisation reads another one's data | `requireOrg` checks membership on every request. Repositories take `organizationId`. `lib/tenant-guard.ts` stops any query that does not name one |
-| Two sessions in one room at the same time | `lockRoom` in `session.repo.ts` writes to the room inside a transaction, so two bookings at once cannot both succeed |
+| Two sessions in one room at the same time | `changeSchedule` in `schedule.service.ts` first writes to the event (`lockSchedule`), so changes to one schedule wait for each other |
+| One speaker in two places, also across events | `lockPeople` writes to every person in the session before the check, for the same reason |
 | An organisation ends up without an owner | `lockMembers` in `organization.repo.ts` makes changes to members wait for each other. Every such change goes through `changeMembers`, which also reads the sender's role again |
 | A change without its audit entry, or the other way round | Both are in one transaction |
 | The audit log is edited | The model refuses. In production the database user must get insert and find rights only (S5-T01) |
@@ -38,7 +39,8 @@ Two things follow from this:
 
 - **MongoDB must be a replica set,** because transactions need one. Atlas always is. The API refuses to start
   without one.
-- **Never write to `sessions` outside `session.repo.ts`.** A script that does can double-book a room.
+- **Never write to `sessions` except through `changeSchedule`.** A script that does can double-book a room or a
+  speaker, and its change is missing from the history.
 
 ## Decisions that are still open
 

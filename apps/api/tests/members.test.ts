@@ -325,7 +325,7 @@ it('every change is in the audit log, without addresses or links', async () => {
   await world.call('delete', `${org()}/invitations/${second.id}`);
   await remove('asha', await join(app, world, 'dan', 'viewer'));
   const log = await AuditModel.find({ organizationId: world.org.id }).sort({ _id: 1 }).lean();
-  expect(log.slice(4).map(({ action }) => action)).toEqual([
+  expect(log.slice(5).map(({ action }) => action)).toEqual([
     'invitation.created',
     'member.joined',
     'member.role-changed',
@@ -336,7 +336,7 @@ it('every change is in the audit log, without addresses or links', async () => {
     'member.joined',
     'member.removed',
   ]);
-  expect(log[6]).toMatchObject({
+  expect(log[7]).toMatchObject({
     actor: world.userId,
     subjectId: ben,
     details: { from: 'viewer', to: 'organizer' },

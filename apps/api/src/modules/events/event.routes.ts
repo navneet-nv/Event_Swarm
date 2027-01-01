@@ -1,104 +1,83 @@
 import {
   CreateEventSchema,
   CreateRoomSchema,
-  CreateSessionSchema,
+  EventPageSchema,
+  EventSchema,
   PageQuerySchema,
+  RoomListSchema,
+  RoomSchema,
   UpdateEventSchema,
-  UpdateSessionSchema,
+  UpdateRoomSchema,
 } from '@elswarm/shared';
-import { Router } from 'express';
-import { z } from 'zod';
-import type { Idempotency } from '../../middleware/idempotency.ts';
-import { currentOrg, requirePermission } from '../../middleware/require-org.ts';
-import { validate, validated } from '../../middleware/validate.ts';
+import type { OrgEndpoints } from '../../lib/endpoint.ts';
 import * as service from './event.service.ts';
 
-// A wrong ID is a 404 like any other missing thing, so these patterns only keep the route typed
-const EventParams = z.object({ orgId: z.string(), eventId: z.string().regex(/^[0-9a-f]{24}$/) });
-const SessionParams = EventParams.extend({ sessionId: z.string().regex(/^[0-9a-f]{24}$/) });
+const view = 'event:view';
+const edit = 'event:edit';
 
-const schemas = {
-  list: { query: PageQuerySchema },
-  create: { body: CreateEventSchema },
-  one: { params: EventParams },
-  update: { params: EventParams, body: UpdateEventSchema },
-  createRoom: { params: EventParams, body: CreateRoomSchema },
-  listSessions: { params: EventParams, query: PageQuerySchema },
-  createSession: { params: EventParams, body: CreateSessionSchema },
-  updateSession: { params: SessionParams, body: UpdateSessionSchema },
-};
-
-/** Everything below /orgs/:orgId. requireOrg has already checked the membership. */
-export function createEventRouter({ idempotency }: { idempotency: Idempotency }): Router {
-  const router = Router({ mergeParams: true });
-  const view = requirePermission('event:view');
-  const edit = requirePermission('event:edit');
-
-  router.get('/events', view, validate(schemas.list), async (req, res) => {
-    res.json(await service.listEvents(currentOrg(req), validated(req, schemas.list).query));
-  });
-  router.post(
+export function addEventRoutes(route: OrgEndpoints): void {
+  route.get(
     '/events',
-    edit,
-    validate(schemas.create),
-    idempotency('create-event'),
-    async (req, res) => {
-      const { body } = validated(req, schemas.create);
-      res.status(201).json(await service.createEvent(currentOrg(req), body));
+    {
+      summary: 'List events by time',
+      allow: view,
+      query: PageQuerySchema,
+      response: EventPageSchema,
     },
+    ({ org, query }) => service.listEvents(org, query),
   );
-  router.get('/events/:eventId', view, validate(schemas.one), async (req, res) => {
-    const { params } = validated(req, schemas.one);
-    res.json(await service.getEvent(currentOrg(req), params.eventId));
-  });
-  router.patch('/events/:eventId', edit, validate(schemas.update), async (req, res) => {
-    const { params, body } = validated(req, schemas.update);
-    res.json(await service.updateEvent(currentOrg(req), params.eventId, body));
-  });
+  route.post(
+    '/events',
+    {
+      summary: 'Create an event',
+      allow: edit,
+      body: CreateEventSchema,
+      response: EventSchema,
+      status: 201,
+    },
+    ({ org, body }) => service.createEvent(org, body),
+  );
+  route.get(
+    '/events/:eventId',
+    { summary: 'Read an event', allow: view, response: EventSchema },
+    ({ org, params }) => service.getEvent(org, params.eventId),
+  );
+  route.patch(
+    '/events/:eventId',
+    { summary: 'Change an event', allow: edit, body: UpdateEventSchema, response: EventSchema },
+    ({ org, params, body }) => service.updateEvent(org, params.eventId, body),
+  );
+  route.delete(
+    '/events/:eventId',
+    { summary: 'Delete a draft event with everything in it', allow: edit },
+    ({ org, params }) => service.deleteEvent(org, params.eventId),
+  );
 
-  router.get('/events/:eventId/rooms', view, validate(schemas.one), async (req, res) => {
-    const { params } = validated(req, schemas.one);
-    res.json({ data: await service.listRooms(currentOrg(req), params.eventId) });
-  });
-  router.post(
-    '/events/:eventId/rooms',
-    edit,
-    validate(schemas.createRoom),
-    idempotency('create-room'),
-    async (req, res) => {
-      const { params, body } = validated(req, schemas.createRoom);
-      res.status(201).json(await service.createRoom(currentOrg(req), params.eventId, body));
-    },
+  const rooms = '/events/:eventId/rooms';
+  route.get(
+    rooms,
+    { summary: 'List rooms', allow: view, response: RoomListSchema },
+    async ({ org, params }) => ({ data: await service.listRooms(org, params.eventId) }),
   );
-
-  router.get(
-    '/events/:eventId/sessions',
-    view,
-    validate(schemas.listSessions),
-    async (req, res) => {
-      const { params, query } = validated(req, schemas.listSessions);
-      res.json(await service.listSessions(currentOrg(req), params.eventId, query));
+  route.post(
+    rooms,
+    {
+      summary: 'Add a room',
+      allow: edit,
+      body: CreateRoomSchema,
+      response: RoomSchema,
+      status: 201,
     },
+    ({ org, params, body }) => service.createRoom(org, params.eventId, body),
   );
-  router.post(
-    '/events/:eventId/sessions',
-    edit,
-    validate(schemas.createSession),
-    idempotency('create-session'),
-    async (req, res) => {
-      const { params, body } = validated(req, schemas.createSession);
-      res.status(201).json(await service.createSession(currentOrg(req), params.eventId, body));
-    },
+  route.patch(
+    `${rooms}/:roomId`,
+    { summary: 'Change a room', allow: edit, body: UpdateRoomSchema, response: RoomSchema },
+    ({ org, params, body }) => service.updateRoom(org, params.eventId, params.roomId, body),
   );
-  router.patch(
-    '/events/:eventId/sessions/:sessionId',
-    edit,
-    validate(schemas.updateSession),
-    async (req, res) => {
-      const { params, body } = validated(req, schemas.updateSession);
-      const { eventId, sessionId } = params;
-      res.json(await service.updateSession(currentOrg(req), eventId, sessionId, body));
-    },
+  route.delete(
+    `${rooms}/:roomId`,
+    { summary: 'Delete an empty room', allow: edit },
+    ({ org, params }) => service.deleteRoom(org, params.eventId, params.roomId),
   );
-  return router;
 }

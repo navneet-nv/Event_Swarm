@@ -1,53 +1,57 @@
-import { CreateOrganizationSchema, InvitationTokenSchema } from '@elswarm/shared';
-import { Router } from 'express';
+import {
+  CreateOrganizationSchema,
+  InvitationPreviewSchema,
+  InvitationTokenSchema,
+  OrganizationListSchema,
+  OrganizationSchema,
+} from '@elswarm/shared';
 import type { AuthProvider } from '../../auth/auth-provider.ts';
-import type { Idempotency } from '../../middleware/idempotency.ts';
-import { currentOrg, requireOrg } from '../../middleware/require-org.ts';
-import { currentUser } from '../../middleware/require-user.ts';
-import { validate, validated } from '../../middleware/validate.ts';
-import { createEventRouter } from '../events/event.routes.ts';
+import type { OrgEndpoints, UserEndpoints } from '../../lib/endpoint.ts';
 import { acceptInvitation, previewInvitation } from './invitation.service.ts';
-import { createMemberRouter } from './member.routes.ts';
 import * as service from './organization.service.ts';
 
-const createSchemas = { body: CreateOrganizationSchema };
-const tokenSchemas = { body: InvitationTokenSchema };
-
-type Dependencies = { auth: AuthProvider; idempotency: Idempotency };
-
-export function createOrganizationRouter(dependencies: Dependencies): Router {
-  const { auth } = dependencies;
-  const router = Router();
-  router.get('/orgs', async (req, res) => {
-    res.json({ data: await service.listOrganizations(currentUser(req).id) });
-  });
-  router.post(
+/** For people who are not inside an organisation, or not yet. */
+export function addOrganizationRoutes(route: UserEndpoints, auth: AuthProvider): void {
+  route.get(
     '/orgs',
-    validate(createSchemas),
-    dependencies.idempotency('create-org'),
-    async (req, res) => {
-      const { body } = validated(req, createSchemas);
-      res.status(201).json(await service.createOrganization(currentUser(req).id, body));
-    },
+    { summary: 'List my organisations', response: OrganizationListSchema },
+    async ({ user }) => ({ data: await service.listOrganizations(user.id) }),
   );
+  route.post(
+    '/orgs',
+    {
+      summary: 'Create an organisation and become its owner',
+      body: CreateOrganizationSchema,
+      response: OrganizationSchema,
+      status: 201,
+    },
+    ({ user, body }) => service.createOrganization(user.id, body),
+  );
+  // The token is in the body and not in the address, so it is in no log
+  route.post(
+    '/invitations/preview',
+    {
+      summary: 'See what an invitation is for',
+      body: InvitationTokenSchema,
+      response: InvitationPreviewSchema,
+    },
+    ({ user, body }) => previewInvitation(auth, user, body.token),
+  );
+  route.post(
+    '/invitations/accept',
+    {
+      summary: 'Join with an invitation',
+      body: InvitationTokenSchema,
+      response: OrganizationSchema,
+    },
+    ({ user, body }) => acceptInvitation(auth, user, body.token),
+  );
+}
 
-  // For people who are not in the organisation yet. The token is in the body, so it is in no log.
-  router.post('/invitations/preview', validate(tokenSchemas), async (req, res) => {
-    const { token } = validated(req, tokenSchemas).body;
-    res.json(await previewInvitation(auth, currentUser(req), token));
-  });
-  router.post('/invitations/accept', validate(tokenSchemas), async (req, res) => {
-    const { token } = validated(req, tokenSchemas).body;
-    res.json(await acceptInvitation(auth, currentUser(req), token));
-  });
-
-  // One door for everything inside an organisation, so a new route cannot forget the check
-  const inside = Router({ mergeParams: true });
-  inside.get('/', async (req, res) => {
-    res.json(await service.getOrganization(currentOrg(req)));
-  });
-  inside.use(createMemberRouter());
-  inside.use(createEventRouter(dependencies));
-  router.use('/orgs/:orgId', requireOrg, inside);
-  return router;
+export function addOwnOrganizationRoutes(route: OrgEndpoints): void {
+  route.get(
+    '',
+    { summary: 'Read an organisation', allow: 'every member', response: OrganizationSchema },
+    ({ org }) => service.getOrganization(org),
+  );
 }

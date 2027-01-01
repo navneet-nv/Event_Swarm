@@ -1,6 +1,7 @@
 import type { CreateRoom, Room } from '@elswarm/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { UseMutationResult } from '@tanstack/react-query';
+import { XIcon } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { TextField } from '@/components/TextField';
@@ -11,9 +12,13 @@ const FormSchema = z.object({
   capacity: z.string().regex(/^([1-9]\d{0,5})?$/, 'Use a whole number, or leave it empty'),
 });
 
-type Props = { rooms: Room[]; add: UseMutationResult<Room, Error, CreateRoom> };
+type Props = {
+  rooms: Room[];
+  add: UseMutationResult<Room, Error, CreateRoom>;
+  remove: UseMutationResult<undefined, Error, string>;
+};
 
-export function AddRoomForm({ rooms, add }: Props) {
+export function AddRoomForm({ rooms, add, remove }: Props) {
   const { register, handleSubmit, reset, formState } = useForm({
     resolver: zodResolver(FormSchema),
     defaultValues: { name: '', capacity: '' },
@@ -32,9 +37,20 @@ export function AddRoomForm({ rooms, add }: Props) {
       {rooms.length > 0 && (
         <ul className="text-sm">
           {rooms.map(({ id, name, capacity }) => (
-            <li key={id}>
-              {name}
-              {capacity && <span className="text-muted-foreground"> · {capacity} seats</span>}
+            <li key={id} className="flex items-center gap-2">
+              <span className="flex-1">
+                {name}
+                {capacity && <span className="text-muted-foreground"> · {capacity} seats</span>}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Delete ${name}`}
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(id)}
+              >
+                <XIcon aria-hidden />
+              </Button>
             </li>
           ))}
         </ul>
@@ -50,9 +66,9 @@ export function AddRoomForm({ rooms, add }: Props) {
         <Button type="submit" variant="outline" disabled={add.isPending}>
           Add room
         </Button>
-        {add.error && (
+        {(add.error ?? remove.error) && (
           <p role="alert" className="text-destructive">
-            {add.error.message}
+            {(add.error ?? remove.error)?.message}
           </p>
         )}
       </form>

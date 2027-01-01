@@ -7,12 +7,15 @@ Plan and run an event from one place. This is version 2, built from scratch. The
 
 - Sign in, create organisations, and create events in their own time zone
 - Rooms and sessions, as draft, published or cancelled
-- Two published sessions can never have one room at the same time, even when people save in the same moment
+- People with a part in a session: speaker, host, judge or mentor
+- Two published sessions can never share a room or a speaker at the same time, even when people save in the same
+  moment
+- Every change to a schedule is a numbered version that can be compared and restored
 - Invite people with a link that works once, for 7 days, and only for the address it was made for
 - Six roles, checked on every request. Nobody can see or even detect another organisation's data
 - An audit log entry for every change
 
-Speakers, messages, tickets, payments and the AI assistant are not built yet.
+Messages, tickets, payments and the AI assistant are not built yet.
 
 ## Run it on your computer
 
@@ -42,6 +45,9 @@ pnpm --filter web e2e    # whole journeys in a real browser (Edge on Windows)
 ```
 
 They need the two databases from Docker, but no keys and no internet.
+
+[contracts/openapi.json](contracts/openapi.json) describes the API. `pnpm --filter api contract` writes it again
+after a change to a route, and CI refuses a change that would break existing clients.
 
 ## Put it online
 

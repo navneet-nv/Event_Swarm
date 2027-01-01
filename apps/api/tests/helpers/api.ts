@@ -3,6 +3,7 @@ import type {
   Event,
   Me,
   Organization,
+  Person,
   Role,
   Room,
   Session,
@@ -64,16 +65,37 @@ export async function join(
 export async function makeWorld(app: Express, user: string) {
   const { call, make } = as(app, user);
   const org = await make<Organization>('/orgs', { name: `Org of ${user}` });
-  const event = await make<Event>(`/orgs/${org.id}/events`, EVENT);
-  const base = `/orgs/${org.id}/events/${event.id}`;
+  const created = await make<Event>(`/orgs/${org.id}/events`, EVENT);
+  const base = `/orgs/${org.id}/events/${created.id}`;
   const room = await make<Room>(`${base}/rooms`, { name: 'Hall A', capacity: 300 });
+  const speaker = await make<Person>(`/orgs/${org.id}/people`, {
+    name: 'Dr. Maya Patel',
+    email: `maya-${user}@example.test`,
+  });
   const session = await make<Session>(`${base}/sessions`, {
     title: 'Opening keynote',
     roomId: room.id,
     status: 'published',
+    people: [{ personId: speaker.id, part: 'speaker' }],
     ...at('09:00', '10:00'),
   });
   const { id: userId } = (await call('get', '/me')).body as Me;
-  return { user, userId, call, make, org, event, room, session, base };
+  const event = (await call('get', base)).body as Event;
+  return { user, userId, call, make, org, event, room, speaker, session, base };
 }
 export type World = Awaited<ReturnType<typeof makeWorld>>;
+
+/** For every route inside an organisation that takes one: a body that is accepted. */
+export const BODIES: Record<string, object> = {
+  'patch /members/:userId': { role: 'viewer', version: 1 },
+  'post /invitations': { email: 'new@example.test', role: 'viewer' },
+  'post /people': { name: 'New person' },
+  'patch /people/:personId': { name: 'Stolen', version: 1 },
+  'post /events': EVENT,
+  'patch /events/:eventId': { name: 'Stolen', version: 1 },
+  'post /events/:eventId/rooms': { name: 'Room X' },
+  'patch /events/:eventId/rooms/:roomId': { name: 'Stolen' },
+  'post /events/:eventId/sessions': { title: 'Stolen', ...at('11:00', '12:00') },
+  'patch /events/:eventId/sessions/:sessionId': { title: 'Stolen', version: 1 },
+  'post /events/:eventId/schedule/versions/:number/restore': { scheduleVersion: 1 },
+};

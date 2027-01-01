@@ -1,19 +1,29 @@
 import { z } from 'zod';
 import { isTimezone } from '../zoned.ts';
 import { PaginatedSchema } from './api.ts';
+import { PARTS } from './person.ts';
 
 const name = (max: number) => z.string().trim().min(1, 'Give it a name').max(max);
 /** A moment with its offset, so that it can never be read in the wrong time zone. */
 const moment = z.iso.datetime({ offset: true });
+const id = z.string().regex(/^[0-9a-f]{24}$/, 'This is not an ID');
+/** `version` is the one the change is based on. If somebody else saved first, the answer is 409. */
+const version = z.number().int().min(1);
 
 type Times = { startsAt?: string | undefined; endsAt?: string | undefined };
 const endsAfterStart = ({ startsAt, endsAt }: Times) =>
   !startsAt || !endsAt || Date.parse(endsAt) > Date.parse(startsAt);
 const ORDER = { path: ['endsAt'], message: 'The end must be after the start' };
 
-export const EVENT_STATUSES = ['draft', 'published', 'archived'] as const;
-export const SESSION_STATUSES = ['draft', 'published', 'cancelled'] as const;
+export const PageQuerySchema = z.strictObject({
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+export type PageQuery = z.infer<typeof PageQuerySchema>;
 
+// Events ------------------------------------------------------------------------------------------
+
+export const EVENT_STATUSES = ['draft', 'published', 'archived'] as const;
 const eventFields = {
   name: name(200),
   timezone: z.string().refine(isTimezone, 'This is not a time zone, such as Asia/Kolkata'),
@@ -22,9 +32,6 @@ const eventFields = {
 };
 export const CreateEventSchema = z.strictObject(eventFields).refine(endsAfterStart, ORDER);
 export type CreateEvent = z.infer<typeof CreateEventSchema>;
-
-/** `version` is the one the change is based on. If somebody else saved first, the answer is 409. */
-const version = z.number().int().min(1);
 export const UpdateEventSchema = z
   .strictObject({ ...eventFields, status: z.enum(EVENT_STATUSES) })
   .partial()
@@ -40,15 +47,22 @@ export const EventSchema = z.strictObject({
   endsAt: z.iso.datetime(),
   status: z.enum(EVENT_STATUSES),
   version,
+  /** Counts up with every change to the sessions. 0 before the first one. */
+  scheduleVersion: z.number().int().min(0),
 });
 export type Event = z.infer<typeof EventSchema>;
 export const EventPageSchema = PaginatedSchema(EventSchema);
 
+// Rooms -------------------------------------------------------------------------------------------
+
+const capacity = z.number().int().min(1).max(1_000_000).nullable();
 export const CreateRoomSchema = z.strictObject({
   name: name(200),
-  capacity: z.number().int().min(1).max(1_000_000).nullable().default(null),
+  capacity: capacity.default(null),
 });
 export type CreateRoom = z.infer<typeof CreateRoomSchema>;
+export const UpdateRoomSchema = z.strictObject({ name: name(200), capacity }).partial();
+export type UpdateRoom = z.infer<typeof UpdateRoomSchema>;
 export const RoomSchema = z.strictObject({
   id: z.string(),
   name: z.string(),
@@ -57,19 +71,33 @@ export const RoomSchema = z.strictObject({
 export type Room = z.infer<typeof RoomSchema>;
 export const RoomListSchema = z.strictObject({ data: z.array(RoomSchema) });
 
-const id = z.string().regex(/^[0-9a-f]{24}$/, 'This is not an ID');
+// Sessions ----------------------------------------------------------------------------------------
+
+export const SESSION_STATUSES = ['draft', 'published', 'cancelled'] as const;
+const part = z.enum(PARTS);
+const people = z
+  .array(z.strictObject({ personId: id, part }))
+  .max(50)
+  .refine(
+    (list) => new Set(list.map(({ personId }) => personId)).size === list.length,
+    'Each person can be in a session once',
+  );
 const sessionFields = {
   title: name(300),
   roomId: id.nullable(),
   startsAt: moment,
   endsAt: moment,
   status: z.enum(SESSION_STATUSES),
+  people,
+  audience: z.string().trim().max(200),
 };
 export const CreateSessionSchema = z
   .strictObject({
     ...sessionFields,
     roomId: sessionFields.roomId.default(null),
     status: sessionFields.status.default('draft'),
+    people: people.default([]),
+    audience: sessionFields.audience.default(''),
   })
   .refine(endsAfterStart, ORDER);
 export type CreateSession = z.infer<typeof CreateSessionSchema>;
@@ -80,20 +108,40 @@ export const UpdateSessionSchema = z
   .refine(endsAfterStart, ORDER);
 export type UpdateSession = z.infer<typeof UpdateSessionSchema>;
 
-export const SessionSchema = z.strictObject({
-  id: z.string(),
+const sessionContent = {
   title: z.string(),
   roomId: z.string().nullable(),
   startsAt: z.iso.datetime(),
   endsAt: z.iso.datetime(),
   status: z.enum(SESSION_STATUSES),
-  version,
-});
+  people: z.array(z.strictObject({ personId: z.string(), name: z.string(), part })),
+  audience: z.string(),
+};
+export const SessionSchema = z.strictObject({ id: z.string(), version, ...sessionContent });
 export type Session = z.infer<typeof SessionSchema>;
 export const SessionPageSchema = PaginatedSchema(SessionSchema);
 
-export const PageQuerySchema = z.strictObject({
-  cursor: z.string().max(500).optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
+// Versions of the schedule ------------------------------------------------------------------------
+
+export const ScheduleVersionSchema = z.strictObject({
+  number: z.number().int(),
+  at: z.iso.datetime(),
+  /** Who made it. */
+  by: z.string(),
+  /** In words, one line for each session. */
+  summary: z.array(z.string()),
+  restoredFrom: z.number().int().nullable(),
 });
-export type PageQuery = z.infer<typeof PageQuerySchema>;
+export type ScheduleVersion = z.infer<typeof ScheduleVersionSchema>;
+export const ScheduleVersionPageSchema = PaginatedSchema(ScheduleVersionSchema);
+
+const content = z.strictObject(sessionContent).nullable();
+/** What is different now from how it was. `then` is null for a session that did not exist yet. */
+export const ScheduleDiffSchema = z.strictObject({
+  data: z.array(z.strictObject({ sessionId: z.string(), then: content, now: content })),
+});
+export type ScheduleDiff = z.infer<typeof ScheduleDiffSchema>;
+export const RestoreScheduleSchema = z.strictObject({
+  /** The version on the screen of the person who restores. */
+  scheduleVersion: z.number().int().min(0),
+});

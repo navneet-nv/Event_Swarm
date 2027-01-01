@@ -4,7 +4,8 @@ import { inTransaction } from '../src/lib/db.ts';
 import { MissingTenantError } from '../src/lib/tenant-guard.ts';
 import { AuditModel } from '../src/modules/audit/audit.model.ts';
 import { append } from '../src/modules/audit/audit.repo.ts';
-import { EventModel, SessionModel } from '../src/modules/events/event.models.ts';
+import { EventModel } from '../src/modules/events/event.models.ts';
+import { SessionModel } from '../src/modules/schedule/schedule.models.ts';
 import { useTestDb } from './helpers/test-db.ts';
 
 useTestDb();

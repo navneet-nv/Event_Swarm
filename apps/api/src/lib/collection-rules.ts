@@ -6,6 +6,8 @@ const RULES: Record<string, Record<string, unknown>> = {
     $and: [{ organizationId: { $type: 'objectId' } }, { $expr: { $gt: ['$endsAt', '$startsAt'] } }],
   },
   Room: { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
+  Person: { organizationId: { $type: 'objectId' }, name: { $type: 'string' } },
+  Revision: { organizationId: { $type: 'objectId' }, number: { $gte: 1 } },
   Session: {
     $and: [
       { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },

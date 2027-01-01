@@ -1,7 +1,17 @@
+import { MeSchema } from '@elswarm/shared';
 import express, { Router } from 'express';
 import type { AppDependencies } from './app.ts';
-import { createRequireUser, currentUser } from './middleware/require-user.ts';
-import { createOrganizationRouter } from './modules/organizations/organization.routes.ts';
+import { orgEndpoints, userEndpoints } from './lib/endpoint.ts';
+import { requireOrg } from './middleware/require-org.ts';
+import { createRequireUser } from './middleware/require-user.ts';
+import { addEventRoutes } from './modules/events/event.routes.ts';
+import { addMemberRoutes } from './modules/organizations/member.routes.ts';
+import {
+  addOrganizationRoutes,
+  addOwnOrganizationRoutes,
+} from './modules/organizations/organization.routes.ts';
+import { addPersonRoutes } from './modules/people/person.routes.ts';
+import { addScheduleRoutes } from './modules/schedule/schedule.routes.ts';
 import { getMe } from './modules/users/user.service.ts';
 
 const MINUTE_MS = 60_000;
@@ -11,15 +21,27 @@ const MINUTE_MS = 60_000;
  * anonymous callers cannot make us parse their request bodies.
  */
 export function createApiRouter(dependencies: AppDependencies): Router {
-  const { auth, rateLimiter } = dependencies;
+  const { auth, idempotency, rateLimiter } = dependencies;
   const router = Router();
   router.use(auth.middleware, createRequireUser(auth));
   router.use(rateLimiter.limitPerUser('all', 240, MINUTE_MS));
   router.use(rateLimiter.limitPerUser('writes', 90, MINUTE_MS));
   router.use(express.json({ limit: '100kb' }));
-  router.get('/me', async (req, res) => {
-    res.json(await getMe(currentUser(req).id));
-  });
-  router.use(createOrganizationRouter(dependencies));
+
+  const user = userEndpoints({ router, idempotency });
+  user.get('/me', { summary: 'Read my account', response: MeSchema }, ({ user: { id } }) =>
+    getMe(id),
+  );
+  addOrganizationRoutes(user, auth);
+
+  // One door for everything inside an organisation, so a new route cannot forget the check
+  const inside = Router({ mergeParams: true });
+  router.use('/orgs/:orgId', requireOrg, inside);
+  const org = orgEndpoints({ router: inside, idempotency });
+  addOwnOrganizationRoutes(org);
+  addMemberRoutes(org);
+  addPersonRoutes(org);
+  addEventRoutes(org);
+  addScheduleRoutes(org);
   return router;
 }

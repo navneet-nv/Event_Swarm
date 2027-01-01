@@ -1,67 +1,178 @@
-import { can, type Room, type Session } from '@elswarm/shared';
-import { Link, useParams } from 'react-router';
+import { can, type Event, type Room, type Session } from '@elswarm/shared';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { ConfirmButton } from '@/components/ConfirmButton';
 import { QueryState } from '@/components/QueryState';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useOrganization } from '@/features/organizations/api';
-import { useSchedule, useScheduleChanges } from './api';
+import { PART_NAMES } from '@/features/people/PeoplePicker';
 import { AddRoomForm } from './AddRoomForm';
-import { AddSessionForm } from './AddSessionForm';
+import { useRemoveEvent, useSchedule, useScheduleChanges } from './api';
 import { byDay, formatTime } from './format';
+import { SessionForm } from './SessionForm';
 
-const NEXT: Record<Session['status'], { label: string; status: Session['status'] }[]> = {
-  draft: [{ label: 'Publish', status: 'published' }],
-  published: [
-    { label: 'Back to draft', status: 'draft' },
-    { label: 'Cancel', status: 'cancelled' },
-  ],
-  cancelled: [{ label: 'Back to draft', status: 'draft' }],
+type Changes = ReturnType<typeof useScheduleChanges>;
+const showError = { onError: (error: Error) => toast.error(error.message) };
+
+const NEXT: Record<Session['status'], { label: string; status: Session['status'] }> = {
+  draft: { label: 'Publish', status: 'published' },
+  published: { label: 'Cancel', status: 'cancelled' },
+  cancelled: { label: 'Back to draft', status: 'draft' },
 };
 
 type RowProps = {
+  orgId: string;
+  event: Event;
   session: Session;
-  room: Room | undefined;
-  timezone: string;
-  changes: ReturnType<typeof useScheduleChanges> | null;
+  rooms: Room[];
+  /** null for somebody who may only look. */
+  changes: Changes | null;
 };
 
-function SessionRow({ session, room, timezone, changes }: RowProps) {
-  const { id, title, status, version, startsAt, endsAt } = session;
-  const save = (next: Session['status']) =>
-    changes?.updateSession.mutate(
-      { id, version, status: next },
-      { onError: (error) => toast.error(error.message) },
+function SessionRow({ orgId, event, session, rooms, changes }: RowProps) {
+  const [isEditing, setEditing] = useState(false);
+  const { id, title, status, version, startsAt, endsAt, people, audience } = session;
+  if (isEditing && changes) {
+    return (
+      <li className="p-4">
+        <SessionForm
+          orgId={orgId}
+          event={event}
+          rooms={rooms}
+          session={session}
+          isSaving={changes.updateSession.isPending}
+          error={changes.updateSession.error}
+          onSave={(values) =>
+            changes.updateSession.mutate(
+              { id, version, ...values },
+              { onSuccess: () => setEditing(false) },
+            )
+          }
+          onCancel={() => setEditing(false)}
+        />
+      </li>
     );
+  }
+  const next = NEXT[status];
+  const room = rooms.find((candidate) => candidate.id === session.roomId);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
       <span className="w-28 tabular-nums">
-        {formatTime(startsAt, timezone)}–{formatTime(endsAt, timezone)}
+        {formatTime(startsAt, event.timezone)}–{formatTime(endsAt, event.timezone)}
       </span>
       <span className="min-w-40 flex-1">
         <span className={status === 'cancelled' ? 'font-medium line-through' : 'font-medium'}>
           {title}
         </span>
-        <span className="block text-sm text-muted-foreground">{room?.name ?? 'No room yet'}</span>
+        {people.length > 0 && (
+          <span className="block text-sm">
+            {people
+              .map(({ name, part }) =>
+                part === 'speaker' ? name : `${name} (${PART_NAMES[part].toLowerCase()})`,
+              )
+              .join(', ')}
+          </span>
+        )}
+        <span className="block text-sm text-muted-foreground">
+          {room?.name ?? 'No room yet'}
+          {audience && ` · for ${audience}`}
+        </span>
       </span>
       <Badge variant={status === 'published' ? 'default' : 'secondary'}>{status}</Badge>
       {changes && (
         <span className="flex gap-2">
-          {NEXT[status].map(({ label, status: next }) => (
-            <Button
-              key={label}
-              variant="outline"
-              size="sm"
-              disabled={changes.updateSession.isPending}
-              aria-label={`${label}: ${title}`}
-              onClick={() => save(next)}
-            >
-              {label}
-            </Button>
-          ))}
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Edit: ${title}`}
+            onClick={() => {
+              changes.updateSession.reset();
+              setEditing(true);
+            }}
+          >
+            Edit
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={changes.updateSession.isPending}
+            aria-label={`${next.label}: ${title}`}
+            onClick={() =>
+              changes.updateSession.mutate({ id, version, status: next.status }, showError)
+            }
+          >
+            {next.label}
+          </Button>
+          <ConfirmButton
+            variant="outline"
+            size="sm"
+            aria-label={`Delete: ${title}`}
+            question={`Delete “${title}”?`}
+            consequence="It leaves the schedule. You can bring it back from the history."
+            action="Delete"
+            onConfirm={() => changes.removeSession.mutate(id, showError)}
+          >
+            Delete
+          </ConfirmButton>
         </span>
       )}
     </li>
+  );
+}
+
+const STATUS_TEXT: Record<Event['status'], string> = {
+  draft: 'A draft. Only your organisation can see it.',
+  published: 'Ready. There is no public page for it yet.',
+  archived: 'Over and put away.',
+};
+
+function EventStatus({ orgId, event, changes }: { orgId: string; event: Event; changes: Changes }) {
+  const remove = useRemoveEvent(orgId, event.id);
+  const navigate = useNavigate();
+  const set = (status: Event['status']) =>
+    changes.updateEvent.mutate({ version: event.version, status }, showError);
+  return (
+    <section aria-labelledby="status" className="space-y-3 border-t pt-6">
+      <h2 id="status" className="display text-xl">
+        This event
+      </h2>
+      <p>{STATUS_TEXT[event.status]}</p>
+      <div className="flex flex-wrap gap-2">
+        {event.status !== 'published' && (
+          <Button variant="outline" onClick={() => set('published')}>
+            Publish event
+          </Button>
+        )}
+        {event.status === 'published' && (
+          <>
+            <Button variant="outline" onClick={() => set('draft')}>
+              Make it a draft
+            </Button>
+            <Button variant="outline" onClick={() => set('archived')}>
+              Archive
+            </Button>
+          </>
+        )}
+        {event.status === 'draft' && (
+          <ConfirmButton
+            variant="destructive"
+            question={`Delete ${event.name}?`}
+            consequence="Its rooms, sessions and history go too. This cannot be undone. People stay."
+            action="Delete event"
+            onConfirm={() =>
+              remove.mutate(undefined, {
+                ...showError,
+                onSuccess: () => void navigate(`/app/orgs/${orgId}`, { replace: true }),
+              })
+            }
+          >
+            Delete event
+          </ConfirmButton>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -80,7 +191,14 @@ export function SchedulePage() {
             <Link to={`/app/orgs/${orgId}`} className="text-sm text-muted-foreground underline">
               {organization.data?.name ?? 'All events'}
             </Link>
-            <h1 className="display text-3xl">{event.name}</h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="display text-3xl">{event.name}</h1>
+              {mayEdit && (
+                <Button asChild variant="outline" size="sm">
+                  <Link to="history">History</Link>
+                </Button>
+              )}
+            </div>
             <p className="text-muted-foreground">All times are in {event.timezone}.</p>
           </div>
 
@@ -92,9 +210,10 @@ export function SchedulePage() {
                 {list.map((session) => (
                   <SessionRow
                     key={session.id}
+                    orgId={orgId}
+                    event={event}
                     session={session}
-                    room={rooms.find(({ id }) => id === session.roomId)}
-                    timezone={event.timezone}
+                    rooms={rooms}
                     changes={mayEdit ? changes : null}
                   />
                 ))}
@@ -103,10 +222,27 @@ export function SchedulePage() {
           ))}
 
           {mayEdit && (
-            <div className="grid gap-8 md:grid-cols-[2fr_1fr]">
-              <AddSessionForm event={event} rooms={rooms} add={changes.addSession} />
-              <AddRoomForm rooms={rooms} add={changes.addRoom} />
-            </div>
+            <>
+              <div className="grid gap-8 md:grid-cols-[2fr_1fr]">
+                <section aria-labelledby="new-session" className="space-y-4">
+                  <h2 id="new-session" className="display text-xl">
+                    New session
+                  </h2>
+                  <SessionForm
+                    orgId={orgId}
+                    event={event}
+                    rooms={rooms}
+                    isSaving={changes.addSession.isPending}
+                    error={changes.addSession.error}
+                    onSave={(values, done) =>
+                      changes.addSession.mutate(values, { onSuccess: done })
+                    }
+                  />
+                </section>
+                <AddRoomForm rooms={rooms} add={changes.addRoom} remove={changes.removeRoom} />
+              </div>
+              <EventStatus orgId={orgId} event={event} changes={changes} />
+            </>
           )}
         </div>
       )}

@@ -5,6 +5,14 @@ import { ROLES } from '../permissions.ts';
 export const MAX_MEMBERS = 200;
 export const INVITATION_DAYS = 7;
 
+/** One form for every address, so that the same one is never stored twice. */
+export const EmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .pipe(z.email('This is not an email address'));
+
 const role = z.enum(ROLES);
 const version = z.number().int().min(1);
 
@@ -22,10 +30,7 @@ export const MemberListSchema = z.strictObject({ data: z.array(MemberSchema) });
 export const UpdateMemberSchema = z.strictObject({ role, version });
 export type UpdateMember = z.infer<typeof UpdateMemberSchema>;
 
-export const CreateInvitationSchema = z.strictObject({
-  email: z.string().trim().toLowerCase().max(254).pipe(z.email('This is not an email address')),
-  role,
-});
+export const CreateInvitationSchema = z.strictObject({ email: EmailSchema, role });
 export type CreateInvitation = z.infer<typeof CreateInvitationSchema>;
 
 export const InvitationSchema = z.strictObject({

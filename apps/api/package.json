@@ -9,7 +9,8 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:sync-indexes": "node --env-file-if-exists=.env src/scripts/sync-indexes.ts"
+    "db:sync-indexes": "node --env-file-if-exists=.env src/scripts/sync-indexes.ts",
+    "contract": "node src/scripts/contract.ts"
   },
   "dependencies": {
     "@clerk/express": "^2.1.112",

@@ -101,6 +101,11 @@ export function EventsPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className="display text-3xl">{name}</h1>
               <div className="flex gap-2">
+                {can(role, 'event:edit') && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link to={`/app/orgs/${orgId}/people`}>People</Link>
+                  </Button>
+                )}
                 {can(role, 'members:manage') && (
                   <Button asChild variant="outline" size="sm">
                     <Link to={`/app/orgs/${orgId}/members`}>Members</Link>

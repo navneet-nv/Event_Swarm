@@ -23,7 +23,7 @@ const RecordSchema = z.discriminatedUnion('state', [
 type IdempotencyRecord = z.infer<typeof RecordSchema>;
 
 /** Makes a route safe to repeat: the same Idempotency-Key returns the first result for 24 h. */
-export type Idempotency = (scope: string) => RequestHandler;
+export type Idempotency = () => RequestHandler;
 
 type IdempotencyOptions = { redis: Redis; logger: Logger; prefix?: string };
 
@@ -39,7 +39,7 @@ export function createIdempotency(options: IdempotencyOptions): Idempotency {
     return stored ? RecordSchema.parse(JSON.parse(stored)) : running;
   }
 
-  return (scope) => async (req, res, next) => {
+  return () => async (req, res, next) => {
     const header = req.get('idempotency-key');
     if (header === undefined) {
       next();
@@ -48,9 +48,10 @@ export function createIdempotency(options: IdempotencyOptions): Idempotency {
     const parsed = KeySchema.safeParse(header);
     if (!parsed.success) throw badRequest('The Idempotency-Key header is not valid. Use a UUID.');
 
-    const key = `${prefix}:idempotency:${scope}:${currentUser(req).id}:${parsed.data}`;
+    const key = `${prefix}:idempotency:${currentUser(req).id}:${parsed.data}`;
     const bodyHash = createHash('sha256')
-      .update(JSON.stringify(req.body ?? null))
+      // With the address: the same key for another event is another request, not a repeat
+      .update(JSON.stringify([req.method, req.originalUrl, req.body ?? null]))
       .digest('hex');
 
     let record: IdempotencyRecord | 'claimed';

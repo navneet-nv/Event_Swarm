@@ -13,7 +13,7 @@ export const OrganizationModel = model<OrganizationDoc>(
   'Organization',
   new Schema<OrganizationDoc>(
     {
-      name: { type: String, required: true, maxlength: 200 },
+      name: { type: String, required: true },
       memberChanges: { type: Number, default: 0 },
     },
     { timestamps: { updatedAt: false }, strict: 'throw' },

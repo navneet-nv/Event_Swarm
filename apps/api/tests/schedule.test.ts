@@ -1,7 +1,8 @@
 import type { Session } from '@elswarm/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AuditModel } from '../src/modules/audit/audit.model.ts';
-import { RoomModel, SessionModel } from '../src/modules/events/event.models.ts';
+import { EventModel } from '../src/modules/events/event.models.ts';
+import { RevisionModel, SessionModel } from '../src/modules/schedule/schedule.models.ts';
 import { at, EVENT, makeWorld, type World } from './helpers/api.ts';
 import { testApp } from './helpers/test-app.ts';
 import { useTestDb } from './helpers/test-db.ts';
@@ -157,6 +158,7 @@ describe('the audit log', () => {
       'organization.created',
       'event.created',
       'room.created',
+      'person.created',
       'session.created',
       'session.updated',
     ]);
@@ -173,9 +175,10 @@ describe('the audit log', () => {
     await world.call('post', `${world.base}/rooms`, { name: 'Hall A' });
     await change({ ...world.session, version: 9 }, { title: 'x' });
     expect(await entries()).toHaveLength(before);
-    // And the room lock of the refused booking was undone as well
-    const room = await RoomModel.findOne({ organizationId: world.org.id });
-    expect(room?.bookings).toBe(1);
+    // The number that a refused change would have had is free again, so the history has no gaps
+    const event = await EventModel.findOne({ organizationId: world.org.id });
+    expect(event?.scheduleVersion).toBe(1);
+    expect(await RevisionModel.countDocuments({ organizationId: world.org.id })).toBe(1);
   });
 });
 

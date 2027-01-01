@@ -155,3 +155,83 @@ test('an invited person joins, nobody else can, and a removed one is out at once
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
   await expect(page.getByText(/always needs an owner/)).toBeVisible();
 });
+
+test('a speaker is never in two places, and the schedule can go back in time', async ({
+  page,
+}, info) => {
+  await signUp(page);
+  await page.getByLabel('Name of the organisation').fill('Robotics Club');
+  await page.getByRole('button', { name: 'Create organisation' }).click();
+  await page.getByLabel('Name of the event').fill('Demo Fest');
+  await page.getByLabel('Time zone').fill('Asia/Kolkata');
+  await page.getByLabel('First day').fill('2027-03-01');
+  await page.getByLabel('Last day').fill('2027-03-02');
+  await page.getByRole('button', { name: 'Create event' }).click();
+  for (const room of ['Hall A', 'Room B']) {
+    await page.getByLabel('Room name').fill(room);
+    await page.getByRole('button', { name: 'Add room' }).click();
+    await expect(page.getByRole('button', { name: `Delete ${room}` })).toBeVisible();
+  }
+  const day = page.getByRole('region', { name: 'Monday 1 March' });
+
+  // A new person is made on the spot, with the keyboard only
+  await page.getByLabel('Add a person').fill('Maya Patel');
+  await page.getByRole('button', { name: 'Add “Maya Patel” as a new person' }).press('Enter');
+  await expect(page.getByLabel('What Maya Patel does')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await addSession(page, 'Opening keynote', '09:00', '10:00', 'Hall A');
+  await expect(day.getByText('Maya Patel')).toBeVisible();
+
+  // The second time she is found, and busy
+  await page.getByLabel('Add a person').fill('maya');
+  await page.getByRole('button', { name: /^Maya Patel/ }).click();
+  await page.getByLabel('For whom').fill('All teams');
+  await addSession(page, 'Workshop', '09:30', '10:30', 'Room B');
+  await expect(page.getByText('Maya Patel is in “Opening keynote” at that time.')).toBeVisible();
+  await page.getByLabel('From').fill('11:00');
+  await page.getByLabel('To', { exact: true }).fill('12:00');
+  await page.getByRole('button', { name: 'Add session' }).click();
+  await expect(day.getByText('Room B · for All teams')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit: Workshop' }).click();
+  const form = day
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: 'Save session' }) });
+  await form.getByLabel('Title').fill('Git workshop');
+  await form.getByLabel('From').fill('14:00');
+  await form.getByLabel('To', { exact: true }).fill('15:00');
+  await form.getByRole('button', { name: 'Save session' }).click();
+  await expect(day.getByText('14:00–15:00')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete: Opening keynote' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(day.getByText('Opening keynote')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('speakers.png'), fullPage: true });
+
+  await page.getByRole('link', { name: 'History' }).click();
+  await expect(page.getByText('“Git workshop” renamed from “Workshop”, moved')).toBeVisible();
+  await page.getByRole('button', { name: 'Compare with now: version 2' }).click();
+  await expect(page.getByText(/^Now: Not there/)).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('history.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Go back to version 2' }).click();
+  await page.getByRole('button', { name: 'Go back to it' }).click();
+  await expect(page.getByRole('heading', { name: 'Version 5: back to version 2' })).toBeVisible();
+  await page.getByRole('link', { name: 'Demo Fest' }).click();
+  await expect(day.getByText('Opening keynote')).toBeVisible();
+  await expect(day.getByText('11:00–12:00')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Robotics Club' }).click();
+  await page.getByRole('link', { name: 'People' }).click();
+  await page.getByLabel('Search by name or address').fill('patel');
+  await page.getByRole('button', { name: 'Edit Maya Patel' }).click();
+  const row = page.getByRole('listitem');
+  await row.getByLabel('Email address').fill('maya@example.test');
+  await row.getByRole('button', { name: 'Save' }).click();
+  await expect(row.getByText('maya@example.test')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.getByRole('button', { name: 'Delete Maya Patel' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(
+    page.getByText('Maya Patel is in 2 sessions. Take them out of it first.'),
+  ).toBeVisible();
+});

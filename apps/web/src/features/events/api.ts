@@ -3,15 +3,18 @@ import {
   EventSchema,
   RoomListSchema,
   RoomSchema,
+  ScheduleDiffSchema,
+  ScheduleVersionPageSchema,
   SessionPageSchema,
   SessionSchema,
   type CreateEvent,
   type CreateRoom,
   type CreateSession,
+  type UpdateEvent,
   type UpdateSession,
 } from '@elswarm/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { z } from 'zod';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import type { ApiClient } from '@/lib/api-client';
 import { useApiClient } from '@/lib/api-client-context';
 
@@ -88,8 +91,10 @@ export function useScheduleChanges(orgId: string, eventId: string) {
   const api = useApiClient();
   const cache = useQueryClient();
   const path = eventPath(orgId, eventId);
-  const onSettled = () =>
-    cache.invalidateQueries({ queryKey: ['orgs', orgId, 'events', eventId, 'schedule'] });
+  // The event too: it has the number of the schedule
+  const onSettled = () => cache.invalidateQueries({ queryKey: ['orgs', orgId, 'events'] });
+  const remove = (address: string) =>
+    api.request(address, { method: 'DELETE', schema: z.undefined() });
   const post = { method: 'POST' as const };
 
   return {
@@ -113,10 +118,76 @@ export function useScheduleChanges(orgId: string, eventId: string) {
         }),
       onSettled,
     }),
+    removeRoom: useMutation({
+      mutationFn: (id: string) => remove(`${path}/rooms/${id}`),
+      onSettled,
+    }),
     updateSession: useMutation({
       mutationFn: ({ id, ...body }: UpdateSession & { id: string }) =>
         api.request(`${path}/sessions/${id}`, { method: 'PATCH', body, schema: SessionSchema }),
       onSettled,
     }),
+    removeSession: useMutation({
+      mutationFn: (id: string) => remove(`${path}/sessions/${id}`),
+      onSettled,
+    }),
+    updateEvent: useMutation({
+      mutationFn: (body: UpdateEvent) =>
+        api.request(path, { method: 'PATCH', body, schema: EventSchema }),
+      onSettled,
+    }),
+    restore: useMutation({
+      mutationFn: ({ number, scheduleVersion }: { number: number; scheduleVersion: number }) =>
+        api.request(`${path}/schedule/versions/${number}/restore`, {
+          ...post,
+          body: { scheduleVersion },
+          schema: ScheduleDiffSchema,
+        }),
+      onSettled,
+    }),
   };
+}
+
+export function useRemoveEvent(orgId: string, eventId: string) {
+  const api = useApiClient();
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api.request(eventPath(orgId, eventId), { method: 'DELETE', schema: z.undefined() }),
+    onSuccess: () => {
+      cache.removeQueries({ queryKey: ['orgs', orgId, 'events', eventId] });
+      return cache.invalidateQueries({ queryKey: ['orgs', orgId, 'events'], exact: true });
+    },
+  });
+}
+
+export function useVersions(orgId: string, eventId: string) {
+  const api = useApiClient();
+  return useInfiniteQuery({
+    queryKey: ['orgs', orgId, 'events', eventId, 'versions'],
+    queryFn: ({ pageParam, signal }) => {
+      const query = new URLSearchParams({ limit: '30', ...(pageParam && { cursor: pageParam }) });
+      return api.request(`${eventPath(orgId, eventId)}/schedule/versions?${query.toString()}`, {
+        schema: ScheduleVersionPageSchema,
+        signal,
+      });
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: ({ nextCursor }) => nextCursor,
+  });
+}
+
+/** What is different now from how it was at this version. */
+export function useVersionDiff(orgId: string, eventId: string, number: number) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: ['orgs', orgId, 'events', eventId, 'versions', number],
+    queryFn: async ({ signal }) =>
+      (
+        await api.request(`${eventPath(orgId, eventId)}/schedule/versions/${number}`, {
+          schema: ScheduleDiffSchema,
+          signal,
+        })
+      ).data,
+  });
 }

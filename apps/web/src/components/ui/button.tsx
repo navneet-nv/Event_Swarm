@@ -57,6 +57,8 @@ function Button({
   return (
     <Comp
       data-slot="button"
+      // HTML would make it send the form it is in. One that should says type="submit".
+      {...(!asChild && { type: 'button' as const })}
       data-variant={variant}
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}

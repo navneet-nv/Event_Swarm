@@ -88,6 +88,8 @@ describe('the schedule', () => {
     expect(sent[0]).toEqual({
       title: 'Night coding',
       roomId: room.id,
+      audience: '',
+      people: [],
       status: 'published',
       startsAt: '2027-03-01T17:30:00.000Z',
       endsAt: '2027-03-01T19:00:00.000Z',

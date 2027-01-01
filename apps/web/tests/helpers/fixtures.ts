@@ -4,6 +4,7 @@ import type {
   Me,
   Member,
   Organization,
+  Person,
   ProblemDetails,
   Room,
   Session,
@@ -34,6 +35,7 @@ export const event: Event = {
   endsAt: '2027-03-02T18:29:00.000Z',
   status: 'draft',
   version: 1,
+  scheduleVersion: 3,
 };
 export const room: Room = { id: id(4), name: 'Hall A', capacity: 300 };
 export const session = (changes: Partial<Session> = {}): Session => ({
@@ -43,6 +45,8 @@ export const session = (changes: Partial<Session> = {}): Session => ({
   startsAt: '2027-03-01T03:30:00.000Z',
   endsAt: '2027-03-01T04:30:00.000Z',
   status: 'published',
+  people: [],
+  audience: '',
   version: 1,
   ...changes,
 });
@@ -62,6 +66,14 @@ export const invitation = (changes: Partial<Invitation> = {}): Invitation => ({
   role: 'viewer',
   expiresAt: '2099-03-01T10:00:00.000Z',
   isExpired: false,
+  ...changes,
+});
+export const person = (changes: Partial<Person> = {}): Person => ({
+  id: id(8),
+  name: 'Dr. Maya Patel',
+  email: 'maya@example.test',
+  phone: null,
+  version: 1,
   ...changes,
 });
 export const TOKEN = `${id(2)}.${'A'.repeat(43)}`;

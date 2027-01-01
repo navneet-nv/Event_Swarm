@@ -4,10 +4,12 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { Toaster } from '../../src/components/ui/sonner';
 import { EventsPage } from '../../src/features/events/EventsPage';
+import { HistoryPage } from '../../src/features/events/HistoryPage';
 import { SchedulePage } from '../../src/features/events/SchedulePage';
 import { InvitePage } from '../../src/features/members/InvitePage';
 import { MembersPage } from '../../src/features/members/MembersPage';
 import { OrganizationsPage } from '../../src/features/organizations/OrganizationsPage';
+import { PeoplePage } from '../../src/features/people/PeoplePage';
 import { createApiClient } from '../../src/lib/api-client';
 import { ApiClientContext } from '../../src/lib/api-client-context';
 import { createQueryClient } from '../../src/lib/query-client';
@@ -21,6 +23,8 @@ export function renderPage(address: string) {
       { path: '/app/orgs/:orgId', Component: EventsPage },
       { path: '/app/orgs/:orgId/members', Component: MembersPage },
       { path: '/invite/:token', Component: InvitePage },
+      { path: '/app/orgs/:orgId/people', Component: PeoplePage },
+      { path: '/app/orgs/:orgId/events/:eventId/history', Component: HistoryPage },
       { path: '/app/orgs/:orgId/events/:eventId', Component: SchedulePage },
     ],
     { initialEntries: [address] },
