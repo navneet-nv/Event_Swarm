@@ -11,6 +11,12 @@ export async function findMany(ids: Types.ObjectId[]): Promise<OrganizationDoc[]
   return OrganizationModel.find({ _id: mongoose.trusted({ $in: ids }) }).lean<OrganizationDoc[]>();
 }
 
+/** For jobs that look after everybody. Nothing that answers a request may use it. */
+export async function listIds(): Promise<string[]> {
+  const found = await OrganizationModel.find({}, { _id: 1 }).sort({ _id: 1 });
+  return found.map(({ _id }) => _id.toString());
+}
+
 export async function findById(id: string): Promise<OrganizationDoc | null> {
   return OrganizationModel.findOne({ _id: id }).lean<OrganizationDoc>();
 }

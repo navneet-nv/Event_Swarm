@@ -22,6 +22,10 @@ services:
           name: elswarm-redis
           type: keyvalue
           property: connectionString
+      # The API does the background jobs too. For a worker of its own, which costs money, add a service
+      # with startCommand: node apps/api/dist/worker.js and set this to false.
+      - key: RUN_WORKER_IN_PROCESS
+        value: 'true'
       # sync: false = Render asks for the value; it never lives in git
       - key: WEB_ORIGIN
         sync: false
@@ -36,5 +40,7 @@ services:
     name: elswarm-redis
     region: singapore
     plan: free
+    # BullMQ needs this: no job may be thrown away to make room
+    maxmemoryPolicy: noeviction
     # Only other Render services can reach it
     ipAllowList: []

@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import type { AuthProvider } from './auth/auth-provider.ts';
 import type { Env } from './config/env.ts';
+import type { JobSender } from './jobs/job-sender.ts';
 import type { Logger } from './lib/logger.ts';
 import type { RateLimiter } from './middleware/rate-limit.ts';
 import { createCors } from './middleware/cors.ts';
@@ -18,6 +19,7 @@ export type AppDependencies = {
   auth: AuthProvider;
   rateLimiter: RateLimiter;
   idempotency: Idempotency;
+  jobs: JobSender;
   isReady: () => boolean;
 };
 

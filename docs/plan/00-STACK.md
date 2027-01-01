@@ -34,6 +34,8 @@ and every one of these has a test that fails when the protection is removed.
 | A proposal that skips its approval, or that an agent approves | `move` in `proposal.repo.ts` knows every allowed step, and `lib/collection-rules.ts` makes MongoDB check the same list and that a person approved |
 | A change without its audit entry, or the other way round | Both are in one transaction |
 | The audit log is edited | The model refuses. In production the database user must get insert and find rights only (S5-T01). `pnpm --filter api check-audit` compares the log with its daily hash |
+| A worker dies in the middle of a campaign, and people get a message twice | DBOS would go on where it stopped; BullMQ starts the job again. So each recipient has a saved state, which becomes `attempting` before the service is asked. What a dead worker had in its hands becomes `unknown` and is never sent again by itself (`send-campaign.ts`) |
+| Redis forgets its jobs | The database knows what has to be done. `jobs/housekeeping.ts` asks for it again every minute |
 | Nonsense in the database | `lib/collection-rules.ts` puts rules into MongoDB itself |
 
 Two things follow from this:
@@ -47,6 +49,4 @@ Two things follow from this:
 
 - **Scheduling solver (S3-T06, S4-T10).** The plan uses Google OR-Tools, which has no official version for
   Node.js. Choose between a small Python service and a solver in TypeScript when that task starts.
-- **Crash-safe sending (S2-T08).** DBOS resumes a half-finished workflow; BullMQ runs the job again from the
-  start. Each recipient therefore needs its own saved state: pending, attempting, sent, failed, unknown.
 - **Clerk** has a fee above its free number of users, and nobody can sign in while it is down.

@@ -4,6 +4,7 @@ export type Role = (typeof ROLES)[number];
 /** Who may do what, from docs/plan/01-architecture.md. Routes ask for a permission, never a role. */
 export const PERMISSIONS = {
   'billing:manage': ['owner'],
+  'jobs:manage': ['owner'],
   'members:manage': ['owner', 'admin'],
   'event:edit': ['owner', 'admin', 'organizer'],
   'agents:ask': ['owner', 'admin', 'organizer', 'finance'],

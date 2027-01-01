@@ -11,7 +11,7 @@ Update this at the end of each task, including anything left open.
 - [x] S2-T05 · Organisations, roles and invitations · done. Invitations are links to copy until email exists (S4-T07). **Open:** deleting an account has to hand over or close organisations first
 - [x] S2-T06 · Events, rooms, sessions and people · done. The fuzz test is our own (`tests/contract.test.ts`), because Schemathesis needs Python
 - [x] S2-T07 · Approvals and the audit log · done, with one kind of action: changes to a schedule. Other kinds come with their tasks. **Open:** the daily hash of the audit log is in the database and in the server log; give it a storage of its own in S5-T01
-- [ ] S2-T08 · Background jobs that survive a crash
+- [x] S2-T08 · Background jobs that survive a crash · done. No email service is connected yet (S4-T07), so sending is tested with a stand-in, and the app sends nothing. The queue for AI waits for Stage 3
 - [ ] S2-T09 · Files
 - [ ] S2-T10 · Import people and schedules
 - [ ] S2-T11 · Copy v1 data across. Does not apply: see 00-STACK.md

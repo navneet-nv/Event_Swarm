@@ -1,8 +1,16 @@
-import { can, ROLES, type Permission, type Person, type Room } from '@elswarm/shared';
+import {
+  can,
+  ROLES,
+  type FailedJob,
+  type Permission,
+  type Person,
+  type Room,
+} from '@elswarm/shared';
 import type { Express } from 'express';
 import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { routesOf, type RouteInfo } from '../src/lib/endpoint.ts';
+import { noteFailedJob } from '../src/modules/jobs/failed-job.service.ts';
 import { MembershipModel } from '../src/modules/organizations/organization.model.ts';
 import {
   as,
@@ -32,6 +40,14 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
   const room = await world.make<Room>(`${world.base}/rooms`, { name: 'Spare room' });
   const person = await world.make<Person>(`/orgs/${world.org.id}/people`, { name: 'Spare person' });
   const proposal = await makeProposal(world);
+  await noteFailedJob({
+    id: `proposal.carry-out.${proposal.id}`,
+    name: 'proposal.carry-out',
+    data: { organizationId: world.org.id, proposalId: proposal.id },
+    problem: 'It broke',
+  });
+  const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
+  const [failedJob] = (failed.body as { data: FailedJob[] }).data;
   return {
     ...world,
     bodies: bodiesFor(world, proposal),
@@ -44,6 +60,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       roomId: room.id,
       personId: person.id,
       proposalId: proposal.id,
+      failedJobId: failedJob?.id ?? '',
     },
   };
 }

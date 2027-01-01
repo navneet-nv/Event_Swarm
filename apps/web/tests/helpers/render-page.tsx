@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { Toaster } from '../../src/components/ui/sonner';
+import { ActionsPage } from '../../src/features/actions/ActionsPage';
 import { EventsPage } from '../../src/features/events/EventsPage';
 import { HistoryPage } from '../../src/features/events/HistoryPage';
 import { SchedulePage } from '../../src/features/events/SchedulePage';
@@ -23,6 +24,7 @@ export function renderPage(address: string) {
       { path: '/app/orgs/:orgId', Component: EventsPage },
       { path: '/app/orgs/:orgId/members', Component: MembersPage },
       { path: '/invite/:token', Component: InvitePage },
+      { path: '/app/orgs/:orgId/actions', Component: ActionsPage },
       { path: '/app/orgs/:orgId/people', Component: PeoplePage },
       { path: '/app/orgs/:orgId/events/:eventId/history', Component: HistoryPage },
       { path: '/app/orgs/:orgId/events/:eventId', Component: SchedulePage },

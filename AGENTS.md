@@ -52,6 +52,7 @@ apps/api/src/
   config/                 environment, checked with Zod at start
   auth/                   Clerk behind a small interface; a header in tests
   middleware/             sign-in, organisation, permission, limits, idempotency
+  jobs/                   queues, workers, and what each job does
   lib/                    endpoints, database, transactions, tenant guard, errors, logging
   modules/<name>/         *.model.ts  *.repo.ts  *.service.ts  *.routes.ts
 apps/web/src/

@@ -7,6 +7,7 @@ import {
   RejectProposalSchema,
   ReplaceProposalSchema,
 } from '@elswarm/shared';
+import type { JobSender } from '../../jobs/job-sender.ts';
 import type { OrgEndpoints } from '../../lib/endpoint.ts';
 import * as service from './proposal.service.ts';
 
@@ -16,7 +17,7 @@ const one = '/proposals/:proposalId';
 const allow = 'agents:ask';
 const response = ProposalSchema;
 
-export function addProposalRoutes(route: OrgEndpoints): void {
+export function addProposalRoutes(route: OrgEndpoints, jobs: JobSender): void {
   route.get(
     '/proposals',
     {
@@ -51,7 +52,11 @@ export function addProposalRoutes(route: OrgEndpoints): void {
       body: ApproveProposalSchema,
       response,
     },
-    ({ org, params, body }) => service.approve(org, params.proposalId, body.hash),
+    async ({ org, params: { proposalId }, body }) => {
+      const approved = await service.approve(org, proposalId, body.hash);
+      await jobs.addOrLater('proposal.carry-out', { organizationId: org.id, proposalId });
+      return approved;
+    },
   );
   route.post(
     `${one}/reject`,

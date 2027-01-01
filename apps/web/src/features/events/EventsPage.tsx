@@ -100,7 +100,7 @@ export function EventsPage() {
             </Link>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className="display text-3xl">{name}</h1>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {can(role, 'event:edit') && (
                   <Button asChild variant="outline" size="sm">
                     <Link to={`/app/orgs/${orgId}/people`}>People</Link>
@@ -109,6 +109,11 @@ export function EventsPage() {
                 {can(role, 'members:manage') && (
                   <Button asChild variant="outline" size="sm">
                     <Link to={`/app/orgs/${orgId}/members`}>Members</Link>
+                  </Button>
+                )}
+                {can(role, 'agents:ask') && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link to={`/app/orgs/${orgId}/actions`}>Actions</Link>
                   </Button>
                 )}
                 <LeaveButton orgId={orgId} name={name} />

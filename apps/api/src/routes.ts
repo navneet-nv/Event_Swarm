@@ -7,6 +7,7 @@ import { createRequireUser } from './middleware/require-user.ts';
 import { addProposalRoutes } from './modules/approvals/proposal.routes.ts';
 import { addAuditRoutes } from './modules/audit/audit.routes.ts';
 import { addEventRoutes } from './modules/events/event.routes.ts';
+import { addFailedJobRoutes } from './modules/jobs/failed-job.routes.ts';
 import { addMemberRoutes } from './modules/organizations/member.routes.ts';
 import {
   addOrganizationRoutes,
@@ -24,7 +25,7 @@ const MINUTE_MS = 60_000;
  * anonymous callers cannot make us parse their request bodies.
  */
 export function createApiRouter(dependencies: AppDependencies): Router {
-  const { auth, idempotency, rateLimiter } = dependencies;
+  const { auth, idempotency, jobs, rateLimiter } = dependencies;
   const router = Router();
   router.use(auth.middleware, createRequireUser(auth));
   router.use(rateLimiter.limitPerUser('all', 240, MINUTE_MS));
@@ -46,8 +47,9 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addPersonRoutes(org);
   addEventRoutes(org);
   addScheduleRoutes(org);
-  addProposalRoutes(org);
+  addProposalRoutes(org, jobs);
   addStopRoutes(org);
   addAuditRoutes(org);
+  addFailedJobRoutes(org, jobs);
   return router;
 }

@@ -1,5 +1,5 @@
 import type { ProposalQuery, ProposalStatus } from '@elswarm/shared';
-import type { ClientSession, Types } from 'mongoose';
+import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { startingAfter, type Page } from '../../lib/page.ts';
 import { ProposalModel, TRANSITIONS, type ProposalDoc } from './proposal.model.ts';
 
@@ -44,6 +44,22 @@ export async function list(
   })
     .sort({ createdAt: -1, _id: -1 })
     .limit(page.limit)
+    .lean<ProposalDoc[]>();
+}
+
+/** The oldest ones that are still in this state, for housekeeping. */
+export async function listOpen(
+  organizationId: string,
+  status: 'pending' | 'approved',
+  before: Date,
+): Promise<ProposalDoc[]> {
+  return ProposalModel.find({
+    organizationId,
+    status,
+    createdAt: mongoose.trusted({ $lt: before }),
+  })
+    .sort({ createdAt: 1 })
+    .limit(200)
     .lean<ProposalDoc[]>();
 }
 

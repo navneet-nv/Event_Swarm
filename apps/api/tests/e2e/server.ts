@@ -3,10 +3,14 @@ import { createApp } from '../../src/app.ts';
 import type { AuthProvider } from '../../src/auth/auth-provider.ts';
 import { parseEnv } from '../../src/config/env.ts';
 import { applyCollectionRules } from '../../src/lib/collection-rules.ts';
+import { createJobSender } from '../../src/jobs/job-sender.ts';
+import { createProcessors } from '../../src/jobs/processors.ts';
+import { startWorkers } from '../../src/jobs/workers.ts';
 import { connectDb, isDbReady } from '../../src/lib/db.ts';
 import { createHttpServer } from '../../src/lib/http-server.ts';
 import { createLogger } from '../../src/lib/logger.ts';
-import { connectRedis } from '../../src/lib/redis.ts';
+import { connectRedis, createWorkerRedis } from '../../src/lib/redis.ts';
+import { noteFailedJob } from '../../src/modules/jobs/failed-job.service.ts';
 import { createIdempotency } from '../../src/middleware/idempotency.ts';
 import { createRateLimiter } from '../../src/middleware/rate-limit.ts';
 import '../../src/scripts/models.ts';
@@ -39,12 +43,21 @@ const auth: AuthProvider = {
   deleteUser: () => Promise.resolve(),
 };
 const prefix = 'elswarm-e2e';
+const jobs = createJobSender({ connection: redis, logger, prefix: `${prefix}-jobs` });
+startWorkers({
+  connection: createWorkerRedis(env.REDIS_URL, logger),
+  logger,
+  prefix: `${prefix}-jobs`,
+  processors: createProcessors({ jobs, logger, email: null }),
+  onFailed: noteFailedJob,
+});
 const app = createApp({
   env,
   logger,
   auth,
   rateLimiter: createRateLimiter({ redis, logger, prefix }),
   idempotency: createIdempotency({ redis, logger, prefix }),
+  jobs,
   isReady: () => isDbReady() && redis.status === 'ready',
 });
 createHttpServer(app).listen(4100);

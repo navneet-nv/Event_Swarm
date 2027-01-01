@@ -28,6 +28,9 @@ const EnvSchema = z.object({
   CLERK_PUBLISHABLE_KEY: z.string().startsWith('pk_'),
   CLERK_SECRET_KEY: z.string().startsWith('sk_'),
 
+  /** true = the API does the background jobs as well, which saves a second server. */
+  RUN_WORKER_IN_PROCESS: z.stringbool().default(false),
+
   // Optional until the stage that first uses them; that stage makes them required.
   SENTRY_DSN: z.url().optional(),
 });

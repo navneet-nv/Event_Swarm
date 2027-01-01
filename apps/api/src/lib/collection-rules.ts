@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { NEEDS_APPROVAL, TRANSITIONS } from '../modules/approvals/proposal.model.ts';
+import { CAMPAIGN_STATUSES, DELIVERY_STATUSES } from '../modules/messages/campaign.models.ts';
 
 /** Every step that a proposal may take, such as "pending approved". */
 const STEPS = Object.entries(TRANSITIONS).flatMap(([from, list]) =>
@@ -58,6 +59,17 @@ const RULES: Record<string, Record<string, unknown>> = {
         ],
       },
     ],
+  },
+  FailedJob: { organizationId: { $type: 'objectId' }, name: { $type: 'string' } },
+  Campaign: {
+    organizationId: { $type: 'objectId' },
+    eventId: { $type: 'objectId' },
+    status: { $in: [...CAMPAIGN_STATUSES] },
+  },
+  Delivery: {
+    organizationId: { $type: 'objectId' },
+    campaignId: { $type: 'objectId' },
+    status: { $in: [...DELIVERY_STATUSES] },
   },
   AuditSeal: { hash: { $regex: '^[0-9a-f]{64}$' } },
   AuditEntry: { organizationId: { $type: 'objectId' }, actor: { $type: 'string' } },

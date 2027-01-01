@@ -235,3 +235,21 @@ test('a speaker is never in two places, and the schedule can go back in time', a
     page.getByText('Maya Patel is in 2 sessions. Take them out of it first.'),
   ).toBeVisible();
 });
+
+test('everything can be stopped with one button', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel('Name of the organisation').fill('Robotics Club');
+  await page.getByRole('button', { name: 'Create organisation' }).click();
+  await page.getByRole('link', { name: 'Actions' }).click();
+  await expect(page.getByText('Nothing has failed.')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.getByRole('button', { name: 'Stop all actions' }).click();
+  await expectNoAccessibilityProblems(page);
+  await page.getByRole('button', { name: 'Stop everything' }).click();
+  await expect(page.getByText('Actions of this organisation are stopped.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Actions of this organisation are stopped.')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.getByRole('button', { name: 'Allow actions again' }).click();
+  await expect(page.getByRole('button', { name: 'Stop all actions' })).toBeVisible();
+});

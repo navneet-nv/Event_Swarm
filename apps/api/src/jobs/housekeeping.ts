@@ -1,0 +1,29 @@
+import { close, isOver } from '../modules/approvals/proposal.service.ts';
+import * as proposals from '../modules/approvals/proposal.repo.ts';
+import * as campaigns from '../modules/messages/campaign.repo.ts';
+import * as organizations from '../modules/organizations/organization.repo.ts';
+import type { JobSender } from './job-sender.ts';
+
+const MINUTE_MS = 60_000;
+const ago = (ms: number) => new Date(Date.now() - ms);
+
+/**
+ * The database knows what has to be done; the queue only makes it quick. This brings back what the
+ * queue lost, and closes proposals whose time is over.
+ */
+export async function keepHouse(jobs: Pick<JobSender, 'add'>): Promise<void> {
+  for (const organizationId of await organizations.listIds()) {
+    for (const doc of await proposals.listOpen(organizationId, 'pending', new Date())) {
+      if (await isOver(doc)) await close(doc);
+    }
+    for (const doc of await proposals.listOpen(organizationId, 'approved', ago(MINUTE_MS))) {
+      const proposalId = doc._id.toString();
+      await jobs.add('proposal.carry-out', { organizationId, proposalId });
+    }
+    for (const doc of await campaigns.listSilent(organizationId, ago(10 * MINUTE_MS))) {
+      const campaignId = doc._id.toString();
+      // A part of its own, because the ID of the lost one may still be taken
+      await jobs.add('campaign.send', { organizationId, campaignId, part: Date.now() });
+    }
+  }
+}

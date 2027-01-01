@@ -1,6 +1,8 @@
 import { createApp } from './app.ts';
 import { createAuth } from './auth/index.ts';
 import { loadEnvOrExit } from './config/load-env.ts';
+import { createJobSender } from './jobs/job-sender.ts';
+import { runJobs } from './jobs/run-jobs.ts';
 import { connectServicesOrExit } from './lib/connect-services.ts';
 import { disconnectDb, isDbReady } from './lib/db.ts';
 import { createHttpServer } from './lib/http-server.ts';
@@ -13,6 +15,7 @@ import { createRateLimiter } from './middleware/rate-limit.ts';
 const env = loadEnvOrExit();
 const logger = createLogger(env);
 const redis = await connectServicesOrExit(env, logger);
+const jobs = createJobSender({ connection: redis, logger });
 
 const app = createApp({
   env,
@@ -20,18 +23,25 @@ const app = createApp({
   auth: createAuth(env),
   rateLimiter: createRateLimiter({ redis, logger }),
   idempotency: createIdempotency({ redis, logger }),
+  jobs,
   isReady: () => isDbReady() && redis.status === 'ready',
 });
 const server = createHttpServer(app);
 server.listen(env.PORT, () => logger.info({ port: env.PORT }, 'api listening'));
 
+const running = env.RUN_WORKER_IN_PROCESS ? await runJobs({ env, logger, jobs }) : null;
+if (running) logger.info('worker running inside the api');
+
 const shutdown = createShutdown({
-  finishWork: () => drain(server),
+  finishWork: () => Promise.all([drain(server), running?.finish()]),
   closeResources: async () => {
-    await Promise.all([closeRedis(redis), disconnectDb()]);
+    await jobs.close();
+    await Promise.all([closeRedis(redis), running?.disconnect(), disconnectDb()]);
   },
   logger,
   exit: (code) => process.exit(code),
+  // Render kills the process after 30 s, and a job may need longer than a request
+  timeoutMs: 25_000,
 });
 process.on('SIGTERM', (signal) => void shutdown(signal));
 process.on('SIGINT', (signal) => void shutdown(signal));

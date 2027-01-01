@@ -15,6 +15,7 @@ Plan and run an event from one place. This is version 2, built from scratch. The
 - Six roles, checked on every request. Nobody can see or even detect another organisation's data
 - Proposals: an action is suggested, a person approves exactly that content, and only then it is carried out
 - A stop switch for each organisation, and one for all: `pnpm --filter api stop-switch on`
+- Background jobs that survive a crash, and a list for owners of what did not work
 - An audit log entry for every change, and a daily hash that shows if somebody changed the log
 
 Messages, tickets, payments and the AI assistant are not built yet.
@@ -52,6 +53,9 @@ They need the two databases from Docker, but no keys and no internet.
 after a change to a route, and CI refuses a change that would break existing clients.
 
 ## Put it online
+
+Background jobs run inside the API while `RUN_WORKER_IN_PROCESS` is `true`. For more load, set it to `false` and
+start `pnpm --filter api start:worker` as a second server.
 
 `render.yaml` describes the API on Render, and `apps/web/vercel.json` the website on Vercel (choose `apps/web`
 as its root directory). The database is MongoDB Atlas, in the same region as the API. After a deploy that
