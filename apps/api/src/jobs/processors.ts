@@ -8,6 +8,7 @@ import type { FileStorage } from '../modules/files/file-storage.ts';
 import type { VirusScanner } from '../modules/files/virus-scanner.ts';
 import { createEmbedJob } from '../modules/helpline/helpline.service.ts';
 import { createImportJob } from '../modules/imports/run-import.ts';
+import type { MailLinks } from '../modules/messages/mail-links.ts';
 import { createCampaignJob } from '../modules/messages/send-campaign.ts';
 import { keepHouse } from './housekeeping.ts';
 import type { JobSender } from './job-sender.ts';
@@ -20,6 +21,7 @@ type Options = {
   files: FileStorage;
   scan: VirusScanner | null;
   embed?: Embedder | null;
+  links: MailLinks;
 };
 
 /** What each kind of job does. */
@@ -30,11 +32,13 @@ export function createProcessors({
   files,
   scan,
   embed = null,
+  links,
 }: Options): Processors {
   const embedArticles = createEmbedJob(embed);
   return {
-    'proposal.carry-out': ({ organizationId, proposalId }) => carryOut(organizationId, proposalId),
-    'campaign.send': createCampaignJob({ jobs, email }),
+    'proposal.carry-out': ({ organizationId, proposalId }) =>
+      carryOut(organizationId, proposalId, jobs),
+    'campaign.send': createCampaignJob({ jobs, email, links }),
     'file.check': createFileCheck({ storage: files, scan }),
     'import.step': createImportJob({ storage: files }),
     'articles.embed': ({ organizationId, eventId }) => embedArticles({ organizationId, eventId }),

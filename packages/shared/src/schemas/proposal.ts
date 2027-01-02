@@ -7,6 +7,7 @@ import {
   SessionChangesSchema,
   SessionContentSchema,
 } from './event.ts';
+import { SendCampaignPreviewSchema, SendCampaignSchema } from './message.ts';
 
 // Nothing that reaches people, money or the schedule on the suggestion of an agent happens directly.
 // It is written down here first, a person approves exactly this content, and then a worker does it.
@@ -34,7 +35,7 @@ const ApplyChangesSchema = z.strictObject({
 });
 export type ApplyChanges = z.infer<typeof ApplyChangesSchema>;
 
-export const ActionSchema = z.discriminatedUnion('kind', [ApplyChangesSchema]);
+export const ActionSchema = z.discriminatedUnion('kind', [ApplyChangesSchema, SendCampaignSchema]);
 export type Action = z.infer<typeof ActionSchema>;
 
 /** What a person sees before they decide. It is saved with the proposal and covered by its hash. */
@@ -49,6 +50,7 @@ export const PreviewSchema = z.discriminatedUnion('kind', [
       }),
     ),
   }),
+  SendCampaignPreviewSchema,
 ]);
 export type Preview = z.infer<typeof PreviewSchema>;
 

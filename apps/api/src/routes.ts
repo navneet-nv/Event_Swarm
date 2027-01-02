@@ -1,6 +1,7 @@
 import { MeSchema } from '@elswarm/shared';
 import express, { Router } from 'express';
 import type { AppDependencies } from './app.ts';
+import { createEmailSender } from './email/index.ts';
 import { orgEndpoints, userEndpoints } from './lib/endpoint.ts';
 import { requireOrg } from './middleware/require-org.ts';
 import { createRequireUser } from './middleware/require-user.ts';
@@ -11,6 +12,7 @@ import { addEventRoutes } from './modules/events/event.routes.ts';
 import { addFileRoutes } from './modules/files/file.routes.ts';
 import { addHelplineRoutes } from './modules/helpline/helpline.routes.ts';
 import { addImportRoutes } from './modules/imports/import.routes.ts';
+import { addMessageRoutes } from './modules/messages/message.routes.ts';
 import { addFailedJobRoutes } from './modules/jobs/failed-job.routes.ts';
 import { addMemberRoutes } from './modules/organizations/member.routes.ts';
 import {
@@ -30,8 +32,9 @@ const MINUTE_MS = 60_000;
  * anonymous callers cannot make us parse their request bodies.
  */
 export function createApiRouter(dependencies: AppDependencies): Router {
-  const { auth, idempotency, jobs, rateLimiter, runner, voice } = dependencies;
+  const { auth, env, idempotency, jobs, rateLimiter, runner, voice } = dependencies;
   const router = Router();
+  const hasEmail = createEmailSender(env) !== null;
   router.use(auth.middleware, createRequireUser(auth));
   router.use(rateLimiter.limitPerUser('all', 240, MINUTE_MS));
   router.use(rateLimiter.limitPerUser('writes', 90, MINUTE_MS));
@@ -52,7 +55,8 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addPersonRoutes(org);
   addEventRoutes(org);
   addScheduleRoutes(org);
-  addProposalRoutes(org, jobs);
+  addProposalRoutes(org, jobs, hasEmail);
+  addMessageRoutes(org, hasEmail);
   addRunRoutes(org, runner, voice);
   addHelplineRoutes(org, jobs);
   addAccessKeyRoutes(org);

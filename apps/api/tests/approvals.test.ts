@@ -19,8 +19,8 @@ import {
 import * as proposals from '../src/modules/approvals/proposal.repo.ts';
 import { propose } from '../src/modules/approvals/proposal.service.ts';
 import { setStoppedEverywhere } from '../src/modules/stop-switch/stop-switch.service.ts';
-import { as, at, join, makeWorld, moveKeynote, type World } from './helpers/api.ts';
-import { testApp } from './helpers/test-app.ts';
+import { as, at, changesOf, join, makeWorld, moveKeynote, type World } from './helpers/api.ts';
+import { noJobs, testApp } from './helpers/test-app.ts';
 import { useTestDb } from './helpers/test-db.ts';
 
 useTestDb();
@@ -46,7 +46,7 @@ const approved = async (body?: object) => {
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   return proposal;
 };
-const run = (proposal: Proposal) => carryOut(world.org.id, proposal.id);
+const run = (proposal: Proposal) => carryOut(world.org.id, proposal.id, noJobs);
 const keynote = async () =>
   (await world.call('get', `${world.base}/sessions/${world.session.id}`)).body as Session;
 const scheduleVersion = async () =>
@@ -139,7 +139,7 @@ describe('a proposal', () => {
         ],
       },
     });
-    expect(proposal.preview.changes).toMatchObject([
+    expect(changesOf(proposal)).toMatchObject([
       { before: { title: 'Workshop' }, after: null },
       { before: null, after: { title: 'Lunch' } },
     ]);
@@ -279,7 +279,8 @@ describe('approval', () => {
   it('is asked again after an edit, which leaves the old one as it was', async () => {
     const old = await make();
     const action: Action = {
-      ...old.action,
+      kind: 'schedule.apply_changes',
+      scheduleVersion: 1,
       changes: [{ do: 'change', sessionId: world.session.id, set: at('11:00', '12:00') }],
     };
     const edited = await world.make<Proposal>(`${orgPath}/proposals/${old.id}/replace`, { action });

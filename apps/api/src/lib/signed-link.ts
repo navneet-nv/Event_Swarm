@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
-type Act = 'upload' | 'download' | 'voice' | 'visit';
+type Act = 'upload' | 'download' | 'voice' | 'visit' | 'unsubscribe';
 const LinkSchema = z.strictObject({ act: z.string(), until: z.number(), content: z.unknown() });
 
 const sign = (secret: string, text: string) => createHmac('sha256', secret).update(text).digest();

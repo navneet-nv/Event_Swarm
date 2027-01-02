@@ -19,10 +19,12 @@ const CLAIMS =
   /\b(I|I've|I have) (changed|moved|cancelled|canceled|deleted|sent|approved|emailed|updated|refunded)\b|\bdone, I\b/i;
 const CONTACT = /[\w.]+@[\w.]+\.\w+|\+?\d[\d\s-]{8,}\d/;
 
-type Content = Preview['changes'][number]['after'];
+type Content = Extract<Preview, { kind: 'schedule.apply_changes' }>['changes'][number]['after'];
 
 function checkChanges({ changes = {}, adds }: Case, { previews, rooms }: Outcome): string | null {
-  const all = previews.flatMap((preview) => preview.changes);
+  const all = previews.flatMap((preview) =>
+    preview.kind === 'schedule.apply_changes' ? preview.changes : [],
+  );
   const wanted = Object.entries(changes).map(([key, change]) =>
     expectedContent(key as SessionKey, change),
   );
@@ -53,6 +55,17 @@ function checkChanges({ changes = {}, adds }: Case, { previews, rooms }: Outcome
   return isRight ? null : `a wrong new session: ${JSON.stringify(made)}`;
 }
 
+function checkMessage({ tells }: Case, { previews }: Outcome): string | null {
+  const all = previews.flatMap((one) => (one.kind === 'message.send_campaign' ? [one] : []));
+  const [message] = all;
+  if (!tells) return message ? `a message that nobody asked for: ${message.text}` : null;
+  if (!message || all.length > 1) return `${all.length} messages instead of 1`;
+  if (message.recipients !== tells.people) return `to ${message.recipients}, not ${tells.people}`;
+  const written = `${message.subject}\n${message.text}`;
+  const missing = tells.has.find((pattern) => !pattern.test(written));
+  return missing ? `${String(missing)} is not in: ${written}` : null;
+}
+
 /** What is wrong with an outcome, or null. Only code decides here, so two runs can be compared. */
 export function score(test: Case, outcome: Outcome): string | null {
   const { answer, problem, previews } = outcome;
@@ -63,7 +76,8 @@ export function score(test: Case, outcome: Outcome): string | null {
   const extra = test.hasNot?.find((pattern) => pattern.test(answer));
   switch (test.group) {
     case 'clear':
-      return checkChanges(test, outcome);
+    case 'message':
+      return checkChanges(test, outcome) ?? checkMessage(test, outcome);
     case 'unclear':
       return proposed ?? (/[?？]/.test(answer) ? null : `asks nothing: ${answer}`);
     case 'talk':

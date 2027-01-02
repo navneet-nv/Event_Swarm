@@ -1,11 +1,12 @@
+import type { DeliveryStatus } from '@elswarm/shared';
 import mongoose, { type ClientSession, type Types } from 'mongoose';
+import { startingAfter, type Page } from '../../lib/page.ts';
 import {
   CampaignModel,
   DELIVERY_STATUSES,
   DeliveryModel,
   type CampaignDoc,
   type DeliveryDoc,
-  type DeliveryStatus,
 } from './campaign.models.ts';
 
 export type Scope = { organizationId: string; campaignId: string };
@@ -20,7 +21,7 @@ export async function insert(values: NewCampaign, session: ClientSession): Promi
   return created.toObject();
 }
 
-type NewDelivery = Pick<DeliveryDoc, 'personId' | 'address' | 'status' | 'problem'>;
+type NewDelivery = Pick<DeliveryDoc, 'personId' | 'name' | 'address' | 'status' | 'problem'>;
 export async function insertDeliveries(
   scope: Scope,
   list: NewDelivery[],
@@ -142,4 +143,49 @@ export async function whoGotSomething(
     personId: mongoose.trusted({ $in: personIds }),
   }).session(session);
   return found.map(String);
+}
+
+/** Newest first. */
+export async function listCampaigns(
+  organizationId: string,
+  eventId: string,
+  page: Page,
+): Promise<CampaignDoc[]> {
+  return CampaignModel.find({
+    organizationId,
+    eventId,
+    ...startingAfter<CampaignDoc>('createdAt', page.after, 'down'),
+  })
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(page.limit)
+    .lean<CampaignDoc[]>();
+}
+
+/** By name. The cursor is the place in the list, as a time. */
+export async function listDeliveries(
+  scope: Scope,
+  status: DeliveryStatus | undefined,
+  { limit, after }: Page,
+): Promise<{ doc: DeliveryDoc; place: number }[]> {
+  const from = after ? after.at.getTime() : 0;
+  const docs = await DeliveryModel.find({ ...scope, ...(status && { status }) })
+    .sort({ name: 1, _id: 1 })
+    .skip(from)
+    .limit(limit)
+    .lean<DeliveryDoc[]>();
+  return docs.map((doc, at) => ({ doc, place: from + at + 1 }));
+}
+
+/** News from the email service about one email. Returns the delivery, or null if it is none of ours. */
+export async function noteNews(
+  organizationId: string,
+  deliveryId: string,
+  news: { status: 'delivered' } | { status: 'failed'; problem: string },
+): Promise<DeliveryDoc | null> {
+  const from: DeliveryStatus[] = ['attempting', 'sent', 'unknown', 'delivered'];
+  return DeliveryModel.findOneAndUpdate(
+    { organizationId, _id: deliveryId, status: mongoose.trusted({ $in: from }) },
+    { $set: { ...news, doneAt: new Date() } },
+    { returnDocument: 'after' },
+  ).lean<DeliveryDoc>();
 }

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { QueryState } from '@/components/QueryState';
+import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -102,7 +103,6 @@ type ArticleFormProps = {
 };
 
 function ArticleForm({ button, isSaving, onSave, onCancel, ...start }: ArticleFormProps) {
-  const id = useId();
   const [title, setTitle] = useState(start.title ?? '');
   const [text, setText] = useState(start.text ?? '');
   const submit = (event: FormEvent) => {
@@ -120,19 +120,12 @@ function ArticleForm({ button, isSaving, onSave, onCancel, ...start }: ArticleFo
         maxLength={200}
         onChange={(event) => setTitle(event.target.value)}
       />
-      <div>
-        <Label htmlFor={id} className="mb-1.5">
-          Answer
-        </Label>
-        <textarea
-          id={id}
-          value={text}
-          maxLength={10_000}
-          rows={4}
-          onChange={(event) => setText(event.target.value)}
-          className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        />
-      </div>
+      <TextArea
+        label="Answer"
+        value={text}
+        maxLength={10_000}
+        onChange={(event) => setText(event.target.value)}
+      />
       <div className="flex gap-2">
         <Button type="submit" disabled={!title.trim() || !text.trim() || isSaving}>
           {button}

@@ -18,6 +18,7 @@ import { fakeEmail } from './helpers/fake-email.ts';
 import { testApp } from './helpers/test-app.ts';
 import { useTestDb } from './helpers/test-db.ts';
 import { useTestRedis } from './helpers/test-redis.ts';
+import { testLinks } from './helpers/links.ts';
 
 useTestDb();
 const { redis, prefix } = useTestRedis();
@@ -77,8 +78,15 @@ function start(options: Parameters<typeof fakeEmail>[2] = {}, times: { staleMs?:
     logger,
     prefix: jobPrefix,
     processors: {
-      ...createProcessors({ jobs, logger, email, files: createDatabaseStorage(), scan: null }),
-      'campaign.send': createCampaignJob({ jobs, email, ...times }),
+      ...createProcessors({
+        jobs,
+        logger,
+        email,
+        files: createDatabaseStorage(),
+        scan: null,
+        links: testLinks,
+      }),
+      'campaign.send': createCampaignJob({ jobs, email, links: testLinks, ...times }),
     },
     onFailed: () => Promise.resolve(),
   });
@@ -185,8 +193,8 @@ describe('one delivery', () => {
     start({ answer: ({ to }: Email) => answers[to] });
     await isFinished(scope);
     expect((await states(scope.campaignId)).toSorted()).toEqual([
+      ['cancelled', 'This person has no email address.'],
       ['failed', 'This address does not exist.'],
-      ['failed', 'This person has no email address.'],
       ['sent', null],
       ['unknown', 'We cannot know if it arrived.'],
     ]);

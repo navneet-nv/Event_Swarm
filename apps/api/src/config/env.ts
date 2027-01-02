@@ -53,6 +53,15 @@ const EnvSchema = z
     /** Tokens that one organisation may use in a day, in and out together. */
     AI_DAILY_TOKENS: z.coerce.number().int().min(1000).default(500_000),
 
+    /** Sends emails. EMAIL_FROM is an address of a domain that is verified there. */
+    RESEND_API_KEY: z.string().min(1).optional(),
+    EMAIL_FROM: z.email().optional(),
+    /** Checks that news about emails really come from there. */
+    RESEND_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
+    /** The address of this API for links in emails. Render gives it by itself. */
+    API_ORIGIN: z.url().optional(),
+    RENDER_EXTERNAL_URL: z.url().optional(),
+
     /** Who listens and who speaks. OpenAI uses the key from above. */
     VOICE_EARS: z.enum(['openai', 'deepgram', 'sarvam']).default('openai'),
     VOICE_MOUTH: z.enum(['openai', 'elevenlabs', 'sarvam']).default('openai'),

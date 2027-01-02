@@ -10,6 +10,7 @@ import '../modules/helpline/helpline.models.ts';
 import '../modules/imports/import.models.ts';
 import '../modules/jobs/failed-job.model.ts';
 import '../modules/messages/campaign.models.ts';
+import '../modules/messages/suppression.ts';
 import '../modules/organizations/invitation.model.ts';
 import '../modules/organizations/organization.model.ts';
 import '../modules/people/person.model.ts';

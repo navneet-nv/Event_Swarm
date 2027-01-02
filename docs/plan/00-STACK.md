@@ -14,6 +14,7 @@ for stays the same; only the tools change.
 | Sign-in | Better Auth | Clerk |
 | Files | S3 | In MongoDB (GridFS), behind `FileStorage`. Private, in the same backup, no further account. Move to a bucket when they outgrow the database. Cloudinary for public images later |
 | AI | LangGraph, OpenAI | A loop of our own (`agents/agent.ts`) and any service with an OpenAI-compatible API, chosen in the environment |
+| Email | Amazon SES | Resend, behind `EmailSender`. It knows an email again by its key, so a broken line does not mean a second copy |
 | Hosting | AWS, Render for staging | Render for the API and worker, Vercel for the website |
 | Errors | Sentry | Sentry |
 

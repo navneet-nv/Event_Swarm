@@ -53,7 +53,8 @@ export async function makeEvent(
   const ids = {} as Record<SessionKey, string>;
   for (const [key, [title, day, start, end, room, speaker]] of Object.entries(SESSIONS)) {
     if (speaker && !persons.has(speaker)) {
-      const person = await people.createPerson(org, { name: speaker, email: null, phone: null });
+      const email = `${speaker.toLowerCase().replaceAll(/\W+/g, '.')}@example.test`;
+      const person = await people.createPerson(org, { name: speaker, email, phone: null });
       persons.set(speaker, person.id);
     }
     const personId = speaker && persons.get(speaker);

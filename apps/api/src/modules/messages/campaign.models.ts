@@ -1,19 +1,10 @@
+import { DELIVERY_STATUSES, type DeliveryStatus } from '@elswarm/shared';
 import { model, Schema, type Types } from 'mongoose';
 import { tenantGuard } from '../../lib/tenant-guard.ts';
 
+/** See shared/schemas/message.ts for what each state means. */
+export { DELIVERY_STATUSES };
 export const CAMPAIGN_STATUSES = ['sending', 'finished', 'stopped'] as const;
-export const DELIVERY_STATUSES = [
-  'pending',
-  /** The service is being asked at this moment. After a crash nobody knows how that ended. */
-  'attempting',
-  'sent',
-  'failed',
-  /** It may have arrived or not. It is never sent again by itself. */
-  'unknown',
-  'cancelled',
-] as const;
-export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
-
 /** One message to many people. */
 export type CampaignDoc = {
   _id: Types.ObjectId;
@@ -54,6 +45,8 @@ export type DeliveryDoc = {
   organizationId: Types.ObjectId;
   campaignId: Types.ObjectId;
   personId: Types.ObjectId;
+  /** As it was when the message was approved. */
+  name: string;
   address: string;
   status: DeliveryStatus;
   attempts: number;
@@ -67,6 +60,7 @@ export type DeliveryDoc = {
 const deliverySchema = new Schema<DeliveryDoc>({
   campaignId: reference('Campaign'),
   personId: reference('Person'),
+  name: { type: String, default: '', immutable: true },
   address: { type: String, default: '', immutable: true },
   status: { type: String, enum: DELIVERY_STATUSES, required: true },
   attempts: { type: Number, default: 0 },

@@ -1,4 +1,5 @@
 import type {
+  ApplyChanges,
   CreateProposal,
   CreatedInvitation,
   Event,
@@ -89,7 +90,10 @@ export async function makeWorld(app: Express, user: string) {
 export type World = Awaited<ReturnType<typeof makeWorld>>;
 
 /** A proposal to move the keynote by one hour. */
-export const moveKeynote = ({ event, session }: World): CreateProposal => ({
+export const moveKeynote = ({
+  event,
+  session,
+}: World): CreateProposal & { action: ApplyChanges } => ({
   eventId: event.id,
   action: {
     kind: 'schedule.apply_changes',
@@ -98,6 +102,11 @@ export const moveKeynote = ({ event, session }: World): CreateProposal => ({
   },
   reason: 'The speaker is late',
 });
+/** What a proposal would change in the schedule. */
+export function changesOf({ preview }: Proposal) {
+  if (preview.kind !== 'schedule.apply_changes') throw new Error(`a preview of ${preview.kind}`);
+  return preview.changes;
+}
 export const makeProposal = (world: World) =>
   world.make<Proposal>(`/orgs/${world.org.id}/proposals`, moveKeynote(world));
 

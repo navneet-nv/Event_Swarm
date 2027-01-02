@@ -17,6 +17,12 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        path: '/unsubscribe/:token',
+        lazy: async () => ({
+          Component: (await import('@/features/public/UnsubscribePage')).UnsubscribePage,
+        }),
+      },
+      {
         lazy: async () => ({ Component: (await import('./AccountRoot')).AccountRoot }),
         children: [
           {
@@ -98,6 +104,12 @@ export const routes: RouteObject[] = [
                     path: '/app/orgs/:orgId/events/:eventId/helpline',
                     lazy: async () => ({
                       Component: (await import('@/features/helpline/HelplinePage')).HelplinePage,
+                    }),
+                  },
+                  {
+                    path: '/app/orgs/:orgId/events/:eventId/messages',
+                    lazy: async () => ({
+                      Component: (await import('@/features/messages/MessagesPage')).MessagesPage,
                     }),
                   },
                   {

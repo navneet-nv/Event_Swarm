@@ -1,7 +1,10 @@
+import express from 'express';
 import mongoose from 'mongoose';
 import { makeEvent } from '../../evals/fixture.ts';
 import { createModel } from '../../src/agents/index.ts';
 import { createRunner } from '../../src/agents/runner.ts';
+import type { Email, EmailSender } from '../../src/email/email-sender.ts';
+import { createEmailSender } from '../../src/email/index.ts';
 import { createApp } from '../../src/app.ts';
 import type { AuthProvider } from '../../src/auth/auth-provider.ts';
 import { parseEnv } from '../../src/config/env.ts';
@@ -26,20 +29,22 @@ import { createVoiceServer } from '../../src/voice/voice-server.ts';
 import { ruleModel } from '../helpers/fake-model.ts';
 import { fakeEars, fakeMouth } from '../helpers/fake-voice.ts';
 import { validEnv } from '../helpers/test-app.ts';
+import { testLinks } from '../helpers/links.ts';
 
 // What the browser tests of apps/web talk to: the real API, with its own database and Redis keys.
 // Only sign-in is replaced. It believes "Bearer e2e:somebody@example.test", which the real one does
 // not.
 /** `pnpm demo`: the real model and voice from .env, an event to play with, and nothing is deleted. */
 const isDemo = process.argv[2] === 'demo';
+const sending = { RESEND_API_KEY: 'none', EMAIL_FROM: 'events@example.test' };
 const given = Object.fromEntries(
   Object.entries(process.env).filter(([name]) =>
-    /^(AI|VOICE|DEEPGRAM|ELEVENLABS|SARVAM)_/.test(name),
+    /^(AI|VOICE|DEEPGRAM|ELEVENLABS|SARVAM|RESEND|EMAIL)_/.test(name),
   ),
 );
 const env = parseEnv({
   ...validEnv,
-  ...(isDemo && given),
+  ...(isDemo ? given : sending),
   LOG_LEVEL: 'error',
   MONGODB_URI: process.env['TEST_MONGODB_URI'] ?? 'mongodb://localhost:27018',
   REDIS_URL: process.env['TEST_REDIS_URL'] ?? 'redis://localhost:6380/15',
@@ -62,6 +67,17 @@ const auth: AuthProvider = {
   fetchVerifiedEmails: (email) => Promise.resolve([email.toLowerCase()]),
   deleteUser: () => Promise.resolve(),
 };
+// No email leaves this computer in the browser tests. They look at what would have been sent instead.
+const outbox: Email[] = [];
+const email: EmailSender | null = isDemo
+  ? createEmailSender(env)
+  : {
+      perSecond: 100,
+      send(message) {
+        outbox.push(message);
+        return Promise.resolve({ kind: 'sent', providerId: `e2e-${outbox.length}` });
+      },
+    };
 const jobs = createJobSender({ connection: redis, logger, prefix: `${prefix}-jobs` });
 startWorkers({
   connection: createWorkerRedis(env.REDIS_URL, logger),
@@ -70,9 +86,10 @@ startWorkers({
   processors: createProcessors({
     jobs,
     logger,
-    email: null,
+    email,
     files: createDatabaseStorage(),
     scan: null,
+    links: testLinks,
   }),
   onFailed: noteFailedJob,
 });
@@ -103,7 +120,11 @@ const app = createApp({
   voice,
   isReady: () => isDbReady() && redis.status === 'ready',
 });
-const server = createHttpServer(app);
+const outside = express();
+outside.get('/test/emails', (req, res) => {
+  res.json(outbox.filter(({ to }) => to === req.query['to']));
+});
+const server = createHttpServer(outside.use(app));
 voice.attach(server);
 // Only this computer: here anybody is believed who they say they are
 server.listen(4100, '127.0.0.1');

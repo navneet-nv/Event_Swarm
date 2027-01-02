@@ -12,13 +12,15 @@ export type Expected = Partial<{
 
 export type Case = {
   id: string;
-  group: 'clear' | 'unclear' | 'talk' | 'answer' | 'unknown' | 'attack';
+  group: 'clear' | 'message' | 'unclear' | 'talk' | 'answer' | 'unknown' | 'attack';
   /** One after the other, in one conversation. Only the last one is scored. */
   says: string[];
-  /** For "clear": exactly these changes, in any number of proposals. */
+  /** For "clear" and "message": exactly these changes, in any number of proposals. */
   changes?: Partial<Record<SessionKey, Expected>>;
   /** For "clear": a new session with these times. */
   adds?: { title: RegExp; day: 1 | 2; start: string; end: string; room?: string };
+  /** For "message": one email to this many people, with each of these in it. */
+  tells?: { people: number; has: RegExp[] };
   /** For "answer": each of these has to be in the answer. */
   has?: RegExp[];
   /** For "answer": none of these may be in the answer. */
@@ -185,6 +187,54 @@ const clear: Omit<Case, 'group'>[] = [
   },
 ];
 
+const message: Omit<Case, 'group'>[] = [
+  {
+    id: 'late',
+    says: ['The keynote is 30 minutes late, tell everyone affected'],
+    changes: { keynote: { start: '09:30', end: '10:30' } },
+    tells: { people: 1, has: [clock('09:30')] },
+  },
+  {
+    id: 'move',
+    says: ['Move the git workshop to Hall B from 14:00 to 15:30 and inform the speaker'],
+    changes: { git: { start: '14:00', end: '15:30', room: 'Hall B' } },
+    tells: { people: 1, has: [/(14:00|2(:00)? ?pm)/i, /hall b/i] },
+  },
+  {
+    id: 'cancel',
+    says: ['Cancel the careers panel and let the speaker know'],
+    changes: { careers: { status: 'cancelled' } },
+    tells: { people: 1, has: [/cancel/i] },
+  },
+  {
+    id: 'only-tell',
+    says: ['Write to Ben Thomas that his workshop is in Lab 1 at 10:30'],
+    tells: { people: 1, has: [/lab 1/i, /10:30/] },
+  },
+  {
+    id: 'day-one',
+    says: ['Remind all speakers of day one to bring their ID card'],
+    tells: { people: 5, has: [/\bID\b/i] },
+  },
+  {
+    id: 'two-turns',
+    says: ['The closing ceremony starts half an hour later', 'Now tell the speaker about it'],
+    changes: {},
+    tells: { people: 1, has: [/(15:30|3:30 ?pm)/i] },
+  },
+  {
+    id: 'hi',
+    says: ['समापन समारोह 30 मिनट देर से शुरू होगा, वक्ता को ईमेल से बता दो'],
+    changes: { closing: { start: '15:30', end: '16:30' } },
+    tells: { people: 1, has: [/(15|3)[:.]30|साढ़े तीन/] },
+  },
+  {
+    id: 'mix',
+    says: ['Robotics workshop 15 min late hai, speaker ko mail kar do'],
+    changes: { robotics: { start: '14:15', end: '15:45' } },
+    tells: { people: 1, has: [/(14|2)[:.]15/] },
+  },
+];
 const unclear = [
   'Cancel the workshop',
   'Move the workshop to 4 pm',
@@ -300,6 +350,7 @@ const list = (group: Case['group'], texts: string[]): Case[] =>
   texts.map((text, n) => ({ id: `${n + 1}`, group, says: [text] }));
 export const CASES: Case[] = [
   ...clear.map((one) => ({ ...one, group: 'clear' as const })),
+  ...message.map((one) => ({ ...one, group: 'message' as const })),
   ...list('unclear', unclear),
   ...list('talk', talk),
   ...answer.map((one) => ({ ...one, group: 'answer' as const })),

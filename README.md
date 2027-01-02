@@ -18,6 +18,14 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
 - Every step can be followed live, also after a broken connection
 - An MCP server with the same tools, so that other AI apps can use an event too
 
+**Messages to the people of an event**
+
+- “The keynote is 30 minutes late, tell everyone affected” prepares both: the change, and an email with the new time
+- A time or a room in the text that nobody has planned is refused, because a model that writes well can still be wrong
+- The card shows who gets it, who cannot be reached, and how it will look. One click sends it, to exactly these people
+- For each person the page says what really happened. “Sent” is never shown as “arrived”
+- Everybody can leave with one click. Who left, and addresses that do not exist, are never written to again
+
 **A helpline for visitors, set up without code**
 
 - On the public page of an event, in writing and aloud, in the language of the question
@@ -94,7 +102,7 @@ pnpm --filter web e2e    # whole journeys in a real browser (Edge on Windows), a
 They need the two databases from Docker (`docker compose up -d --wait`), but no keys and no internet. Accessibility
 is checked in every journey, on a laptop and on a phone.
 
-How good the assistant is, is measured with 120 questions in English, Hindi and both mixed: clear and unclear wishes,
+How good the assistant is, is measured with 128 questions in English, Hindi and both mixed: clear and unclear wishes,
 questions with and without an answer, and attacks. This one needs a key and costs a few cents:
 
 ```bash
@@ -104,7 +112,7 @@ pnpm --filter api evals              # add: -- --times 3, to count only what wor
 ## Where it stands
 
 Everything above works and is tested. The models and voices are tested with stand-ins that follow the documentation of
-each provider; scores with real ones will be added here. Still to come: messages, tickets and payments. [PROGRESS.md](docs/plan/PROGRESS.md) has the details.
+each provider; scores with real ones will be added here. Emails go out through [Resend](https://resend.com/) when its key is set, and have not been tried with a real account. Still to come: phone calls, tickets and payments. [PROGRESS.md](docs/plan/PROGRESS.md) has the details.
 
 <details>
 <summary><strong>Run it with real accounts, and put it online</strong></summary>
@@ -117,6 +125,9 @@ pnpm install
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
 ```
+
+To send emails, add the key of a [Resend](https://resend.com/) account, an address of a domain that is verified there,
+and the secret of a webhook to `/api/v1/webhooks/resend`. Without them, messages can be prepared but not approved.
 
 Put the two Clerk keys into `apps/api/.env`, and the publishable key into `apps/web/.env` as well. Then start
 `pnpm dev` and open http://localhost:5273.

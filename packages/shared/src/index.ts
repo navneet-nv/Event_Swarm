@@ -8,6 +8,7 @@ export * from './schemas/helpline.ts';
 export * from './schemas/import.ts';
 export * from './schemas/job.ts';
 export * from './schemas/member.ts';
+export * from './schemas/message.ts';
 export * from './schemas/organization.ts';
 export * from './schemas/people.ts';
 export * from './schemas/person.ts';

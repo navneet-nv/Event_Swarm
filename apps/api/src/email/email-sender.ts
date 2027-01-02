@@ -4,6 +4,14 @@ export type Email = {
   to: string;
   subject: string;
   text: string;
+  /** The organisation, as the name in front of our own address. */
+  fromName?: string;
+  /** Where an answer goes. */
+  replyTo?: string;
+  /** For the button that mail programs show. It has to work with a POST and without signing in. */
+  unsubscribeUrl?: string;
+  /** Come back with every event about this email. */
+  tags?: Record<string, string>;
 };
 
 export type SendResult =

@@ -6,11 +6,11 @@ import { createQueryClient } from '@/lib/query-client';
 import { readVisit } from './visit';
 
 /** For pages that nobody signs in for. The sign-in service is not even loaded there. */
-export function PublicRoot({ slug, children }: { slug: string; children: ReactNode }) {
+export function PublicRoot({ slug, children }: { slug?: string; children: ReactNode }) {
   const [api] = useState(() =>
     createApiClient({
       baseUrl: String(import.meta.env['VITE_API_URL']),
-      getVisit: () => readVisit(slug)?.visit ?? null,
+      ...(slug && { getVisit: () => readVisit(slug)?.visit ?? null }),
     }),
   );
   const [queryClient] = useState(createQueryClient);

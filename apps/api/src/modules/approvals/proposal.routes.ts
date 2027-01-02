@@ -17,7 +17,7 @@ const one = '/proposals/:proposalId';
 const allow = 'agents:ask';
 const response = ProposalSchema;
 
-export function addProposalRoutes(route: OrgEndpoints, jobs: JobSender): void {
+export function addProposalRoutes(route: OrgEndpoints, jobs: JobSender, hasEmail: boolean): void {
   route.get(
     '/proposals',
     {
@@ -53,7 +53,9 @@ export function addProposalRoutes(route: OrgEndpoints, jobs: JobSender): void {
       response,
     },
     async ({ org, params: { proposalId }, body }) => {
-      const approved = await service.approve(org, proposalId, body.hash);
+      const approved = await service.approve(org, proposalId, body.hash, {
+        email: hasEmail,
+      });
       await jobs.addOrLater('proposal.carry-out', { organizationId: org.id, proposalId });
       return approved;
     },

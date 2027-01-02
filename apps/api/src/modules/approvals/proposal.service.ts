@@ -8,7 +8,7 @@ import {
 } from '@elswarm/shared';
 import { Types, type ClientSession } from 'mongoose';
 import { inTransaction } from '../../lib/db.ts';
-import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.ts';
+import { badRequest, conflict, forbidden, notFound, unavailable } from '../../lib/errors.ts';
 import { hashOf } from '../../lib/hash.ts';
 import { readPage } from '../../lib/page.ts';
 import type { OrgContext } from '../../middleware/require-org.ts';
@@ -198,9 +198,17 @@ export async function approve(
   org: OrgContext,
   proposalId: string,
   hash: string,
+  connected: { email: boolean },
 ): Promise<Proposal> {
   const doc = await requirePending(org, proposalId);
   requireMayDecide(org, doc.action);
+  const { needs } = kindOf(doc.action);
+  // Better now than a message that looks approved and never goes out
+  if (needs && !connected[needs]) {
+    throw unavailable(
+      'No email service is connected, so this cannot be sent. You can copy the text.',
+    );
+  }
   if (hash !== doc.hash || hash !== contentHash(doc)) {
     throw conflict('not-what-you-saw', 'This is not what you looked at. Open it again.');
   }

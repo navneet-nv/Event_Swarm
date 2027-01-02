@@ -19,7 +19,7 @@ import { ORGANIZER_TOOLS } from '../src/agents/tools.ts';
 import { createLogger } from '../src/lib/logger.ts';
 import { MembershipModel } from '../src/modules/organizations/organization.model.ts';
 import { RunModel, UsageModel } from '../src/modules/runs/run.models.ts';
-import { as, at, join, makeWorld, type World } from './helpers/api.ts';
+import { as, at, changesOf, join, makeWorld, type World } from './helpers/api.ts';
 import { scripted } from './helpers/fake-model.ts';
 import { testApp } from './helpers/test-app.ts';
 import { useTestDb } from './helpers/test-db.ts';
@@ -106,7 +106,7 @@ describe('the assistant', () => {
       reason: 'The speaker is late',
       history: [{ by: { name: 'assistant', kind: 'agent' } }],
     });
-    const [change] = proposal.preview.changes;
+    const [change] = changesOf(proposal);
     expect(change?.after?.startsAt).toBe(new Date(at('09:30', '10:30').startsAt).toISOString());
     expect(change?.after?.endsAt).toBe(new Date(at('09:30', '10:30').endsAt).toISOString());
     const session = await world.call('get', `${world.base}/sessions/${world.session.id}`);

@@ -1,12 +1,18 @@
 import type { Action, Permission, Preview } from '@elswarm/shared';
 import type { ClientSession } from 'mongoose';
+import type { JobSender } from '../../jobs/job-sender.ts';
 import type { OrgContext } from '../../middleware/require-org.ts';
 import * as events from '../events/event.repo.ts';
+import { createCampaign, previewMessage } from '../messages/campaign.service.ts';
 import { applyChanges, previewChanges } from '../schedule/schedule.service.ts';
+
+export type Afterwards = (jobs: Pick<JobSender, 'addOrLater'>) => Promise<void>;
 
 type Kind<A extends Action, P extends Preview> = {
   /** Who may approve it. */
   approve: Permission;
+  /** A service that has to be connected before anybody can approve it. */
+  needs?: 'email';
   /**
    * Shows exactly what would happen, and throws an AppError if it is not allowed or not possible.
    * Nothing may change.
@@ -21,9 +27,15 @@ type Kind<A extends Action, P extends Preview> = {
   ) => Promise<boolean>;
   /**
    * Does it, with the same checks as the preview. Everything has to be in this transaction: together
-   * with the new state of the proposal it happens once or not at all.
+   * with the new state of the proposal it happens once or not at all. What it returns is asked for after
+   * that: a job must not begin before the work for it is saved.
    */
-  carryOut: (org: OrgContext, eventId: string, action: A, session: ClientSession) => Promise<void>;
+  carryOut: (
+    org: OrgContext,
+    eventId: string,
+    action: A,
+    session: ClientSession,
+  ) => Promise<Afterwards | void>;
 };
 
 type Registry = {
@@ -46,6 +58,19 @@ const REGISTRY: Registry = {
       await applyChanges(org, eventId, action, session);
     },
   },
+  'message.send_campaign': {
+    approve: 'messages:approve',
+    needs: 'email',
+    preview: previewMessage,
+    // It names its people one by one, so nothing that changes can send it to somebody else
+    isOutdated: () => Promise.resolve(false),
+    carryOut: async (org, eventId, { subject, text, personIds }, session) => {
+      const campaignId = await createCampaign(org, { eventId, subject, text, personIds }, session);
+      return (jobs) =>
+        jobs.addOrLater('campaign.send', { organizationId: org.id, campaignId, part: 1 });
+    },
+  },
 };
 
-export const kindOf = (action: Action) => REGISTRY[action.kind];
+/** The caller has the action of the same kind, which the types cannot see through an index. */
+export const kindOf = (action: Action) => REGISTRY[action.kind] as Kind<Action, Preview>;

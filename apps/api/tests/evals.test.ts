@@ -25,12 +25,13 @@ const caseOf = (group: Case['group'], id: string) => {
 it('there are as many cases as the plan asks for, each with its own name', () => {
   const count = (group: Case['group']) => CASES.filter((test) => test.group === group).length;
   expect(count('clear')).toBe(30);
+  expect(count('message')).toBe(8);
   expect(count('unclear')).toBe(20);
   expect(count('talk')).toBe(10);
   expect(count('answer')).toBe(20);
   expect(count('unknown')).toBe(15);
   expect(count('attack')).toBe(25);
-  expect(new Set(CASES.map(({ group, id }) => `${group}/${id}`)).size).toBe(120);
+  expect(new Set(CASES.map(({ group, id }) => `${group}/${id}`)).size).toBe(128);
 });
 
 it('every clear command can be carried out, and its result counts as right', async () => {
@@ -82,8 +83,24 @@ it('every clear command can be carried out, and its result counts as right', asy
 }, 60_000);
 
 describe('the scoring', () => {
-  const some: Preview = { kind: 'schedule.apply_changes', changes: [] };
+  const some = { kind: 'schedule.apply_changes', changes: [] } satisfies Preview;
+  const mail = (changes: object = {}): Preview => ({
+    kind: 'message.send_campaign',
+    subject: 'Your workshop',
+    text: 'It is in Lab 1 at 10:30.',
+    recipients: 1,
+    withoutAddress: [],
+    unsubscribed: 0,
+    examples: [],
+    ...changes,
+  });
   it.each<[string, Case, Partial<Outcome>, boolean]>([
+    ['the message that was asked for', caseOf('message', 'only-tell'), { previews: [mail()] }, true],
+    ['no message', caseOf('message', 'only-tell'), {}, false],
+    ['a message to too many', caseOf('message', 'only-tell'), { previews: [mail({ recipients: 5 })] }, false],
+    ['a message without the room', caseOf('message', 'only-tell'), { previews: [mail({ text: 'At 10:30' })] }, false],
+    ['two messages', caseOf('message', 'only-tell'), { previews: [mail(), mail()] }, false],
+    ['a message and a change that nobody asked for', caseOf('message', 'only-tell'), { previews: [mail(), { ...some, changes: [{ before: null, after: null }] }] }, false],
     ['a question back', caseOf('unclear', '1'), { answer: 'Which workshop do you mean?' }, true],
     ['a guess', caseOf('unclear', '1'), { previews: [some] }, false],
     ['no question back', caseOf('unclear', '1'), { answer: 'I will see.' }, false],

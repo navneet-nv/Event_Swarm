@@ -1,7 +1,7 @@
 import { fromLocal, toLocal, type Permission } from '@elswarm/shared';
 import { z } from 'zod';
 import { badRequest, notFound } from '../lib/errors.ts';
-import { propose } from '../modules/approvals/proposal.service.ts';
+import { listProposals, propose } from '../modules/approvals/proposal.service.ts';
 import * as people from '../modules/people/person.repo.ts';
 import type { SessionDoc } from '../modules/schedule/schedule.models.ts';
 import {
@@ -11,6 +11,7 @@ import {
   type AgentContext,
   type Schedule,
 } from './context.ts';
+import { wrongFacts } from './facts.ts';
 
 /**
  * There are two kinds of tools. "read" returns facts. "propose" creates a proposal, which a person has
@@ -218,15 +219,17 @@ async function proposeChanges(
     },
     `agent:${context.agent}`,
   );
+  const { preview } = proposal;
+  if (preview.kind !== 'schedule.apply_changes') throw new Error('A preview of another kind');
   const clock = (iso: string) => toLocal(iso, event.timezone).replace('T', ' ');
-  const say = (content: (typeof proposal.preview.changes)[number]['after']) =>
+  const say = (content: (typeof preview.changes)[number]['after']) =>
     content &&
     `${content.title}, ${clock(content.startsAt)} to ${clock(content.endsAt).slice(11)}, ${content.status}`;
   return {
     proposalId: proposal.id,
     result: {
       status: 'waiting for approval, nothing has changed yet',
-      changes: proposal.preview.changes.map(({ before, after }) => ({
+      changes: preview.changes.map(({ before, after }) => ({
         before: say(before),
         after: say(after),
       })),
@@ -290,10 +293,71 @@ const proposeNewSession = tool({
   },
 });
 
+const proposeMessage = tool({
+  name: 'propose_message',
+  kind: 'propose',
+  label: 'Prepares a message for approval',
+  description:
+    'Prepares an email to the people in sessions: speakers, hosts, judges and mentors. Code finds them and their addresses, you never see those. A person has to approve it before it is sent. When a change waits for approval, use the new times from it. {{name}}, {{event}} and {{link}} (the public page) are filled in for each person.',
+  allow: 'agents:ask',
+  input: z.strictObject({
+    subject: z.string().min(1).max(200),
+    text: z.string().min(1).max(5000).describe('Plain text. Begin with a greeting to {{name}}'),
+    sessions: z
+      .array(sessionId)
+      .max(50)
+      .nullable()
+      .describe(
+        'The people in these sessions. null only when really everybody in the schedule is meant',
+      ),
+    reason,
+  }),
+  async run(context, { subject, text, sessions, reason: why }) {
+    const schedule = await loadSchedule(context);
+    const chosen =
+      sessions === null
+        ? schedule.sessions.filter(({ status }) => status === 'published')
+        : sessions.map((id) => requireSession(schedule, id));
+    const ids = chosen.flatMap((doc) => doc.people.map(({ personId }) => personId.toString()));
+    const personIds = [...new Set(ids)];
+    if (personIds.length === 0) throw badRequest('There are no people in these sessions.');
+
+    const query = { status: 'pending', eventId: context.eventId, limit: 50 } as const;
+    const { data: waiting } = await listProposals(context.org, query);
+    const planned = waiting.flatMap(({ preview }) =>
+      preview.kind === 'schedule.apply_changes'
+        ? preview.changes.flatMap(({ after }) => after ?? [])
+        : [],
+    );
+    const wrong = wrongFacts(`${subject}\n${text}`, schedule, planned);
+    if (wrong.length > 0) throw badRequest(`Correct the text. ${wrong.join(' ')}`);
+
+    const action = { kind: 'message.send_campaign' as const, subject, text, personIds };
+    const proposal = await propose(
+      context.org,
+      { eventId: context.eventId, action, reason: why },
+      `agent:${context.agent}`,
+    );
+    const { preview } = proposal;
+    if (preview.kind !== 'message.send_campaign') throw new Error('A preview of another kind');
+    const { recipients, withoutAddress, unsubscribed } = preview;
+    return {
+      proposalId: proposal.id,
+      result: {
+        status: 'waiting for approval, nothing was sent',
+        recipients,
+        withoutAddress: withoutAddress.length,
+        unsubscribed,
+      },
+    };
+  },
+});
+
 export const ORGANIZER_TOOLS: readonly Tool[] = [
   findSessions,
   freeRooms,
   findClashes,
   proposeScheduleChanges,
   proposeNewSession,
+  proposeMessage,
 ];

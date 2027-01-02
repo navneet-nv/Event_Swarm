@@ -128,6 +128,66 @@ test('an invited person joins, nobody else can, and a removed one is out at once
   await expect(page.getByText(/always needs an owner/)).toBeVisible();
 });
 
+test('everybody in a session is written to after an approval, and can leave with one click', async ({
+  browser,
+  page,
+  request,
+}, info) => {
+  const maya = newEmail();
+  await makeEvent(page);
+  const event = page.url();
+  await page.goto(event.replace(/events\/.*/, 'people'));
+  await page.getByLabel('Name', { exact: true }).fill('Dr. Maya Patel');
+  await page.getByLabel('Email address').fill(maya);
+  await page.getByRole('button', { name: 'Add person' }).click();
+  await expect(page.getByText(maya)).toBeVisible();
+  await page.goto(event);
+  await page.getByRole('button', { name: 'Edit: Opening keynote' }).click();
+  const form = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Save session' }) });
+  await form.getByLabel('Add a person').fill('Maya');
+  await form.getByRole('button', { name: /^Dr\. Maya Patel/ }).click();
+  await form.getByRole('button', { name: 'Save session' }).click();
+  await expect(page.getByText('Dr. Maya Patel')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Messages' }).click();
+  await page.getByLabel('Subject').fill('See you at {{event}}');
+  await page.getByLabel('Text', { exact: true }).fill('Hello {{name}},\nwe are looking forward to you.');
+  await expectNoAccessibilityProblems(page);
+  await page.getByRole('button', { name: 'Look at it before it goes out' }).click();
+  await expect(page.getByText('Hello Dr. Maya Patel,')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('message.png'), fullPage: true });
+  const inbox = async () =>
+    (await (
+      await request.get(`http://127.0.0.1:4100/test/emails?to=${encodeURIComponent(maya)}`)
+    ).json()) as { subject: string; text: string }[];
+  expect(await inbox()).toEqual([]);
+
+  await page.getByRole('button', { name: 'Send to 1 person' }).click();
+  await expect(page.getByText('Sent to 1 of 1')).toBeVisible();
+  const [email] = await inbox();
+  expect(email?.subject).toBe('See you at Demo Fest');
+  await page.getByRole('button', { name: /^Who got it/ }).click();
+  await expect(page.getByRole('list', { name: /^Who got/ })).toContainText('Dr. Maya PatelSent');
+
+  // The link in the email works for somebody who has no account
+  const [link = ''] = /http\S+\/unsubscribe\/\S+/.exec(email?.text ?? '') ?? [];
+  const other = await browser.newContext();
+  const visitor = await other.newPage();
+  await visitor.goto(link);
+  await expectNoAccessibilityProblems(visitor);
+  await visitor.getByRole('button', { name: 'Stop the emails' }).click();
+  await expect(visitor.getByText('You will not get any more emails')).toBeVisible();
+  await other.close();
+
+  await page.getByRole('button', { name: 'Write another one' }).click();
+  await page.getByLabel('Subject').fill('One more thing');
+  await page.getByLabel('Text', { exact: true }).fill('Hello again');
+  await page.getByRole('button', { name: 'Look at it before it goes out' }).click();
+  await expect(page.getByText('None of these people can be reached by email.')).toBeVisible();
+  expect(await inbox()).toHaveLength(1);
+}); // prettier-ignore
+
 test('a speaker is never in two places, and the schedule can go back in time', async ({
   page,
 }, info) => {

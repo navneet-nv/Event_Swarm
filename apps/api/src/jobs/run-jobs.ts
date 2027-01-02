@@ -5,6 +5,7 @@ import type { Logger } from '../lib/logger.ts';
 import { closeRedis, createWorkerRedis } from '../lib/redis.ts';
 import { createDatabaseStorage } from '../modules/files/file-storage.ts';
 import { createClamScanner, type VirusScanner } from '../modules/files/virus-scanner.ts';
+import { createMailLinks } from '../modules/messages/mail-links.ts';
 import { noteFailedJob } from '../modules/jobs/failed-job.service.ts';
 import type { JobSender } from './job-sender.ts';
 import { createProcessors } from './processors.ts';
@@ -38,6 +39,7 @@ export async function runJobs({ env, logger, jobs }: Options): Promise<RunningJo
       files: createDatabaseStorage(),
       scan: scannerOf(env),
       embed: createEmbedder(env),
+      links: createMailLinks(env),
     }),
     onFailed: noteFailedJob,
   });

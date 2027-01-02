@@ -20,6 +20,7 @@ import { FileModel } from '../src/modules/files/file.model.ts';
 import { addOpenQuestion } from '../src/modules/helpline/helpline.service.ts';
 import { ImportModel } from '../src/modules/imports/import.models.ts';
 import { noteFailedJob } from '../src/modules/jobs/failed-job.service.ts';
+import { CampaignModel } from '../src/modules/messages/campaign.models.ts';
 import { MembershipModel } from '../src/modules/organizations/organization.model.ts';
 import {
   as,
@@ -95,6 +96,9 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
   await addOpenQuestion(scope, 'Is there a lift?');
   const open = await world.call('get', `${world.base}/open-questions`);
   const [question] = (open.body as { data: OpenQuestion[] }).data;
+  const [campaign] = await CampaignModel.create([
+    { ...scope, subject: 'Hello', text: 'Hi', by: helperId, touchedAt: new Date() },
+  ]);
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
   const [failedJob] = (failed.body as { data: FailedJob[] }).data;
   return {
@@ -117,6 +121,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       keyId: key.id,
       articleId: article.id,
       questionId: question?.id ?? '',
+      campaignId: campaign?.id as string,
     },
   };
 }
