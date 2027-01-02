@@ -3,6 +3,7 @@ import { z } from 'zod';
 const WebEnvSchema = z.object({
   VITE_API_URL: z.url(),
   VITE_CLERK_PUBLISHABLE_KEY: z.string().startsWith('pk_'),
+  VITE_SENTRY_DSN: z.union([z.url(), z.literal('')]).optional(),
 });
 export type WebEnv = z.infer<typeof WebEnvSchema>;
 

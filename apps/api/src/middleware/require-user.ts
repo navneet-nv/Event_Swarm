@@ -1,6 +1,7 @@
 import type { Request, RequestHandler } from 'express';
 import type { AuthProvider, AuthUser } from '../auth/auth-provider.ts';
 import { accountDeleted, unauthorized } from '../lib/errors.ts';
+import { addToTrace } from '../lib/trace.ts';
 import { ensureUser } from '../modules/users/user.service.ts';
 
 /** Answers 401 without a session; otherwise finds or creates the user and sets req.user. */
@@ -13,6 +14,7 @@ export function createRequireUser(auth: AuthProvider): RequestHandler {
     // Closed for every route at once, so nothing new appears while everything is being removed
     if (isDeleted) throw accountDeleted();
     req.user = { id, clerkUserId };
+    addToTrace({ userId: id });
     next();
   };
 }

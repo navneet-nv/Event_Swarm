@@ -4,7 +4,7 @@ import { ErrorFallback } from './ErrorFallback';
 type Props = { children: ReactNode };
 type State = { failed: boolean };
 
-/** Last line of defence: catches render errors that no route caught. Sentry hooks in at Stage 4. */
+/** Last line of defence: catches render errors that no route caught. main.tsx reports them. */
 export class ErrorBoundary extends Component<Props, State> {
   override state: State = { failed: false };
 

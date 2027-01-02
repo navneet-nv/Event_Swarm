@@ -8,6 +8,7 @@ import { ORGANIZER_TOOLS, type Tool } from '../agents/tools.ts';
 import type { AppDependencies } from '../app.ts';
 import { inTransaction } from '../lib/db.ts';
 import { AppError, unauthorized } from '../lib/errors.ts';
+import { addToTrace } from '../lib/trace.ts';
 import { createOriginCheck } from '../middleware/cors.ts';
 import { openWithKey } from '../modules/access-keys/access-key.service.ts';
 import * as audit from '../modules/audit/audit.repo.ts';
@@ -115,6 +116,7 @@ export function createMcpRouter(needs: Needs): Router {
       });
     }
     req.user = { id: caller.org.userId, clerkUserId: '' };
+    addToTrace({ userId: caller.org.userId, organizationId: caller.org.id });
     const auth: AuthInfo = { token: '', clientId: caller.keyId, scopes: [], extra: { caller } };
     (req as Request & { auth?: AuthInfo }).auth = auth;
     next();

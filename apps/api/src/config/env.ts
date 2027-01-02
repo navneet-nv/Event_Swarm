@@ -67,7 +67,7 @@ const EnvSchema = z
     /** true = the API does the background jobs as well, which saves a second server. */
     RUN_WORKER_IN_PROCESS: z.stringbool().default(false),
 
-    // Optional until the stage that first uses them; that stage makes them required.
+    /** Where error reports go. Without it they are only in the log. */
     SENTRY_DSN: z.url().optional(),
   })
   .refine(

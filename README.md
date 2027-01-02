@@ -25,6 +25,7 @@ Plan and run an event from one place. This is version 2, built from scratch. The
 - Files up to 10 MB with their own short-lived addresses. A file can only be used after its real type and its
   unpacked size were checked, and for viruses too if a ClamAV server is connected
 - Background jobs that survive a crash, and a list for owners of what did not work
+- A server log and error reports without personal data, where one ID leads from a click to the work done for it
 - An audit log entry for every change, and a daily hash that shows if somebody changed the log
 
 Messages, tickets and payments are not built yet. How the assistant and its voice work, and what comes next, is in

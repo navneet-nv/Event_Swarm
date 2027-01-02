@@ -2,6 +2,7 @@ import { can, type Permission, type Role } from '@elswarm/shared';
 import type { Request, RequestHandler } from 'express';
 import { z } from 'zod';
 import { forbidden, notFound } from '../lib/errors.ts';
+import { addToTrace } from '../lib/trace.ts';
 import { findRole } from '../modules/organizations/membership.repo.ts';
 import { currentUser } from './require-user.ts';
 
@@ -20,6 +21,7 @@ export const requireOrg: RequestHandler = async (req, _res, next) => {
   const role = id.success ? await findRole(id.data, userId) : null;
   if (!id.success || !role) throw notFound();
   req.org = { id: id.data, role, userId };
+  addToTrace({ organizationId: id.data });
   next();
 };
 

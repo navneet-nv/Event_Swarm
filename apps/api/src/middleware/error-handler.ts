@@ -61,7 +61,7 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
       return;
     }
     const known = toAppError(error);
-    if (!known) logger.error({ err: error, requestId: req.requestId }, 'unhandled error');
+    if (!known) logger.error({ err: error }, 'unhandled error');
 
     const appError = known ?? internalError;
     const problem: ProblemDetails = {

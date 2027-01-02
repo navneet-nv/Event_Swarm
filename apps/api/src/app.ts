@@ -6,6 +6,8 @@ import type { Env } from './config/env.ts';
 import type { Runner } from './agents/runner.ts';
 import type { JobSender } from './jobs/job-sender.ts';
 import type { Logger } from './lib/logger.ts';
+import { safePath } from './lib/safe-path.ts';
+import { withTrace } from './lib/trace.ts';
 import type { RateLimiter } from './middleware/rate-limit.ts';
 import { createMcpRouter } from './mcp/mcp.routes.ts';
 import { createCors } from './middleware/cors.ts';
@@ -41,6 +43,8 @@ export function createApp(dependencies: AppDependencies): Express {
   if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
   app.use(requestId);
+  // Everything that is logged for this request, and for the jobs that it starts, has its ID
+  app.use((req, _res, next) => withTrace({ requestId: req.requestId }, next));
   app.use(
     pinoHttp({
       logger,
@@ -51,7 +55,7 @@ export function createApp(dependencies: AppDependencies): Express {
         req: (req: { id: string; method: string; url: string }) => ({
           id: req.id,
           method: req.method,
-          path: req.url.split('?')[0],
+          path: safePath(req.url),
         }),
         res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
       },

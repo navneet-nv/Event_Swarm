@@ -15,7 +15,7 @@ Update this at the end of each task, including anything left open.
 - [x] S2-T09 · Files · done. Without a ClamAV server (`CLAMAV_ADDRESS`) files are not scanned for viruses, and each file says so. Reading PDF text comes with S3-T10
 - [x] S2-T10 · Import people and schedules · done. The columns are guessed by rules; a model can suggest them from Stage 3. Sessions are imported as drafts. Free text is not read yet
 - [ ] S2-T11 · Copy v1 data across. Does not apply: see 00-STACK.md
-- [ ] S2-T12 · See what is happening
+- [ ] S2-T12 · See what is happening. The log has the same ID from a click to the job that does the work, and no personal data. Error reports go to Sentry when `SENTRY_DSN` is set. **Open:** timings of each step (OpenTelemetry), and a staging environment, which needs accounts
 - [ ] Gate 2
 
 ## Stage 3: Agents

@@ -10,6 +10,7 @@ import { disconnectDb, isDbReady } from './lib/db.ts';
 import { createHttpServer } from './lib/http-server.ts';
 import { createLogger } from './lib/logger.ts';
 import { closeRedis } from './lib/redis.ts';
+import { createReports } from './lib/reports.ts';
 import { createShutdown, drain } from './lib/shutdown.ts';
 import { createOriginCheck } from './middleware/cors.ts';
 import { createIdempotency } from './middleware/idempotency.ts';
@@ -19,7 +20,8 @@ import { createVoice } from './voice/index.ts';
 import { createVoiceServer } from './voice/voice-server.ts';
 
 const env = loadEnvOrExit();
-const logger = createLogger(env);
+const reports = createReports(env);
+const logger = createLogger(env, undefined, reports.report);
 const redis = await connectServicesOrExit(env, logger);
 const jobs = createJobSender({ connection: redis, logger });
 const runner = createRunner({
@@ -63,6 +65,7 @@ const shutdown = createShutdown({
   },
   closeResources: async () => {
     await jobs.close();
+    await reports.close();
     await Promise.all([closeRedis(redis), running?.disconnect(), disconnectDb()]);
   },
   logger,

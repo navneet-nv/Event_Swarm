@@ -1,5 +1,6 @@
 import { Queue, type ConnectionOptions, type JobsOptions } from 'bullmq';
 import type { Logger } from '../lib/logger.ts';
+import { currentTrace } from '../lib/trace.ts';
 import { jobId, JOBS, QUEUE_NAMES, type JobData, type JobName, type QueueName } from './jobs.ts';
 
 export const DEFAULT_PREFIX = 'elswarm-jobs';
@@ -7,6 +8,9 @@ export const DEFAULT_PREFIX = 'elswarm-jobs';
 const ATTEMPTS = 3;
 /** 5 s, then 25 s. */
 export const retryDelay = (attemptsMade: number): number => 5000 * 5 ** (attemptsMade - 1);
+
+/** With the request that asked for it, so that both can be found together in the log. */
+const traced = (data: unknown) => ({ data, requestId: currentTrace()?.requestId });
 
 const DEFAULT_OPTIONS: JobsOptions = {
   attempts: ATTEMPTS,
@@ -49,12 +53,12 @@ export function createJobSender({
 
   return {
     async add(name, data, delayMs = 0) {
-      await queueOf(name).add(name, data, { jobId: jobId(name, data), delay: delayMs });
+      await queueOf(name).add(name, traced(data), { jobId: jobId(name, data), delay: delayMs });
     },
     async addOrLater(name, data) {
       const id = jobId(name, data);
       try {
-        await queueOf(name).add(name, data, { jobId: id });
+        await queueOf(name).add(name, traced(data), { jobId: id });
       } catch (error) {
         logger.error({ err: error, jobId: id }, 'could not ask for a job, it will come later');
       }
@@ -63,12 +67,12 @@ export function createJobSender({
       const id = jobId(name, data);
       // A job that runs at this moment cannot be removed. Then it stays, and that is right.
       await queueOf(name).remove(id);
-      await queueOf(name).add(name, data, { jobId: id });
+      await queueOf(name).add(name, traced(data), { jobId: id });
     },
     async schedule(name, times) {
       // The next one comes anyway, so a failed one is not tried again
       const opts = { attempts: 1, removeOnComplete: 10, removeOnFail: 100 };
-      await queueOf(name).upsertJobScheduler(name, times, { name, data: {}, opts });
+      await queueOf(name).upsertJobScheduler(name, times, { name, data: { data: {} }, opts });
     },
     async close() {
       await Promise.all(Object.values(queues).map((queue) => queue.close()));
