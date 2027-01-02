@@ -1,9 +1,8 @@
 import type { VoiceLanguage } from '@elswarm/shared';
 import { MicIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
+import { LanguageSelect } from './LanguageSelect';
 import { useVoice, type VoiceState } from './use-voice';
 
 const STATE_TEXT: Record<Exclude<VoiceState, 'off'>, string> = {
@@ -12,22 +11,26 @@ const STATE_TEXT: Record<Exclude<VoiceState, 'off'>, string> = {
   thinking: 'Thinking…',
   speaking: 'Speaking. You can interrupt at any time.',
 };
-const LANGUAGE_TEXT: Record<VoiceLanguage, string> = {
-  multi: 'Hindi and English, mixed',
-  hi: 'Hindi',
-  en: 'English',
-};
-
-type Props = Parameters<typeof useVoice>[0] & {
+type Props = {
+  /** See useAssistant. */
+  place: string;
+  conversationId: string | null;
+  /** A question was understood. Its run has everything that follows. */
+  onRun: (runId: string) => void;
   /** While a typed question is being answered. */
   isBusy: boolean;
 };
 
 /** The button to talk, and what happens at this moment. The words are in the conversation. */
-export function VoicePanel({ isBusy, ...options }: Props) {
-  const id = useId();
+export function VoicePanel({ isBusy, place, conversationId, onRun }: Props) {
   const [language, setLanguage] = useState<VoiceLanguage>('multi');
-  const voice = useVoice(options);
+  const voice = useVoice({
+    path: `${place}/voice`,
+    bodyOf: (spoken) => ({ conversationId, language: spoken }),
+    onMessage: (message) => {
+      if (message.type === 'run') onRun(message.runId);
+    },
+  });
   const { state, heard, problem, latency } = voice;
   return (
     <section aria-label="Talk to the assistant" className="space-y-3 rounded-lg border p-4">
@@ -37,22 +40,7 @@ export function VoicePanel({ isBusy, ...options }: Props) {
             <MicIcon aria-hidden="true" />
             Talk
           </Button>
-          <div>
-            <Label htmlFor={id} className="mb-1.5">
-              I speak
-            </Label>
-            <NativeSelect
-              id={id}
-              value={language}
-              onChange={(event) => setLanguage(event.target.value as VoiceLanguage)}
-            >
-              {Object.entries(LANGUAGE_TEXT).map(([value, text]) => (
-                <option key={value} value={value}>
-                  {text}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
+          <LanguageSelect label="I speak" value={language} onChange={setLanguage} />
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-3">

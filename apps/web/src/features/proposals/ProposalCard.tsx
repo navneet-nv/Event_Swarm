@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { QueryState } from '@/components/QueryState';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { PracticeCall } from '@/features/calls/PracticeCall';
 import { useSchedule } from '@/features/events/api';
 import { describe } from '@/features/events/describe';
 import { useDecide, useProposal } from './api';
@@ -45,6 +46,54 @@ function MessagePreview({ preview }: { preview: Message }) {
   );
 }
 
+type Calls = Extract<Preview, { kind: 'phone.start_calls' }>;
+/** Who is called, what they hear first, and a way to hear it before. */
+function CallsPreview({
+  orgId,
+  proposal,
+  preview,
+}: {
+  orgId: string;
+  proposal: Proposal;
+  preview: Calls;
+}) {
+  const { people: list, withoutNumber, refused, opening } = preview;
+  return (
+    <div className="space-y-3 text-sm">
+      <p>
+        An AI voice calls <strong>{people(list.length)}</strong>:{' '}
+        {list.map(({ name, number }) => `${name} (${number})`).join(', ')}
+      </p>
+      {withoutNumber.length > 0 && (
+        <p>Without a number that has a country code, so not called: {withoutNumber.join(', ')}</p>
+      )}
+      {refused > 0 && <p>Left out, because they do not want calls: {refused}</p>}
+      <div className="space-y-2 border-l-2 border-primary pl-3">
+        <p className="text-muted-foreground">{list[0]?.name} hears first:</p>
+        <p className="break-words">{opening}</p>
+      </div>
+      {proposal.status === 'pending' && <PracticeCall orgId={orgId} proposalId={proposal.id} />}
+    </div>
+  );
+}
+
+const LABELS: Record<Preview['kind'], string> = {
+  'schedule.apply_changes': 'Suggested change',
+  'message.send_campaign': 'Suggested message',
+  'phone.start_calls': 'Suggested calls',
+};
+/** The button says what happens, so that nobody has to guess what "Approve" means here. */
+function approvalOf(preview: Preview): string {
+  switch (preview.kind) {
+    case 'message.send_campaign':
+      return `Send to ${people(preview.recipients)}`;
+    case 'phone.start_calls':
+      return `Call ${people(preview.people.length)}`;
+    case 'schedule.apply_changes':
+      return 'Approve';
+  }
+}
+
 type Props = { orgId: string; role: Role; proposalId: string; known?: Proposal };
 
 function Content({ orgId, role, proposal }: { orgId: string; role: Role; proposal: Proposal }) {
@@ -56,12 +105,7 @@ function Content({ orgId, role, proposal }: { orgId: string; role: Role; proposa
   const answer = (yes: boolean) =>
     decide.mutate(yes, { onError: (error) => toast.error(error.message) });
   return (
-    <article
-      aria-label={
-        preview.kind === 'message.send_campaign' ? 'Suggested message' : 'Suggested change'
-      }
-      className="space-y-3 rounded-lg border p-4"
-    >
+    <article aria-label={LABELS[preview.kind]} className="space-y-3 rounded-lg border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           {by?.kind === 'agent' ? 'Prepared by the assistant' : `Suggested by ${by?.name ?? ''}`}
@@ -72,6 +116,9 @@ function Content({ orgId, role, proposal }: { orgId: string; role: Role; proposa
       </div>
       {reason && <p>{reason}</p>}
       {preview.kind === 'message.send_campaign' && <MessagePreview preview={preview} />}
+      {preview.kind === 'phone.start_calls' && (
+        <CallsPreview orgId={orgId} proposal={proposal} preview={preview} />
+      )}
       {preview.kind === 'schedule.apply_changes' && (
         <QueryState query={schedule}>
           {({ event, rooms }) => (
@@ -94,9 +141,7 @@ function Content({ orgId, role, proposal }: { orgId: string; role: Role; proposa
       {mayDecide && (
         <div className="flex flex-wrap gap-2">
           <Button disabled={decide.isPending} onClick={() => answer(true)}>
-            {preview.kind === 'message.send_campaign'
-              ? `Send to ${people(preview.recipients)}`
-              : 'Approve'}
+            {approvalOf(preview)}
           </Button>
           <Button variant="outline" disabled={decide.isPending} onClick={() => answer(false)}>
             Reject

@@ -11,21 +11,30 @@ import {
   type VoiceOut,
   type VoiceTicket,
 } from '@elswarm/shared';
+import mongoose from 'mongoose';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { z } from 'zod';
 import type { Runner } from '../agents/runner.ts';
-import { AppError, unavailable } from '../lib/errors.ts';
+import { AppError, notFound, unavailable } from '../lib/errors.ts';
 import type { Logger } from '../lib/logger.ts';
 import { readLink, signLink } from '../lib/signed-link.ts';
 import type { OrgContext } from '../middleware/require-org.ts';
+import { createCallTask, type CallTask } from '../agents/call-task.ts';
+import { getProposal } from '../modules/approvals/proposal.service.ts';
+import { readCallLink } from '../modules/calls/call-links.ts';
+import * as calls from '../modules/calls/call.repo.ts';
+import { briefFor } from '../modules/calls/call.service.ts';
 import { findHelpline } from '../modules/helpline/helpline.repo.ts';
 import { findRole } from '../modules/organizations/membership.repo.ts';
+import { findMany } from '../modules/people/person.repo.ts';
 import { requirePublicEvent } from '../modules/public/public.service.ts';
+import type { PhoneService } from '../phone/phone.ts';
 import type { Voice } from './index.ts';
+import { talkOnPhone } from './phone-talk.ts';
 import { startVoiceSession, type VoiceSession, type VoiceTimes } from './session.ts';
 
 const TICKET_MS = 60_000;
-const PATH = /^\/api\/v1\/voice\/([\w.-]+)$/;
+const PATH = /^\/api\/v1\/(voice|phone\/line)\/([\w.-]+)$/;
 /** One server can do this many talks at once. */
 const MAX_TALKS = 50;
 const MAX_VISITOR_TALKS = 35;
@@ -38,6 +47,8 @@ const TicketSchema = z.strictObject({
   userId: z.string(),
   /** For a visitor: the public address of the event. They have no role that could be read again. */
   slug: z.string().nullable(),
+  /** For somebody who practises a call before it is approved. */
+  proposalId: z.string().nullable(),
   start: StartVoiceSchema,
 });
 
@@ -49,13 +60,20 @@ type Options = {
   logger: Logger;
   secret: string;
   isAllowedOrigin: (origin: string | undefined) => boolean;
+  /** Whose lines are accepted. */
+  phone?: PhoneService | null;
   times?: VoiceTimes;
 };
 
 export type VoiceServer = {
   isConnected: boolean;
   /** For a browser, which cannot send its sign-in with a WebSocket. */
-  createTicket(org: OrgContext, eventId: string, start: StartVoice, slug?: string): VoiceTicket;
+  createTicket(
+    org: OrgContext,
+    eventId: string,
+    start: StartVoice,
+    more?: { slug?: string; proposalId?: string },
+  ): VoiceTicket;
   attach(server: Server): void;
   close(): Promise<void>;
 };
@@ -64,7 +82,7 @@ const refuse = (socket: Duplex, status: string) => socket.end(`HTTP/1.1 ${status
 
 /** Talks over WebSockets. Messages are JSON, with sound as Base64: see shared/schemas/voice.ts. */
 export function createVoiceServer(options: Options): VoiceServer {
-  const { voice, runner, logger, secret, isAllowedOrigin, times } = options;
+  const { voice, runner, logger, secret, isAllowedOrigin, phone = null, times } = options;
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 300_000 });
   const talks = new Map<WebSocket, VoiceSession | null>();
 
@@ -74,6 +92,7 @@ export function createVoiceServer(options: Options): VoiceServer {
     eventId: string,
     start: StartVoice,
     audience: 'organizer' | 'visitor',
+    proposalId: string | null,
   ) {
     if (!voice) return;
     talks.set(socket, null);
@@ -102,11 +121,14 @@ export function createVoiceServer(options: Options): VoiceServer {
       else socket.close(1008, 'This message is not part of the protocol');
     });
     try {
+      const call = proposalId ? await practice(org, proposalId, send) : undefined;
       session = await startVoiceSession({
-        org,
+        // What is said in a practised call is not a question to the assistant
+        org: call ? { ...org, userId: new mongoose.Types.ObjectId().toString() } : org,
         eventId,
         start,
         audience,
+        ...(call && { call }),
         runner,
         ears: voice.ears,
         mouth: voice.mouth,
@@ -127,6 +149,46 @@ export function createVoiceServer(options: Options): VoiceServer {
     }
   }
 
+  /** The same call as on the phone, with the first person of the list, and nothing of it is saved. */
+  async function practice(
+    org: OrgContext,
+    proposalId: string,
+    send: (message: VoiceOut) => void,
+  ): Promise<CallTask> {
+    const { action, eventId, preview } = await getProposal(org, proposalId);
+    if (action.kind !== 'phone.start_calls' || preview.kind !== action.kind) throw notFound();
+    const name = preview.people[0]?.name ?? '';
+    const people = await findMany(org.id, action.personIds);
+    const person = people.find((one) => one.name === name);
+    if (!person) throw notFound('One of these people does not exist any more.');
+    const who = { personId: person._id.toString(), name };
+    const brief = await briefFor(org.id, eventId, action, who);
+    return createCallTask(brief, (result, note) => {
+      send({ type: 'result', result, note });
+      return Promise.resolve();
+    });
+  }
+
+  /** Somebody has answered the phone, and the service connects the sound to us. */
+  async function answerPhone(req: IncomingMessage, socket: Duplex, head: Buffer, token: string) {
+    const link = phone && voice ? readCallLink(secret, token) : null;
+    if (!link || !phone || !voice) return void refuse(socket, '403 Forbidden');
+    if (talks.size >= MAX_TALKS) return void refuse(socket, '503 Service Unavailable');
+    // Only once: a second line for the same call finds no call that rings
+    const answered = { status: 'talking', answeredAt: new Date() } as const;
+    const call = await calls.move(link, ['dialing', 'ringing'], answered);
+    if (!call) return void refuse(socket, '403 Forbidden');
+    sockets.handleUpgrade(req, socket, head, (accepted) => {
+      talks.set(accepted, null);
+      accepted.on('close', () => talks.delete(accepted));
+      void talkOnPhone({ socket: accepted, call, phone, voice, runner, logger, times }).then(
+        (session) => {
+          if (session && talks.has(accepted)) talks.set(accepted, session);
+        },
+      );
+    });
+  }
+
   /** Read again, because everything may have changed since the ticket. null = the door is closed. */
   async function roleOf({ organizationId, eventId, userId, slug }: Ticket): Promise<Role | null> {
     if (slug === null) {
@@ -139,12 +201,14 @@ export function createVoiceServer(options: Options): VoiceServer {
   }
 
   async function upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
-    const [, token] = PATH.exec(req.url ?? '') ?? [];
+    const [, door, token] = PATH.exec(req.url ?? '') ?? [];
     if (!token) return void refuse(socket, '404 Not Found');
+    // No browser comes through this door, so there is no origin to check
+    if (door === 'phone/line') return answerPhone(req, socket, head, token);
     if (!isAllowedOrigin(req.headers.origin)) return void refuse(socket, '403 Forbidden');
     const ticket = readLink(secret, token, 'voice', TicketSchema);
     if (!ticket) return void refuse(socket, '403 Forbidden');
-    const { organizationId, eventId, userId, slug, start } = ticket;
+    const { organizationId, eventId, userId, slug, proposalId, start } = ticket;
     const role = await roleOf(ticket);
     if (!role) return void refuse(socket, '403 Forbidden');
     // Visitors leave room for the people who run the event
@@ -153,13 +217,13 @@ export function createVoiceServer(options: Options): VoiceServer {
     }
     sockets.handleUpgrade(req, socket, head, (accepted) => {
       const org = { id: organizationId, userId, role };
-      void talk(accepted, org, eventId, start, slug ? 'visitor' : 'organizer');
+      void talk(accepted, org, eventId, start, slug ? 'visitor' : 'organizer', proposalId);
     });
   }
 
   return {
     isConnected: voice !== null && runner.isConnected,
-    createTicket(org, eventId, start, slug) {
+    createTicket(org, eventId, start, { slug = null, proposalId = null } = {}) {
       if (!voice || !runner.isConnected) {
         throw unavailable('No speech service is connected to this server. You can type instead.');
       }
@@ -167,7 +231,8 @@ export function createVoiceServer(options: Options): VoiceServer {
         organizationId: org.id,
         eventId,
         userId: org.userId,
-        slug: slug ?? null,
+        slug,
+        proposalId,
         start,
       };
       const token = signLink(secret, 'voice', content, Date.now() + TICKET_MS);

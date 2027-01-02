@@ -64,6 +64,7 @@ export function testApp(overrides: Partial<Env> = {}, deps: Partial<AppDependenc
       secret: env.LINK_SECRET,
       isAllowedOrigin: () => true,
     }),
+    phone: null,
     isReady: () => true,
     ...deps,
   });

@@ -117,7 +117,7 @@ export function createPublicRouter(dependencies: AppDependencies): Router {
     async ({ params, body, req }) => {
       const { org, eventId, hasVoice } = await visitorOf(params.slug, req);
       if (!hasVoice) throw unavailable('This helpline can only be written to.');
-      return voice.createTicket(org, eventId, body, params.slug);
+      return voice.createTicket(org, eventId, body, { slug: params.slug });
     },
   );
   return router;

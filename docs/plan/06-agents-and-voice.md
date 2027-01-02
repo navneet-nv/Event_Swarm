@@ -44,8 +44,25 @@ Voice and text use the same agent, the same tools and the same limits. Voice onl
 | A5 | Evaluation cases in English, Hindi and both mixed, and attacks | S3-T03, T11 |
 | A6 | Phone calls, each one or each list approved by a person | S4-T08 |
 
-Done so far: A1 to A4, messages by email, and the cases of A5. None has spoken with a real model or voice yet, only with
+Done so far: A1 to A4, A6, messages by email, and the cases of A5. None has spoken with a real model or voice yet, only with
 stand-ins that follow the documentation of each provider.
+
+## Phone calls
+
+- **Approved one by one.** A proposal names at most thirty people and the exact first words. It can be practised in
+  the browser first: the same agent, the same voice, and nothing is saved.
+- **The opening is not left to a model.** Code builds it: who calls, that it is an AI, and the approved text. It is
+  always spoken to its end. Everything after that can be interrupted.
+- **One tool.** `finish_call` writes down yes, no or something else with one sentence, and hangs up. The agent knows
+  the name of the person, the sessions they are in, and nothing else.
+- **States.** waiting, dialing, ringing, talking, done. Each step is saved before the service is asked. If we do not
+  know whether the phone rang, the call is `unknown` and is not made again by itself.
+- **The line.** The service opens a WebSocket to a signed address that is good for one call. Sound comes as mu-law at
+  8,000 samples per second. Before our voice is made that small, a filter takes out the tones that a phone cannot
+  carry. Marks tell what was really played, so an interrupted sentence counts only as far as it was heard.
+- **Limits.** Only between 9:00 and 21:00 at the event, five minutes at most, twenty seconds of silence, three calls
+  at once. The stop switch hangs up. "No more calls" is kept for ever. What was said is deleted after 30 days.
+- **Another service** is one file in `apps/api/src/phone`.
 
 ## The helpline for visitors
 

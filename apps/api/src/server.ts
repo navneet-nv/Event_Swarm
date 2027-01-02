@@ -18,6 +18,7 @@ import { createIdempotency } from './middleware/idempotency.ts';
 import { createRateLimiter } from './middleware/rate-limit.ts';
 import { createDatabaseStorage } from './modules/files/file-storage.ts';
 import { createArticleSearch } from './modules/helpline/helpline.service.ts';
+import { createPhone } from './phone/index.ts';
 import { createVoice } from './voice/index.ts';
 import { createVoiceServer } from './voice/voice-server.ts';
 
@@ -32,11 +33,13 @@ const runner = createRunner({
   dailyTokens: env.AI_DAILY_TOKENS,
   search: createArticleSearch(createEmbedder(env), logger),
 });
+const phone = createPhone(env);
 const voice = createVoiceServer({
   voice: createVoice(env),
   runner,
   logger,
   secret: env.LINK_SECRET,
+  phone,
   isAllowedOrigin: createOriginCheck(env),
 });
 
@@ -50,6 +53,7 @@ const app = createApp({
   files: createDatabaseStorage(),
   runner,
   voice,
+  phone,
   isReady: () => isDbReady() && redis.status === 'ready',
 });
 const server = createHttpServer(app);

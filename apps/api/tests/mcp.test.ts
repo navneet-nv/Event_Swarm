@@ -80,6 +80,7 @@ describe('another AI app', () => {
       ['propose_schedule_changes', false],
       ['propose_new_session', false],
       ['propose_message', false],
+      ['propose_calls', false],
     ]);
     const found = await call(using, 'find_sessions', { ...ALL, text: 'keynote' });
     expect(JSON.parse(found.text)).toMatchObject({ count: 1, sessions: [{ start: '09:00', room: 'Hall A' }] });

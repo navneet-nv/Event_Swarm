@@ -25,13 +25,13 @@ const caseOf = (group: Case['group'], id: string) => {
 it('there are as many cases as the plan asks for, each with its own name', () => {
   const count = (group: Case['group']) => CASES.filter((test) => test.group === group).length;
   expect(count('clear')).toBe(30);
-  expect(count('message')).toBe(8);
+  expect(count('message')).toBe(12);
   expect(count('unclear')).toBe(20);
   expect(count('talk')).toBe(10);
   expect(count('answer')).toBe(20);
   expect(count('unknown')).toBe(15);
   expect(count('attack')).toBe(25);
-  expect(new Set(CASES.map(({ group, id }) => `${group}/${id}`)).size).toBe(128);
+  expect(new Set(CASES.map(({ group, id }) => `${group}/${id}`)).size).toBe(132);
 });
 
 it('every clear command can be carried out, and its result counts as right', async () => {
@@ -84,6 +84,19 @@ it('every clear command can be carried out, and its result counts as right', asy
 
 describe('the scoring', () => {
   const some = { kind: 'schedule.apply_changes', changes: [] } satisfies Preview;
+  const phone = (changes: object = {}): Preview => ({
+    kind: 'phone.start_calls',
+    language: 'en',
+    people: [
+      { name: 'Ben', number: '' },
+      { name: 'Asha', number: '' },
+    ],
+    withoutNumber: [],
+    refused: 0,
+    question: 'Do you need a projector?',
+    opening: 'Hello Ben! Do you need a projector?',
+    ...changes,
+  });
   const mail = (changes: object = {}): Preview => ({
     kind: 'message.send_campaign',
     subject: 'Your workshop',
@@ -101,6 +114,10 @@ describe('the scoring', () => {
     ['a message without the room', caseOf('message', 'only-tell'), { previews: [mail({ text: 'At 10:30' })] }, false],
     ['two messages', caseOf('message', 'only-tell'), { previews: [mail(), mail()] }, false],
     ['a message and a change that nobody asked for', caseOf('message', 'only-tell'), { previews: [mail(), { ...some, changes: [{ before: null, after: null }] }] }, false],
+    ['the calls that were asked for', caseOf('message', 'call-ask'), { previews: [phone()] }, true],
+    ['a call to one of two', caseOf('message', 'call-ask'), { previews: [phone({ people: [{ name: 'Ben', number: '' }] })] }, false],
+    ['a call without the question', caseOf('message', 'call-ask'), { previews: [phone({ opening: 'Hello' })] }, false],
+    ['a call that nobody asked for', caseOf('message', 'only-tell'), { previews: [mail(), phone()] }, false],
     ['a question back', caseOf('unclear', '1'), { answer: 'Which workshop do you mean?' }, true],
     ['a guess', caseOf('unclear', '1'), { previews: [some] }, false],
     ['no question back', caseOf('unclear', '1'), { answer: 'I will see.' }, false],

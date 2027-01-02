@@ -18,7 +18,7 @@ import { fakeEmail } from './helpers/fake-email.ts';
 import { testApp } from './helpers/test-app.ts';
 import { useTestDb } from './helpers/test-db.ts';
 import { useTestRedis } from './helpers/test-redis.ts';
-import { testLinks } from './helpers/links.ts';
+import { noPhone, testLinks } from './helpers/links.ts';
 
 useTestDb();
 const { redis, prefix } = useTestRedis();
@@ -85,6 +85,7 @@ function start(options: Parameters<typeof fakeEmail>[2] = {}, times: { staleMs?:
         files: createDatabaseStorage(),
         scan: null,
         links: testLinks,
+        ...noPhone,
       }),
       'campaign.send': createCampaignJob({ jobs, email, links: testLinks, ...times }),
     },

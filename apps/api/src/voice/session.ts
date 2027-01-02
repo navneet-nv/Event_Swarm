@@ -5,6 +5,7 @@ import {
   type VoiceIn,
   type VoiceOut,
 } from '@elswarm/shared';
+import type { CallTask } from '../agents/call-task.ts';
 import type { Runner } from '../agents/runner.ts';
 import { AppError } from '../lib/errors.ts';
 import type { Logger } from '../lib/logger.ts';
@@ -21,14 +22,29 @@ const MAX_TALK_MS = 10 * 60_000;
 const MAX_SILENCE_MS = 60_000;
 /** After a sentence, for the recogniser to send its final text. */
 const MAX_FINAL_MS = 5000;
+/** On the phone, people say "hello?" first. So we wait for that, but not for long. */
+const GREETING_MS = 1500;
+const MAX_GREETING_MS = 5000;
+const SORRY = {
+  en: 'I am sorry, something does not work on my side. The organisers will contact you. Goodbye.',
+  hi: 'माफ़ कीजिए, मेरी तरफ़ कुछ काम नहीं कर रहा है। आयोजक आपसे संपर्क करेंगे। नमस्ते।',
+};
 
-export type VoiceTimes = { talkMs?: number; silenceMs?: number; finalMs?: number; endMs?: number };
+export type VoiceTimes = {
+  talkMs?: number;
+  silenceMs?: number;
+  finalMs?: number;
+  endMs?: number;
+  greetingMs?: number;
+};
 
 type Options = {
   org: OrgContext;
   eventId: string;
   start: StartVoice;
   audience: 'organizer' | 'visitor';
+  /** For a phone call, in which we speak first and which has an end. */
+  call?: CallTask;
   runner: Pick<Runner, 'answer' | 'setHeard'>;
   ears: SpeechToText;
   mouth: TextToSpeech;
@@ -52,6 +68,9 @@ type Turn = {
   playedMs: number;
   isComplete: boolean;
   isOver: boolean;
+  /** The first words on the phone are always said to their end: who calls, and that it is an AI. */
+  isProtected: boolean;
+  firstWordAt: number;
   run: RunDoc | null;
 };
 
@@ -66,6 +85,7 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
     eventId,
     start,
     audience,
+    call,
     runner,
     ears,
     mouth,
@@ -83,6 +103,10 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
   /** Final texts that are still on their way. */
   let expected = 0;
   let interruptions = 0;
+  /** False until we have begun to speak on the phone. */
+  let hasBegun = !call;
+  /** After this answer there is nothing more to say. */
+  let isLast = false;
   let last = Promise.resolve();
   /** A question has to see what was heard of the answer before it, so they wait for each other. */
   const inOrder = (work: () => Promise<void>) => {
@@ -90,6 +114,7 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
   };
   let waitForFinal: NodeJS.Timeout | undefined;
   let waitForWords: NodeJS.Timeout | undefined;
+  let waitForGreeting: NodeJS.Timeout | undefined;
 
   const vad = createVad({
     sampleRate: VOICE_SAMPLE_RATE,
@@ -104,6 +129,7 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
     isOver = true;
     clearTimeout(waitForFinal);
     clearTimeout(waitForWords);
+    clearTimeout(waitForGreeting);
     clearTimeout(talkTimer);
     turn?.controller.abort();
     hearing?.close();
@@ -141,7 +167,8 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
     return heard.join(' ');
   };
 
-  const interrupt = () => {
+  const interrupt = (isForced = false) => {
+    if (turn?.isProtected && !turn.isOver && !isForced) return;
     interruptions += 1;
     if (!turn || turn.isOver) return;
     turn.isOver = true;
@@ -161,11 +188,16 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
     const sentMs = now.spoken.reduce((sum, { ms }) => sum + ms, 0);
     if (now.playedMs < sentMs - 100) return;
     now.isOver = true;
-    listen();
+    if (isLast || call?.isFinished()) end('agent');
+    else listen();
   };
 
-  /** Asks the agent and speaks its answer while it is written. */
-  async function answer(text: string): Promise<void> {
+  type Say = (sentence: string) => void;
+  /** Speaks while `fill` still writes. */
+  async function takeTurn(
+    isProtected: boolean,
+    fill: (now: Turn, enqueue: Say, signal: AbortSignal) => Promise<void>,
+  ): Promise<void> {
     clearTimeout(waitForWords);
     const number = (turns += 1);
     const controller = new AbortController();
@@ -177,13 +209,14 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
       playedMs: 0,
       isComplete: false,
       isOver: false,
+      isProtected,
+      firstWordAt: 0,
       run: null,
     };
     turn = now;
     const heardAt = Date.now();
     const asked = endedAt || heardAt;
     endedAt = 0;
-    let firstWordAt = 0;
     let isSounding = false;
     send({ type: 'state', state: 'thinking' });
 
@@ -203,13 +236,16 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
           vad.setGuard(true);
           send({ type: 'state', state: 'speaking' });
           const since = (moment: number) => Math.max(0, moment - asked);
-          send({
-            type: 'latency',
-            turn: number,
-            heard: since(heardAt),
-            firstWord: since(firstWordAt),
-            firstSound: since(Date.now()),
-          });
+          // The first words on the phone are no answer to anything
+          if (now.firstWordAt > 0) {
+            send({
+              type: 'latency',
+              turn: number,
+              heard: since(heardAt),
+              firstWord: since(now.firstWordAt),
+              firstSound: since(Date.now()),
+            });
+          }
         }
         send({ type: 'audio', turn: number, data: pcm.toString('base64') });
       }
@@ -225,27 +261,7 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
     };
 
     try {
-      const question = { text, conversationId, audience, channel: 'voice' as const };
-      const begun = await runner.answer(org, eventId, question, signal);
-      now.run = begun.run;
-      conversationId = begun.run.conversationId.toString();
-      send({ type: 'run', turn: number, runId: begun.run._id.toString() });
-      const sentences = createSentences();
-      for await (const step of begun.steps) {
-        if (step.type === 'delta') {
-          firstWordAt ||= Date.now();
-          for (const sentence of sentences.push(step.text)) enqueue(sentence);
-        }
-        if (step.type === 'tool.started') {
-          // What it says before it looks something up fills the pause
-          enqueue(sentences.rest());
-          send({ type: 'tool', turn: number, label: step.label });
-        }
-        if (step.type === 'proposal.created') {
-          send({ type: 'proposal', turn: number, proposalId: step.proposalId });
-        }
-      }
-      enqueue(sentences.rest());
+      await fill(now, enqueue, signal);
       await queue;
     } catch (error) {
       if (!signal.aborted) {
@@ -253,6 +269,11 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
         if (!isOurs) logger.error({ err: error, eventId }, 'an answer could not be spoken');
         const problem = isOurs ? error.detail : 'I could not answer that. Please try again.';
         send({ type: 'problem', text: problem });
+        if (call) {
+          // Somebody on the phone sees no text, and silence would be worse than a short excuse
+          isLast = true;
+          await say(SORRY[start.language === 'hi' ? 'hi' : 'en']);
+        }
       }
     }
     if (signal.aborted) {
@@ -262,6 +283,54 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
     now.isComplete = true;
     finishTurn(now);
   }
+
+  /** Asks the agent and speaks its answer. */
+  const answer = (text: string) =>
+    takeTurn(false, async (now, enqueue, signal) => {
+      const question = {
+        text,
+        conversationId,
+        audience,
+        channel: 'voice' as const,
+        ...(call && { call }),
+      };
+      const begun = await runner.answer(org, eventId, question, signal);
+      now.run = begun.run;
+      conversationId = begun.run.conversationId.toString();
+      send({ type: 'run', turn: now.number, runId: begun.run._id.toString() });
+      const sentences = createSentences();
+      for await (const step of begun.steps) {
+        if (step.type === 'delta') {
+          now.firstWordAt ||= Date.now();
+          for (const sentence of sentences.push(step.text)) enqueue(sentence);
+        }
+        if (step.type === 'tool.started') {
+          // What it says before it looks something up fills the pause
+          enqueue(sentences.rest());
+          send({ type: 'tool', turn: now.number, label: step.label });
+        }
+        if (step.type === 'proposal.created') {
+          send({ type: 'proposal', turn: now.number, proposalId: step.proposalId });
+        }
+      }
+      enqueue(sentences.rest());
+    });
+
+  /** The first words on the phone: as they were approved, and not by the model. */
+  const begin = () => {
+    clearTimeout(waitForGreeting);
+    if (hasBegun || isOver || !call) return;
+    hasBegun = true;
+    const { opening } = call.brief;
+    inOrder(() =>
+      takeTurn(true, (_now, enqueue) => {
+        const sentences = createSentences();
+        for (const sentence of sentences.push(opening)) enqueue(sentence);
+        enqueue(sentences.rest());
+        return Promise.resolve();
+      }),
+    );
+  };
 
   const ask = (text: string) => {
     interrupt();
@@ -302,11 +371,20 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
 
   const receiveSound = (pcm: Buffer) => {
     const change = vad.push(pcm);
+    if (!hasBegun) {
+      // Nobody has to understand a "hello?". It only tells when it is our turn.
+      if (change === 'start') {
+        clearTimeout(waitForGreeting);
+        waitForGreeting = setTimeout(begin, MAX_GREETING_MS);
+      }
+      if (change === 'end') begin();
+      return;
+    }
     if (change === 'start') {
       clearTimeout(waitForFinal);
       clearTimeout(waitForWords);
       interrupt();
-      send({ type: 'state', state: 'listening' });
+      if (!turn?.isProtected || turn.isOver) send({ type: 'state', state: 'listening' });
       for (const piece of before) hearing?.send(forEars(piece));
       before = [];
     }
@@ -337,6 +415,7 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
   }
   send({ type: 'ready', conversationId });
   listen();
+  if (call) waitForGreeting = setTimeout(begin, times.greetingMs ?? GREETING_MS);
 
   return {
     end,
@@ -351,7 +430,7 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
           return;
         case 'interrupt':
           if (turn && !turn.isOver) {
-            interrupt();
+            interrupt(true);
             listen();
           }
           return;

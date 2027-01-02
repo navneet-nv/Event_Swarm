@@ -4,7 +4,7 @@ import { scrub } from '@elswarm/shared';
 export const safePath = (url: string): string =>
   scrub(
     (url.split('?')[0] ?? '').replace(
-      /\/(uploads|downloads|voice|unsubscribe)\/.+/,
+      /\/(uploads|downloads|voice|unsubscribe|phone)\/.+/,
       '/$1/[secret]',
     ),
   );

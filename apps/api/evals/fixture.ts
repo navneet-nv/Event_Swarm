@@ -54,7 +54,9 @@ export async function makeEvent(
   for (const [key, [title, day, start, end, room, speaker]] of Object.entries(SESSIONS)) {
     if (speaker && !persons.has(speaker)) {
       const email = `${speaker.toLowerCase().replaceAll(/\W+/g, '.')}@example.test`;
-      const person = await people.createPerson(org, { name: speaker, email, phone: null });
+      // Numbers that nobody has: 555 01xx is kept free for examples
+      const phone = `+1 415 555 01${String(persons.size + 10)}`;
+      const person = await people.createPerson(org, { name: speaker, email, phone });
       persons.set(speaker, person.id);
     }
     const personId = speaker && persons.get(speaker);

@@ -20,6 +20,7 @@ import { FileModel } from '../src/modules/files/file.model.ts';
 import { addOpenQuestion } from '../src/modules/helpline/helpline.service.ts';
 import { ImportModel } from '../src/modules/imports/import.models.ts';
 import { noteFailedJob } from '../src/modules/jobs/failed-job.service.ts';
+import { CallListModel, CallModel } from '../src/modules/calls/call.models.ts';
 import { CampaignModel } from '../src/modules/messages/campaign.models.ts';
 import { MembershipModel } from '../src/modules/organizations/organization.model.ts';
 import {
@@ -99,6 +100,19 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
   const [campaign] = await CampaignModel.create([
     { ...scope, subject: 'Hello', text: 'Hi', by: helperId, touchedAt: new Date() },
   ]);
+  const [list] = await CallListModel.create([
+    { ...scope, say: 'Hello', language: 'en', by: helperId, touchedAt: new Date() },
+  ]);
+  const [call] = await CallModel.create([
+    {
+      ...scope,
+      listId: list?.id as string,
+      personId: person.id,
+      name: 'Spare person',
+      status: 'done',
+      changedAt: new Date(),
+    },
+  ]);
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
   const [failedJob] = (failed.body as { data: FailedJob[] }).data;
   return {
@@ -122,6 +136,8 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       articleId: article.id,
       questionId: question?.id ?? '',
       campaignId: campaign?.id as string,
+      listId: list?.id as string,
+      callId: call?.id as string,
     },
   };
 }
@@ -173,7 +189,9 @@ describe('another organisation', () => {
     }
     // The same request with our own IDs works, so the 404s above were really about the owner
     await mine.setImport(route.name);
-    expect((await call({})).status).toBeLessThan(300);
+    // Practising is for calls, and this proposal is about the schedule
+    const good = route.path.endsWith('/practice') ? 401 : 300;
+    expect((await call({})).status).toBeLessThan(good);
   });
 
   it.each(['room', 'person'])('cannot lend its %s', async (what) => {

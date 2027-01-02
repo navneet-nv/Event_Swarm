@@ -293,6 +293,29 @@ const proposeNewSession = tool({
   },
 });
 
+function peopleIn(sessions: SessionDoc[]): string[] {
+  const ids = sessions.flatMap((doc) => doc.people.map(({ personId }) => personId.toString()));
+  if (ids.length === 0) throw badRequest('There are no people in these sessions.');
+  return [...new Set(ids)];
+}
+
+/** Refuses a text with a time or a room that is neither in the schedule nor in a change that waits. */
+async function requireRightFacts(
+  context: AgentContext,
+  schedule: Schedule,
+  text: string,
+): Promise<void> {
+  const query = { status: 'pending', eventId: context.eventId, limit: 50 } as const;
+  const { data: waiting } = await listProposals(context.org, query);
+  const planned = waiting.flatMap(({ preview }) =>
+    preview.kind === 'schedule.apply_changes'
+      ? preview.changes.flatMap(({ after }) => after ?? [])
+      : [],
+  );
+  const wrong = wrongFacts(text, schedule, planned);
+  if (wrong.length > 0) throw badRequest(`Correct the text. ${wrong.join(' ')}`);
+}
+
 const proposeMessage = tool({
   name: 'propose_message',
   kind: 'propose',
@@ -318,19 +341,8 @@ const proposeMessage = tool({
       sessions === null
         ? schedule.sessions.filter(({ status }) => status === 'published')
         : sessions.map((id) => requireSession(schedule, id));
-    const ids = chosen.flatMap((doc) => doc.people.map(({ personId }) => personId.toString()));
-    const personIds = [...new Set(ids)];
-    if (personIds.length === 0) throw badRequest('There are no people in these sessions.');
-
-    const query = { status: 'pending', eventId: context.eventId, limit: 50 } as const;
-    const { data: waiting } = await listProposals(context.org, query);
-    const planned = waiting.flatMap(({ preview }) =>
-      preview.kind === 'schedule.apply_changes'
-        ? preview.changes.flatMap(({ after }) => after ?? [])
-        : [],
-    );
-    const wrong = wrongFacts(`${subject}\n${text}`, schedule, planned);
-    if (wrong.length > 0) throw badRequest(`Correct the text. ${wrong.join(' ')}`);
+    const personIds = peopleIn(chosen);
+    await requireRightFacts(context, schedule, `${subject}\n${text}`);
 
     const action = { kind: 'message.send_campaign' as const, subject, text, personIds };
     const proposal = await propose(
@@ -353,6 +365,59 @@ const proposeMessage = tool({
   },
 });
 
+const proposeCalls = tool({
+  name: 'propose_calls',
+  kind: 'propose',
+  label: 'Prepares phone calls for approval',
+  description:
+    'Prepares phone calls to the people in sessions: speakers, hosts, judges and mentors. An AI voice calls each one, says what you write, asks the question and writes down the answer. Code finds the people and their numbers, you never see those. A person has to approve it first. Use this when somebody has to be reached at once or has to answer, and propose_message for everything else. When a change waits for approval, use the new times from it.',
+  allow: 'agents:ask',
+  input: z.strictObject({
+    say: z
+      .string()
+      .min(1)
+      .max(600)
+      .describe(
+        'What they have to know, in one or two spoken sentences. The greeting with their name, the organisation and the event comes before it by itself',
+      ),
+    question: z
+      .string()
+      .max(200)
+      .nullable()
+      .describe(
+        'One question that they answer, best with yes or no. null when they only have to know',
+      ),
+    sessions: z.array(sessionId).min(1).max(50).describe('The people in these sessions'),
+    language: z
+      .enum(['en', 'hi', 'multi'])
+      .describe('What these people speak, and what you write in. multi: English or Hindi or both'),
+    reason,
+  }),
+  async run(context, { say, question, sessions, language, reason: why }) {
+    const schedule = await loadSchedule(context);
+    const personIds = peopleIn(sessions.map((id) => requireSession(schedule, id)));
+    await requireRightFacts(context, schedule, `${say}\n${question ?? ''}`);
+    const kind = 'phone.start_calls' as const;
+    const action = { kind, say, question: question ?? '', language, personIds };
+    const proposal = await propose(
+      context.org,
+      { eventId: context.eventId, action, reason: why },
+      `agent:${context.agent}`,
+    );
+    const { preview } = proposal;
+    if (preview.kind !== kind) throw new Error('A preview of another kind');
+    return {
+      proposalId: proposal.id,
+      result: {
+        status: 'waiting for approval, nobody was called',
+        people: preview.people.length,
+        withoutNumber: preview.withoutNumber.length,
+        doNotWantCalls: preview.refused,
+      },
+    };
+  },
+});
+
 export const ORGANIZER_TOOLS: readonly Tool[] = [
   findSessions,
   freeRooms,
@@ -360,4 +425,5 @@ export const ORGANIZER_TOOLS: readonly Tool[] = [
   proposeScheduleChanges,
   proposeNewSession,
   proposeMessage,
+  proposeCalls,
 ];

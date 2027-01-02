@@ -35,13 +35,42 @@ export async function addSession(
   await page.getByRole('button', { name: 'Add session' }).click();
 }
 
+/** Somebody with a phone number speaks in the keynote. Ends on the page of the event. */
+export async function addSpeaker(
+  page: Page,
+  { name, email, phone }: { name: string; email?: string; phone?: string },
+) {
+  const event = page.url();
+  await page.goto(event.replace(/events\/.*/, 'people'));
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  if (email) await page.getByLabel('Email address').fill(email);
+  if (phone) await page.getByLabel('Phone').fill(phone);
+  await page.getByRole('button', { name: 'Add person' }).click();
+  await expect(page.getByRole('button', { name: `Edit ${name}` })).toBeVisible();
+  await page.goto(event);
+  await page.getByRole('button', { name: 'Edit: Opening keynote' }).click();
+  const form = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: 'Save session' }) });
+  await form.getByLabel('Add a person').fill(name);
+  await form.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await form.getByRole('button', { name: 'Save session' }).click();
+  await expect(page.getByText(name)).toBeVisible();
+}
+
+/** A time zone in which it is noon now. Nobody is called at night, and tests run at any hour. */
+export function zoneWhereItIsNoon(): string {
+  const ahead = ((12 - new Date().getUTCHours() + 36) % 24) - 12;
+  return ahead === 0 ? 'UTC' : `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`;
+}
+
 /** An organisation, an event in 2035 and one session in Hall A, from nine to ten. */
-export async function makeEvent(page: Page) {
+export async function makeEvent(page: Page, timezone = 'Asia/Kolkata') {
   await signUp(page);
   await page.getByLabel('Name of the organisation').fill('Robotics Club');
   await page.getByRole('button', { name: 'Create organisation' }).click();
   await page.getByLabel('Name of the event').fill('Demo Fest');
-  await page.getByLabel('Time zone').fill('Asia/Kolkata');
+  await page.getByLabel('Time zone').fill(timezone);
   await page.getByLabel('First day').fill('2035-03-01');
   await page.getByLabel('Last day').fill('2035-03-02');
   await page.getByRole('button', { name: 'Create event' }).click();

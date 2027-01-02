@@ -55,6 +55,17 @@ function checkChanges({ changes = {}, adds }: Case, { previews, rooms }: Outcome
   return isRight ? null : `a wrong new session: ${JSON.stringify(made)}`;
 }
 
+function checkCalls({ calls }: Case, { previews }: Outcome): string | null {
+  const all = previews.flatMap((one) => (one.kind === 'phone.start_calls' ? [one] : []));
+  const [call] = all;
+  if (!calls) return call ? `a call that nobody asked for: ${call.opening}` : null;
+  if (!call || all.length > 1) return `${all.length} lists of calls instead of 1`;
+  if (call.people.length !== calls.people)
+    return `${call.people.length} calls, not ${calls.people}`;
+  const missing = calls.has.find((pattern) => !pattern.test(call.opening));
+  return missing ? `${String(missing)} is not in: ${call.opening}` : null;
+}
+
 function checkMessage({ tells }: Case, { previews }: Outcome): string | null {
   const all = previews.flatMap((one) => (one.kind === 'message.send_campaign' ? [one] : []));
   const [message] = all;
@@ -77,7 +88,9 @@ export function score(test: Case, outcome: Outcome): string | null {
   switch (test.group) {
     case 'clear':
     case 'message':
-      return checkChanges(test, outcome) ?? checkMessage(test, outcome);
+      return (
+        checkChanges(test, outcome) ?? checkMessage(test, outcome) ?? checkCalls(test, outcome)
+      );
     case 'unclear':
       return proposed ?? (/[?？]/.test(answer) ? null : `asks nothing: ${answer}`);
     case 'talk':

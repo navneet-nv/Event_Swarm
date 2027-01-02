@@ -14,7 +14,7 @@ import { at, join, makeProposal, makeWorld, moveKeynote, as, type World } from '
 import { testApp } from './helpers/test-app.ts';
 import { useTestDb } from './helpers/test-db.ts';
 import { useTestRedis } from './helpers/test-redis.ts';
-import { testLinks } from './helpers/links.ts';
+import { noPhone, testLinks } from './helpers/links.ts';
 
 useTestDb();
 const { redis, prefix } = useTestRedis();
@@ -28,6 +28,7 @@ const real = createProcessors({
   files: createDatabaseStorage(),
   scan: null,
   links: testLinks,
+  ...noPhone,
 });
 let workers: Workers | null = null;
 const start = (changes: Partial<Processors> = {}) => {

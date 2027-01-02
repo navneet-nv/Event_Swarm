@@ -7,6 +7,7 @@ import {
   SessionChangesSchema,
   SessionContentSchema,
 } from './event.ts';
+import { StartCallsPreviewSchema, StartCallsSchema } from './call.ts';
 import { SendCampaignPreviewSchema, SendCampaignSchema } from './message.ts';
 
 // Nothing that reaches people, money or the schedule on the suggestion of an agent happens directly.
@@ -35,7 +36,11 @@ const ApplyChangesSchema = z.strictObject({
 });
 export type ApplyChanges = z.infer<typeof ApplyChangesSchema>;
 
-export const ActionSchema = z.discriminatedUnion('kind', [ApplyChangesSchema, SendCampaignSchema]);
+export const ActionSchema = z.discriminatedUnion('kind', [
+  ApplyChangesSchema,
+  SendCampaignSchema,
+  StartCallsSchema,
+]);
 export type Action = z.infer<typeof ActionSchema>;
 
 /** What a person sees before they decide. It is saved with the proposal and covered by its hash. */
@@ -51,6 +56,7 @@ export const PreviewSchema = z.discriminatedUnion('kind', [
     ),
   }),
   SendCampaignPreviewSchema,
+  StartCallsPreviewSchema,
 ]);
 export type Preview = z.infer<typeof PreviewSchema>;
 

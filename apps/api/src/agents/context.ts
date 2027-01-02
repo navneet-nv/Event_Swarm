@@ -1,6 +1,7 @@
 import { toLocal } from '@elswarm/shared';
 import type { Types } from 'mongoose';
 import { notFound } from '../lib/errors.ts';
+import type { CallTask } from './call-task.ts';
 import type { OrgContext } from '../middleware/require-org.ts';
 import type { EventDoc, RoomDoc } from '../modules/events/event.models.ts';
 import * as events from '../modules/events/event.repo.ts';
@@ -21,6 +22,8 @@ export type AgentContext = {
   isPublic: boolean;
   /** Titles of the articles that were found, in the order of their numbers. */
   sources: string[];
+  /** On the phone: what the call is for. */
+  call?: CallTask;
 };
 
 /** A session as the model sees it: short, with times as they are on the wall at the event. */

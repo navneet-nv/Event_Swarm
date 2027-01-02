@@ -60,6 +60,8 @@ export const VoiceOutSchema = z.discriminatedUnion('type', [
     firstWord: z.number(),
     firstSound: z.number(),
   }),
+  /** Only when a call is practised: what would be written down for the organisers. */
+  z.strictObject({ type: z.literal('result'), result: z.string(), note: z.string().nullable() }),
   z.strictObject({ type: z.literal('problem'), text: z.string() }),
   z.strictObject({ type: z.literal('end'), reason: z.enum(VOICE_ENDS) }),
 ]);

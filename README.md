@@ -26,6 +26,18 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
 - For each person the page says what really happened. “Sent” is never shown as “arrived”
 - Everybody can leave with one click. Who left, and addresses that do not exist, are never written to again
 
+**Phone calls that bring back an answer**
+
+- “Call the speaker of the keynote and ask if half past nine is fine.” The card shows who is called and the first words,
+  and the call can be practised in the browser before anybody is called
+- The first words are spoken as they were approved: who calls, and that it is an AI. After that it is a conversation
+  that can be interrupted, in English or Hindi
+- On the phone the agent has one tool: writing down the answer. It cannot do anything else, whatever it is told
+- The page shows yes, no and everything that was said. Who does not want calls is not called again, nobody is called
+  between 21:00 and 9:00, and nobody is called twice because of a crash
+
+![A call was practised in the browser before anybody is called](docs/images/calls.png)
+
 **A helpline for visitors, set up without code**
 
 - On the public page of an event, in writing and aloud, in the language of the question
@@ -102,7 +114,7 @@ pnpm --filter web e2e    # whole journeys in a real browser (Edge on Windows), a
 They need the two databases from Docker (`docker compose up -d --wait`), but no keys and no internet. Accessibility
 is checked in every journey, on a laptop and on a phone.
 
-How good the assistant is, is measured with 128 questions in English, Hindi and both mixed: clear and unclear wishes,
+How good the assistant is, is measured with 132 questions in English, Hindi and both mixed: clear and unclear wishes,
 questions with and without an answer, and attacks. This one needs a key and costs a few cents:
 
 ```bash
@@ -112,7 +124,7 @@ pnpm --filter api evals              # add: -- --times 3, to count only what wor
 ## Where it stands
 
 Everything above works and is tested. The models and voices are tested with stand-ins that follow the documentation of
-each provider; scores with real ones will be added here. Emails go out through [Resend](https://resend.com/) when its key is set, and have not been tried with a real account. Still to come: phone calls, tickets and payments. [PROGRESS.md](docs/plan/PROGRESS.md) has the details.
+each provider; scores with real ones will be added here. Emails go out through [Resend](https://resend.com/) and calls are made by [Twilio](https://www.twilio.com/) when its keys are set. Neither has been tried with a real account yet. Still to come: tickets and payments. [PROGRESS.md](docs/plan/PROGRESS.md) has the details.
 
 <details>
 <summary><strong>Run it with real accounts, and put it online</strong></summary>
@@ -128,6 +140,9 @@ cp apps/web/.env.example apps/web/.env
 
 To send emails, add the key of a [Resend](https://resend.com/) account, an address of a domain that is verified there,
 and the secret of a webhook to `/api/v1/webhooks/resend`. Without them, messages can be prepared but not approved.
+
+For phone calls, add the account of [Twilio](https://www.twilio.com/) and one of its numbers. The API has to be online then,
+because Twilio connects the sound of each call to it. Calls to India have to come from a number of another country.
 
 Put the two Clerk keys into `apps/api/.env`, and the publishable key into `apps/web/.env` as well. Then start
 `pnpm dev` and open http://localhost:5273.

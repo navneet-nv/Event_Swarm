@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { addSession, expectNoAccessibilityProblems, makeEvent, newEmail, signUp } from './helpers';
+import {
+  addSession,
+  addSpeaker,
+  expectNoAccessibilityProblems,
+  makeEvent,
+  newEmail,
+  signUp,
+  zoneWhereItIsNoon,
+} from './helpers';
 
 test('from a new account to a schedule without a double booking', async ({ page }, info) => {
   const problems: string[] = [];
@@ -135,19 +143,7 @@ test('everybody in a session is written to after an approval, and can leave with
 }, info) => {
   const maya = newEmail();
   await makeEvent(page);
-  const event = page.url();
-  await page.goto(event.replace(/events\/.*/, 'people'));
-  await page.getByLabel('Name', { exact: true }).fill('Dr. Maya Patel');
-  await page.getByLabel('Email address').fill(maya);
-  await page.getByRole('button', { name: 'Add person' }).click();
-  await expect(page.getByText(maya)).toBeVisible();
-  await page.goto(event);
-  await page.getByRole('button', { name: 'Edit: Opening keynote' }).click();
-  const form = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Save session' }) });
-  await form.getByLabel('Add a person').fill('Maya');
-  await form.getByRole('button', { name: /^Dr\. Maya Patel/ }).click();
-  await form.getByRole('button', { name: 'Save session' }).click();
-  await expect(page.getByText('Dr. Maya Patel')).toBeVisible();
+  await addSpeaker(page, { name: 'Dr. Maya Patel', email: maya });
 
   await page.getByRole('link', { name: 'Messages' }).click();
   await page.getByLabel('Subject').fill('See you at {{event}}');
@@ -187,6 +183,31 @@ test('everybody in a session is written to after an approval, and can leave with
   await expect(page.getByText('None of these people can be reached by email.')).toBeVisible();
   expect(await inbox()).toHaveLength(1);
 }); // prettier-ignore
+
+test('a speaker is called after an approval, and the answer is there to read', async ({
+  page,
+}, info) => {
+  await makeEvent(page, zoneWhereItIsNoon());
+  await addSpeaker(page, { name: 'Maya Patel', phone: '+91 98765 43210' });
+  await page.getByRole('link', { name: 'Calls' }).click();
+  await page.getByLabel('09:00 Opening keynote (1)').check();
+  await page.getByLabel('What should they know?').fill('The keynote begins at half past nine.');
+  await page.getByLabel(/^What should they answer/).fill('Can you be there?');
+  await expectNoAccessibilityProblems(page);
+  await page.getByRole('button', { name: 'Look at it before anybody is called' }).click();
+  await expect(page.getByText(/^Hello Maya Patel! This is an AI assistant/)).toBeVisible();
+  await expect(page.getByText('Maya Patel (+91 … 3210)')).toBeVisible();
+  await page.getByRole('button', { name: 'Call 1 person' }).click();
+
+  await expect(page.getByText(/Talked to 1 of 1, 1 yes$/)).toBeVisible();
+  await expect(page.getByText('Comes at half past nine.')).toBeVisible();
+  await page.getByRole('button', { name: 'What was said: Maya Patel' }).click();
+  const talk = page.getByRole('list', { name: 'The call with Maya Patel' });
+  await expect(talk.getByText('Yes, I can come')).toBeVisible();
+  await expect(talk.getByText('Thank you, goodbye!')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('calls.png'), fullPage: true });
+});
 
 test('a speaker is never in two places, and the schedule can go back in time', async ({
   page,

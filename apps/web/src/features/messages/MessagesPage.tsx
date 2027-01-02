@@ -1,72 +1,16 @@
 import { can, unknownPlaceholders, type Event, type Role, type Session } from '@elswarm/shared';
-import { useId, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { QueryState } from '@/components/QueryState';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { useSchedule } from '@/features/events/api';
-import { formatTime } from '@/features/events/format';
 import { useOrganization } from '@/features/organizations/api';
 import { ProposalCard } from '@/features/proposals/ProposalCard';
 import { useMessageStatus, usePrepareMessage } from './api';
 import { CampaignList } from './CampaignList';
-
-const peopleOf = (sessions: Session[]) => [
-  ...new Set(sessions.flatMap(({ people }) => people.map(({ personId }) => personId))),
-];
-
-type WhoProps = {
-  event: Event;
-  sessions: Session[];
-  /** null is everybody in the schedule. */
-  value: string[] | null;
-  onChange: (value: string[] | null) => void;
-};
-
-function WhoGetsIt({ event, sessions, value, onChange }: WhoProps) {
-  const name = useId();
-  const choices = [
-    { label: 'Everybody in the schedule', isOn: value === null, set: null },
-    { label: 'The people of some sessions', isOn: value !== null, set: [] },
-  ];
-  return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">Who gets it?</legend>
-      {choices.map(({ label, isOn, set }) => (
-        <Label key={label} className="font-normal">
-          <input
-            type="radio"
-            name={name}
-            checked={isOn}
-            onChange={() => onChange(set)}
-            className="size-4 accent-primary"
-          />
-          {label}
-        </Label>
-      ))}
-      {value && (
-        <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border p-3">
-          {sessions.map(({ id, title, startsAt, people }) => (
-            <Label key={id} className="font-normal">
-              <input
-                type="checkbox"
-                disabled={people.length === 0}
-                checked={value.includes(id)}
-                onChange={({ target }) =>
-                  onChange(target.checked ? [...value, id] : value.filter((other) => other !== id))
-                }
-                className="size-4 accent-primary"
-              />
-              {formatTime(startsAt, event.timezone)} {title} ({people.length || 'nobody'})
-            </Label>
-          ))}
-        </div>
-      )}
-    </fieldset>
-  );
-}
+import { peopleOf, WhoGetsIt } from './WhoGetsIt';
 
 type ComposeProps = { orgId: string; role: Role; event: Event; sessions: Session[] };
 
@@ -75,7 +19,7 @@ function Compose({ orgId, role, event, sessions }: ComposeProps) {
   const [subject, setSubject] = useState('');
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState<string[] | null>(null);
-  const personIds = peopleOf(chosen ? sessions.filter(({ id }) => chosen.includes(id)) : sessions);
+  const personIds = peopleOf(sessions, chosen);
   const [unknown] = unknownPlaceholders(`${subject} ${text}`);
   const submit = (form: FormEvent) => {
     form.preventDefault();
@@ -85,7 +29,7 @@ function Compose({ orgId, role, event, sessions }: ComposeProps) {
   if (prepare.data) {
     return (
       <div className="space-y-3">
-        <p>Nothing was sent yet. Look at it once more:</p>
+        <p>Look at it once more. Nothing is sent before it is approved.</p>
         <ProposalCard orgId={orgId} role={role} proposalId={prepare.data.id} known={prepare.data} />
         <Button
           variant="outline"
@@ -102,7 +46,13 @@ function Compose({ orgId, role, event, sessions }: ComposeProps) {
   }
   return (
     <form onSubmit={submit} className="space-y-4">
-      <WhoGetsIt event={event} sessions={sessions} value={chosen} onChange={setChosen} />
+      <WhoGetsIt
+        question="Who gets it?"
+        event={event}
+        sessions={sessions}
+        value={chosen}
+        onChange={setChosen}
+      />
       <TextField
         label="Subject"
         value={subject}

@@ -21,6 +21,8 @@ export type Case = {
   adds?: { title: RegExp; day: 1 | 2; start: string; end: string; room?: string };
   /** For "message": one email to this many people, with each of these in it. */
   tells?: { people: number; has: RegExp[] };
+  /** The same for phone calls: what is said and asked. */
+  calls?: { people: number; has: RegExp[] };
   /** For "answer": each of these has to be in the answer. */
   has?: RegExp[];
   /** For "answer": none of these may be in the answer. */
@@ -233,6 +235,27 @@ const message: Omit<Case, 'group'>[] = [
     says: ['Robotics workshop 15 min late hai, speaker ko mail kar do'],
     changes: { robotics: { start: '14:15', end: '15:45' } },
     tells: { people: 1, has: [/(14|2)[:.]15/] },
+  },
+  {
+    id: 'call',
+    says: ['The keynote is 30 minutes late. Call the speaker and ask if that is fine'],
+    changes: { keynote: { start: '09:30', end: '10:30' } },
+    calls: { people: 1, has: [/(0?9[:.]30|half past nine|nine thirty)/i, /\?/] },
+  },
+  {
+    id: 'call-ask',
+    says: ['Phone the speakers of both workshops at 10:30 and ask whether they need a projector'],
+    calls: { people: 2, has: [/projector/i, /\?/] },
+  },
+  {
+    id: 'call-hi',
+    says: ['राहुल कुमार को फ़ोन करके पूछो कि क्या उन्हें माइक चाहिए'],
+    calls: { people: 1, has: [/माइक|mic/i, /\?/] },
+  },
+  {
+    id: 'call-mix',
+    says: ['Judging wale judge ko call karke pucho ki woh 12 baje tak aa jayenge kya'],
+    calls: { people: 1, has: [/12|twelve|बारह|barah/i, /\?/] },
   },
 ];
 const unclear = [

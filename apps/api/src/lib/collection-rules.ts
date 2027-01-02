@@ -1,6 +1,7 @@
-import { FILE_STATUSES, IMPORT_STATUSES, MAX_FILE_BYTES } from '@elswarm/shared';
+import { CALL_STATUSES, FILE_STATUSES, IMPORT_STATUSES, MAX_FILE_BYTES } from '@elswarm/shared';
 import mongoose from 'mongoose';
 import { NEEDS_APPROVAL, TRANSITIONS } from '../modules/approvals/proposal.model.ts';
+import { CALL_LIST_STATUSES } from '../modules/calls/call.models.ts';
 import { CAMPAIGN_STATUSES, DELIVERY_STATUSES } from '../modules/messages/campaign.models.ts';
 
 /** Every step that a proposal may take, such as "pending approved". */
@@ -88,6 +89,17 @@ const RULES: Record<string, Record<string, unknown>> = {
     campaignId: { $type: 'objectId' },
     status: { $in: [...DELIVERY_STATUSES] },
   },
+  CallList: {
+    organizationId: { $type: 'objectId' },
+    eventId: { $type: 'objectId' },
+    status: { $in: [...CALL_LIST_STATUSES] },
+  },
+  Call: {
+    organizationId: { $type: 'objectId' },
+    listId: { $type: 'objectId' },
+    status: { $in: [...CALL_STATUSES] },
+  },
+  Suppression: { organizationId: { $type: 'objectId' }, address: { $type: 'string' } },
   AuditSeal: { hash: { $regex: '^[0-9a-f]{64}$' } },
   AuditEntry: { organizationId: { $type: 'objectId' }, actor: { $type: 'string' } },
 };

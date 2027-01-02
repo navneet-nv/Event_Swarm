@@ -15,7 +15,7 @@ import { as, makeProposal, makeWorld, type World } from './helpers/api.ts';
 import { testApp } from './helpers/test-app.ts';
 import { useTestDb } from './helpers/test-db.ts';
 import { useTestRedis } from './helpers/test-redis.ts';
-import { testLinks } from './helpers/links.ts';
+import { noPhone, testLinks } from './helpers/links.ts';
 
 useTestDb();
 const { redis, prefix } = useTestRedis();
@@ -119,6 +119,7 @@ describe('the log', () => {
         files: createDatabaseStorage(),
         scan: null,
         links: testLinks,
+        ...noPhone,
       }),
       onFailed: () => Promise.resolve(),
     });

@@ -14,10 +14,10 @@ export type RunDoc = Pick<Run, 'channel' | 'text' | 'status'> & {
   _id: Types.ObjectId;
   organizationId: Types.ObjectId;
   eventId: Types.ObjectId;
-  /** Who asked: somebody who organises the event, or a visitor without an account. */
-  audience: 'organizer' | 'visitor';
+  /** Who asked: somebody who organises the event, a visitor without an account, or a person on the phone. */
+  audience: 'organizer' | 'visitor' | 'callee';
   conversationId: Types.ObjectId;
-  /** A user, or the ID of a visit. */
+  /** A user, or the ID of a visit or of a call. */
   by: Types.ObjectId;
   events: StoredRunEvent[];
   /** What the person really heard or read. Shorter than the answer when they interrupted it. */
@@ -40,7 +40,7 @@ const runSchema = new Schema<RunDoc>(
     eventId: reference('Event'),
     audience: {
       type: String,
-      enum: ['organizer', 'visitor'],
+      enum: ['organizer', 'visitor', 'callee'],
       default: 'organizer',
       immutable: true,
     },
@@ -61,12 +61,12 @@ runSchema.plugin(tenantGuard);
 runSchema.index({ organizationId: 1, eventId: 1, by: 1, createdAt: -1, _id: -1 });
 runSchema.index({ organizationId: 1, conversationId: 1, createdAt: -1, _id: -1 });
 runSchema.index({ organizationId: 1, status: 1, touchedAt: 1 });
-// Visitors may write anything into their questions, so these are not kept for longer than needed
+// What visitors write and people say on the phone can be anything, so it is not kept for longer than needed
 runSchema.index(
   { createdAt: 1 },
   {
     expireAfterSeconds: VISITOR_RUN_DAYS * 24 * 60 * 60,
-    partialFilterExpression: { audience: 'visitor' },
+    partialFilterExpression: { audience: { $in: ['visitor', 'callee'] } },
   },
 );
 export const RunModel = model<RunDoc>('Run', runSchema, 'agent_runs');

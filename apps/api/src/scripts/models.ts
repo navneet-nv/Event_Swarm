@@ -3,6 +3,7 @@ import '../modules/access-keys/access-key.model.ts';
 import '../modules/approvals/proposal.model.ts';
 import '../modules/audit/audit.model.ts';
 import '../modules/audit/seal.model.ts';
+import '../modules/calls/call.models.ts';
 import '../modules/events/address.ts';
 import '../modules/events/event.models.ts';
 import '../modules/files/file.model.ts';

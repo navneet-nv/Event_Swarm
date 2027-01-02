@@ -10,7 +10,7 @@ Update this at the end of each task, including anything left open.
 - [ ] S2-T04 · Sign-in. Clerk is connected and tested with a stand-in. **Open:** real Clerk keys, two-factor for owner and finance
 - [x] S2-T05 · Organisations, roles and invitations · done. Invitations are links to copy until email exists (S4-T07). **Open:** deleting an account has to hand over or close organisations first
 - [x] S2-T06 · Events, rooms, sessions and people · done. The fuzz test is our own (`tests/contract.test.ts`), because Schemathesis needs Python
-- [x] S2-T07 · Approvals and the audit log · done, with two kinds of action: changes to a schedule, and messages. Other kinds come with their tasks. **Open:** the daily hash of the audit log is in the database and in the server log; give it a storage of its own in S5-T01
+- [x] S2-T07 · Approvals and the audit log · done, with three kinds of action: changes to a schedule, messages and phone calls. Other kinds come with their tasks. **Open:** the daily hash of the audit log is in the database and in the server log; give it a storage of its own in S5-T01
 - [x] S2-T08 · Background jobs that survive a crash · done. Emails go through Resend (S4-T07), which is tested with a stand-in. The queue for AI waits for Stage 3
 - [x] S2-T09 · Files · done. Without a ClamAV server (`CLAMAV_ADDRESS`) files are not scanned for viruses, and each file says so. Reading PDF text comes with S3-T10
 - [x] S2-T10 · Import people and schedules · done. The columns are guessed by rules; a model can suggest them from Stage 3. Sessions are imported as drafts. Free text is not read yet
@@ -24,8 +24,8 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 
 - [x] S3-T01 · One place for models · done for any service with an OpenAI-compatible API, with a second one as a backup and a limit of tokens per day. **Open:** limits in money with a warning at 80%, the weekly look at shutdown lists
 - [ ] S3-T02 · See every step
-- [ ] S3-T03 · Tests for AI quality. 128 cases with a score for each group (`pnpm --filter api evals`). **Open:** the first scores with a real model, a comparison of two, and a run in CI, which needs a key there
-- [x] S3-T04 · Tools · done for the schedule and for messages. Tools for budget and documents come with those parts
+- [ ] S3-T03 · Tests for AI quality. 132 cases with a score for each group (`pnpm --filter api evals`). **Open:** the first scores with a real model, a comparison of two, and a run in CI, which needs a key there
+- [x] S3-T04 · Tools · done for the schedule, for messages and for calls. Tools for budget and documents come with those parts
 - [ ] S3-T05 · The planner. One agent with tools and limits instead of a fixed plan; runs, conversations and cancelling work. **Open:** the scores, which need S3-T03
 - [ ] S3-T06 · Scheduling with a solver
 - [x] S3-T07 · Communications · done for email: the assistant writes to the people of chosen sessions, and code checks each time and room in the text. WhatsApp comes with S4-T08. **Open:** the scores with a real model
@@ -40,6 +40,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 
 ## Stage 4: Product
 
+- [x] A6 · Phone calls (see [06-agents-and-voice.md](06-agents-and-voice.md)) · done with Twilio, tested with a stand-in that speaks its protocol over real connections. **Open:** a real account, other providers for India such as Exotel or Plivo, people who call the helpline
 - [ ] S4-T01 · Design system and app frame
 - [ ] S4-T02 · Create an event
 - [ ] S4-T03 · Schedule board, approvals and chat. Inbox and chat work. **Open:** the board

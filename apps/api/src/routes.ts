@@ -8,6 +8,7 @@ import { createRequireUser } from './middleware/require-user.ts';
 import { addAccessKeyRoutes } from './modules/access-keys/access-key.routes.ts';
 import { addProposalRoutes } from './modules/approvals/proposal.routes.ts';
 import { addAuditRoutes } from './modules/audit/audit.routes.ts';
+import { addCallRoutes } from './modules/calls/call.routes.ts';
 import { addEventRoutes } from './modules/events/event.routes.ts';
 import { addFileRoutes } from './modules/files/file.routes.ts';
 import { addHelplineRoutes } from './modules/helpline/helpline.routes.ts';
@@ -32,9 +33,12 @@ const MINUTE_MS = 60_000;
  * anonymous callers cannot make us parse their request bodies.
  */
 export function createApiRouter(dependencies: AppDependencies): Router {
-  const { auth, env, idempotency, jobs, rateLimiter, runner, voice } = dependencies;
+  const { auth, env, idempotency, jobs, phone, rateLimiter, runner, voice } = dependencies;
   const router = Router();
-  const hasEmail = createEmailSender(env) !== null;
+  const connected = {
+    email: createEmailSender(env) !== null,
+    phone: phone !== null && voice.isConnected,
+  };
   router.use(auth.middleware, createRequireUser(auth));
   router.use(rateLimiter.limitPerUser('all', 240, MINUTE_MS));
   router.use(rateLimiter.limitPerUser('writes', 90, MINUTE_MS));
@@ -55,8 +59,9 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addPersonRoutes(org);
   addEventRoutes(org);
   addScheduleRoutes(org);
-  addProposalRoutes(org, jobs, hasEmail);
-  addMessageRoutes(org, hasEmail);
+  addProposalRoutes(org, jobs, connected);
+  addMessageRoutes(org, connected);
+  addCallRoutes(org, voice);
   addRunRoutes(org, runner, voice);
   addHelplineRoutes(org, jobs);
   addAccessKeyRoutes(org);

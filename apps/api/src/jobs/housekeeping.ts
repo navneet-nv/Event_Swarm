@@ -1,6 +1,7 @@
 import { closeSilentRuns } from '../agents/runner.ts';
 import { close, isOver } from '../modules/approvals/proposal.service.ts';
 import * as proposals from '../modules/approvals/proposal.repo.ts';
+import * as calls from '../modules/calls/call.repo.ts';
 import * as files from '../modules/files/file.repo.ts';
 import * as imports from '../modules/imports/import.repo.ts';
 import * as campaigns from '../modules/messages/campaign.repo.ts';
@@ -37,6 +38,10 @@ export async function keepHouse(jobs: Pick<JobSender, 'add'>): Promise<void> {
       const campaignId = doc._id.toString();
       // A part of its own, because the ID of the lost one may still be taken
       await jobs.add('campaign.send', { organizationId, campaignId, part: Date.now() });
+    }
+    for (const doc of await calls.listSilent(organizationId, ago(MINUTE_MS))) {
+      const listId = doc._id.toString();
+      await jobs.add('calls.dial', { organizationId, listId, round: Date.now() });
     }
   }
 }

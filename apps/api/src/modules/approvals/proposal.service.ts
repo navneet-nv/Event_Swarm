@@ -193,22 +193,26 @@ function requireMayDecide(org: OrgContext, action: Action): void {
   }
 }
 
+const MISSING = {
+  email: 'No email service is connected, so this cannot be sent. You can copy the text.',
+  phone: 'No phone service is connected, so nobody can be called. You can practise the call.',
+};
+
 /** Says yes to exactly the content with this hash. Carrying it out is the work of a job. */
 export async function approve(
   org: OrgContext,
   proposalId: string,
   hash: string,
-  connected: { email: boolean },
+  connected: Record<'email' | 'phone', boolean>,
 ): Promise<Proposal> {
   const doc = await requirePending(org, proposalId);
   requireMayDecide(org, doc.action);
-  const { needs } = kindOf(doc.action);
+  const { needs, requireNow } = kindOf(doc.action);
   // Better now than a message that looks approved and never goes out
   if (needs && !connected[needs]) {
-    throw unavailable(
-      'No email service is connected, so this cannot be sent. You can copy the text.',
-    );
+    throw unavailable(MISSING[needs]);
   }
+  await requireNow?.(org, doc.eventId.toString());
   if (hash !== doc.hash || hash !== contentHash(doc)) {
     throw conflict('not-what-you-saw', 'This is not what you looked at. Open it again.');
   }

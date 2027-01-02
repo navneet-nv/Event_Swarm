@@ -4,17 +4,22 @@ import {
   DeliveryQuerySchema,
   MessageStatusSchema,
   PageQuerySchema,
+  type MessageStatus,
 } from '@elswarm/shared';
 import type { OrgEndpoints } from '../../lib/endpoint.ts';
 import * as service from './campaign.service.ts';
 
 const allow = 'event:edit';
 
-export function addMessageRoutes(route: OrgEndpoints, hasEmail: boolean): void {
+export function addMessageRoutes(route: OrgEndpoints, connected: MessageStatus): void {
   route.get(
     '/messages/status',
-    { summary: 'See whether messages can be sent', allow, response: MessageStatusSchema },
-    () => Promise.resolve({ email: hasEmail }),
+    {
+      summary: 'See whether people can be written to and called',
+      allow,
+      response: MessageStatusSchema,
+    },
+    () => Promise.resolve(connected),
   );
   route.get(
     '/events/:eventId/campaigns',

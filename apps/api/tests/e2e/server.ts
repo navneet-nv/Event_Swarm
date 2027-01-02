@@ -14,6 +14,7 @@ import { createProcessors } from '../../src/jobs/processors.ts';
 import { startWorkers } from '../../src/jobs/workers.ts';
 import { connectDb, isDbReady } from '../../src/lib/db.ts';
 import { createHttpServer } from '../../src/lib/http-server.ts';
+import { createCallLinks } from '../../src/modules/calls/call-links.ts';
 import { createDatabaseStorage } from '../../src/modules/files/file-storage.ts';
 import { createLogger } from '../../src/lib/logger.ts';
 import { connectRedis, createWorkerRedis } from '../../src/lib/redis.ts';
@@ -29,7 +30,10 @@ import { createVoiceServer } from '../../src/voice/voice-server.ts';
 import { ruleModel } from '../helpers/fake-model.ts';
 import { fakeEars, fakeMouth } from '../helpers/fake-voice.ts';
 import { validEnv } from '../helpers/test-app.ts';
-import { testLinks } from '../helpers/links.ts';
+import { callLinksTo, testLinks } from '../helpers/links.ts';
+import { startStandInPhone } from '../helpers/stand-in-phone.ts';
+import { createPhone } from '../../src/phone/index.ts';
+import type { SpeechToText } from '../../src/voice/speech.ts';
 
 // What the browser tests of apps/web talk to: the real API, with its own database and Redis keys.
 // Only sign-in is replaced. It believes "Bearer e2e:somebody@example.test", which the real one does
@@ -39,7 +43,7 @@ const isDemo = process.argv[2] === 'demo';
 const sending = { RESEND_API_KEY: 'none', EMAIL_FROM: 'events@example.test' };
 const given = Object.fromEntries(
   Object.entries(process.env).filter(([name]) =>
-    /^(AI|VOICE|DEEPGRAM|ELEVENLABS|SARVAM|RESEND|EMAIL)_/.test(name),
+    /^(AI|VOICE|DEEPGRAM|ELEVENLABS|SARVAM|RESEND|EMAIL|TWILIO|PHONE|API)_/.test(name),
   ),
 );
 const env = parseEnv({
@@ -78,6 +82,20 @@ const email: EmailSender | null = isDemo
         return Promise.resolve({ kind: 'sent', providerId: `e2e-${outbox.length}` });
       },
     };
+// Nor does any phone ring. Everybody who is called answers, listens, and says one sentence.
+const standIn = isDemo
+  ? null
+  : await startStandInPhone({
+      onCall: (callee) => {
+        const waiting = setInterval(() => {
+          if (callee.heardMs < 1000) return;
+          clearInterval(waiting);
+          callee.speak(600);
+        }, 50);
+        return 'answer';
+      },
+    });
+const phone = standIn ? standIn.phone : createPhone(env);
 const jobs = createJobSender({ connection: redis, logger, prefix: `${prefix}-jobs` });
 startWorkers({
   connection: createWorkerRedis(env.REDIS_URL, logger),
@@ -90,6 +108,8 @@ startWorkers({
     files: createDatabaseStorage(),
     scan: null,
     links: testLinks,
+    phone,
+    callLinks: isDemo ? createCallLinks(env) : callLinksTo(4100),
   }),
   onFailed: noteFailedJob,
 });
@@ -98,15 +118,23 @@ const runner = createRunner({
   logger,
   dailyTokens: env.AI_DAILY_TOKENS,
 });
-// The browser sends a tone instead of a voice, and this is what is understood
+// A tone is sent instead of a voice, and this is what is understood in the browser and on the phone
+const [browserEars, phoneEars] = [
+  fakeEars('The keynote is 30 minutes late').ears,
+  fakeEars('Yes, I can come').ears,
+];
+const ears: SpeechToText = {
+  ...browserEars,
+  open: (language, listener) =>
+    (language === 'en' ? phoneEars : browserEars).open(language, listener),
+};
 const voice = createVoiceServer({
-  voice: isDemo
-    ? createVoice(env)
-    : { ears: fakeEars('The keynote is 30 minutes late').ears, mouth: fakeMouth().mouth },
+  voice: isDemo ? createVoice(env) : { ears, mouth: fakeMouth().mouth },
   runner,
   logger,
   secret: env.LINK_SECRET,
   isAllowedOrigin: createOriginCheck(env),
+  phone,
 });
 const app = createApp({
   env,
@@ -118,6 +146,7 @@ const app = createApp({
   files: createDatabaseStorage(),
   runner,
   voice,
+  phone,
   isReady: () => isDbReady() && redis.status === 'ready',
 });
 const outside = express();

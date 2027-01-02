@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { expectNoAccessibilityProblems, makeEvent } from './helpers';
+import { addSpeaker, expectNoAccessibilityProblems, makeEvent } from './helpers';
 
 const RATE = 48_000;
 /** What the browser takes for the microphone: silence, a tone that counts as speech, and silence. */
@@ -71,4 +71,24 @@ test('a talk: speak, be understood, see the change, and hear the answer', async 
   await page.getByRole('button', { name: 'End talk' }).click();
   await expect(page.getByRole('button', { name: 'Talk' })).toBeVisible();
   expect(problems).toEqual([]);
+});
+
+test('a call is practised in the browser before anybody is called', async ({ page }, info) => {
+  await makeEvent(page);
+  await addSpeaker(page, { name: 'Maya Patel', phone: '+91 98765 43210' });
+  await page.getByRole('link', { name: 'Calls' }).click();
+  await page.getByLabel('09:00 Opening keynote (1)').check();
+  await page.getByLabel('What should they know?').fill('We start later.');
+  await page.getByRole('button', { name: 'Look at it before anybody is called' }).click();
+  await page.getByRole('button', { name: 'Practise it here first' }).click();
+  const talk = page.getByRole('list', { name: 'The practised call' });
+  await expect(talk.getByText(/^The AI: Hello Maya Patel! .* We start later\.$/)).toBeVisible();
+  await expect(talk.getByText('The person: Yes, I can come')).toBeVisible();
+  await expect(page.getByText('Yes. Comes at half past nine.')).toBeVisible();
+  // It has said goodbye and hung up
+  await expect(talk.getByText('The AI: Thank you, goodbye!')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Practise it here first' })).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('practice.png'), fullPage: true });
+  await expect(page.getByText('Nobody was called yet.', { exact: true })).toBeVisible();
 });

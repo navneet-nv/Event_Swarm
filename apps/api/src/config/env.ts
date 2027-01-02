@@ -62,6 +62,14 @@ const EnvSchema = z
     API_ORIGIN: z.url().optional(),
     RENDER_EXTERNAL_URL: z.url().optional(),
 
+    /** Makes phone calls with Twilio. PHONE_FROM is a number of that account, like +14155550123. */
+    TWILIO_ACCOUNT_SID: z.string().startsWith('AC').optional(),
+    TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
+    PHONE_FROM: z
+      .string()
+      .regex(/^\+[1-9]\d{7,14}$/, 'Must look like +14155550123')
+      .optional(),
+
     /** Who listens and who speaks. OpenAI uses the key from above. */
     VOICE_EARS: z.enum(['openai', 'deepgram', 'sarvam']).default('openai'),
     VOICE_MOUTH: z.enum(['openai', 'elevenlabs', 'sarvam']).default('openai'),

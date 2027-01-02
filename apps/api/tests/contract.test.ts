@@ -30,7 +30,7 @@ it('every route of the API is in the contract', () => {
   // For the host, for links with their own permission, for other AI apps and for the email service
   const others = [
     ...['/health', '/ready', '/uploads/:token', '/downloads/:token', '/mcp'],
-    ...['/webhooks/resend', '/unsubscribe/:token'],
+    ...['/webhooks/resend', '/unsubscribe/:token', '/phone/status/:token'],
   ];
   expect(paths.filter((path) => others.includes(path))).toHaveLength(others.length);
   expect(routesOf(app)).toHaveLength(paths.length - others.length);

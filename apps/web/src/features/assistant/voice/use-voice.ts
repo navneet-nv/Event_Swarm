@@ -22,15 +22,15 @@ const ENDED: Record<VoiceEnd, string | null> = {
 const LOST = 'The connection broke. Please start again.';
 
 type Options = {
-  /** See useAssistant. */
-  place: string;
-  conversationId: string | null;
-  /** A question was understood. Its run has everything that follows. */
-  onRun: (runId: string) => void;
+  /** Where to ask for the address of the talk, and with what. */
+  path: string;
+  bodyOf?: (language: VoiceLanguage) => object;
+  /** Everything that the API tells, for somebody who wants to show more of it. */
+  onMessage: (message: VoiceOut) => void;
 };
 
-/** One talk with the assistant over a WebSocket. */
-export function useVoice({ place, conversationId, onRun }: Options) {
+/** One talk over a WebSocket. */
+export function useVoice({ path, bodyOf, onMessage }: Options) {
   const api = useApiClient();
   const [state, setState] = useState<VoiceState>('off');
   const [heard, setHeard] = useState('');
@@ -55,7 +55,7 @@ export function useVoice({ place, conversationId, onRun }: Options) {
   // Nobody should be listened to after they left the page
   useEffect(() => stop, [stop]);
 
-  const start = async (language: VoiceLanguage) => {
+  const start = async (language: VoiceLanguage = 'multi') => {
     const mine: NonNullable<typeof talk.current> = { socket: null, sound: null };
     talk.current = mine;
     const isCurrent = () => talk.current === mine;
@@ -68,6 +68,7 @@ export function useVoice({ place, conversationId, onRun }: Options) {
     };
     let isReady = false;
     const receive = (message: VoiceOut) => {
+      onMessage(message);
       switch (message.type) {
         case 'ready':
           isReady = true;
@@ -77,9 +78,6 @@ export function useVoice({ place, conversationId, onRun }: Options) {
           return;
         case 'heard':
           setHeard(message.isFinal ? '' : message.text);
-          return;
-        case 'run':
-          onRun(message.runId);
           return;
         case 'audio':
           mine.sound?.play(message.turn, message.data);
@@ -110,9 +108,9 @@ export function useVoice({ place, conversationId, onRun }: Options) {
       });
       if (!isCurrent()) return sound.stop();
       mine.sound = sound;
-      const ticket = await api.request(`${place}/voice`, {
+      const ticket = await api.request(path, {
         method: 'POST',
-        body: { conversationId, language },
+        ...(bodyOf && { body: bodyOf(language) }),
         schema: VoiceTicketSchema,
       });
       if (!isCurrent()) return;

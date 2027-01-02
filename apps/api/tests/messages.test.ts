@@ -297,8 +297,11 @@ describe('a message', () => {
       detail: 'No email service is connected, so this cannot be sent. You can copy the text.',
     });
     const path = `/orgs/${world.org.id}/messages/status`;
-    expect((await as(without, 'asha').call('get', path)).body).toEqual({ email: false });
-    expect((await world.call('get', path)).body).toEqual({ email: true });
+    expect((await as(without, 'asha').call('get', path)).body).toEqual({
+      email: false,
+      phone: false,
+    });
+    expect((await world.call('get', path)).body).toEqual({ email: true, phone: false });
   });
 
   it('does not reach somebody who leaves between the approval and the sending', async () => {

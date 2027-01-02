@@ -10,9 +10,12 @@ import * as runs from '../modules/runs/run.repo.ts';
 import type { RunScope } from '../modules/runs/run.repo.ts';
 import { requireNotStopped } from '../modules/stop-switch/stop-switch.service.ts';
 import { runAgent, type AgentStep } from './agent.ts';
+import { CALL_TOOLS, type CallTask } from './call-task.ts';
 import { loadSchedule, type AgentContext } from './context.ts';
 import { ModelError, type Message, type Model } from './model.ts';
 import {
+  CALL_PROMPT_VERSION,
+  callPrompt,
   organizerPrompt,
   PROMPT_VERSION,
   VISITOR_PROMPT_VERSION,
@@ -38,11 +41,13 @@ type Question = {
   channel: 'text' | 'voice';
   /** Visitors have tools, a prompt and an allowance of their own. */
   audience?: 'organizer' | 'visitor';
+  /** For a talk on the phone, which has a task and one tool of its own. */
+  call?: CallTask;
 };
 type Options = {
   model: Model | null;
   logger: Logger;
-  /** For organisers, and the same again for visitors. */
+  /** For organisers, and the same again for visitors and for calls. */
   dailyTokens: number;
   /** Finds articles for visitors. */
   search?: ArticleSearch;
@@ -82,9 +87,16 @@ function problemOf(error: unknown): string {
   return 'Something went wrong on our side.';
 }
 
+const VERSIONS = {
+  organizer: PROMPT_VERSION,
+  visitor: VISITOR_PROMPT_VERSION,
+  callee: CALL_PROMPT_VERSION,
+};
+
 export function createRunner(options: Options): Runner {
   const { model, logger, dailyTokens } = options;
   const visitorTools = createVisitorTools(options.search ?? createArticleSearch(null, logger));
+  const TOOLS = { organizer: ORGANIZER_TOOLS, visitor: visitorTools, callee: CALL_TOOLS };
   const bus = new EventEmitter().setMaxListeners(0);
   const active = new Map<string, { controller: AbortController; done: Promise<void> }>();
 
@@ -122,6 +134,7 @@ export function createRunner(options: Options): Runner {
   }
 
   async function systemOf(context: AgentContext, channel: RunDoc['channel']): Promise<string> {
+    if (context.call) return callPrompt(context.call.brief);
     const schedule = await loadSchedule(context);
     if (!context.isPublic) return organizerPrompt(schedule, { channel });
     const scope = { organizationId: context.org.id, eventId: context.eventId };
@@ -150,6 +163,7 @@ export function createRunner(options: Options): Runner {
     run: RunDoc,
     using: Model,
     caller: AbortSignal,
+    call?: CallTask,
   ): AsyncGenerator<AgentStep> {
     const id = run._id.toString();
     const eventId = run.eventId.toString();
@@ -188,11 +202,12 @@ export function createRunner(options: Options): Runner {
         agent: isPublic ? 'helpline' : 'assistant',
         isPublic,
         sources: [],
+        ...(call && { call }),
       };
       const system = await systemOf(context, channel);
       const steps = runAgent({
         model: using,
-        tools: isPublic ? visitorTools : ORGANIZER_TOOLS,
+        tools: TOOLS[audience],
         context,
         system,
         history: await historyOf(scope, run),
@@ -228,17 +243,18 @@ export function createRunner(options: Options): Runner {
   }
 
   async function begin(org: OrgContext, eventId: string, question: Question) {
-    const { audience = 'organizer', ...rest } = question;
+    const { call, ...rest } = question;
+    const audience = call ? 'callee' : (question.audience ?? 'organizer');
     const using = await requireAllowed(org.id, audience);
     // A 404 now and not in the middle of an answer
-    await loadSchedule({ org, eventId, isPublic: audience === 'visitor' });
+    if (!call) await loadSchedule({ org, eventId, isPublic: audience === 'visitor' });
     const run = await runs.insert({
       organizationId: org.id,
       eventId,
       by: org.userId,
       ...rest,
       audience,
-      promptVersion: audience === 'visitor' ? VISITOR_PROMPT_VERSION : PROMPT_VERSION,
+      promptVersion: VERSIONS[audience],
       model: using.name,
     });
     return { run, using };
@@ -262,7 +278,7 @@ export function createRunner(options: Options): Runner {
 
     async answer(org, eventId, question, signal) {
       const { run, using } = await begin(org, eventId, question);
-      return { run, steps: perform(org, run, using, signal) };
+      return { run, steps: perform(org, run, using, signal, question.call) };
     },
 
     async *watch(scope, runId, after, signal) {

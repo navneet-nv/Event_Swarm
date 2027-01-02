@@ -208,7 +208,7 @@ describe('the helpline', () => {
       {
         key: { createdAt: 1 },
         expireAfterSeconds: 2_592_000,
-        partialFilterExpression: { audience: 'visitor' },
+        partialFilterExpression: { audience: { $in: ['visitor', 'callee'] } },
       },
     ]);
   });

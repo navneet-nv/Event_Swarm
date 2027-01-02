@@ -7,7 +7,7 @@ import { createLogger } from '../../src/lib/logger.ts';
 import { createWorkerRedis } from '../../src/lib/redis.ts';
 import { createCampaignJob } from '../../src/modules/messages/send-campaign.ts';
 import { fakeEmail } from './fake-email.ts';
-import { testLinks } from './links.ts';
+import { noPhone, testLinks } from './links.ts';
 
 // A real worker in a process of its own, for the test that kills it. See campaigns.test.ts.
 const [mongoUri = '', redisUrl = '', prefix = '', sentKey = ''] = process.argv.slice(2);
@@ -28,8 +28,14 @@ startWorkers({
       files: createDatabaseStorage(),
       scan: null,
       links: testLinks,
+      ...noPhone,
     }),
-    'campaign.send': createCampaignJob({ jobs, email, links: testLinks, staleMs: 1000 }),
+    'campaign.send': createCampaignJob({
+      jobs,
+      email,
+      links: testLinks,
+      staleMs: 1000,
+    }),
   },
   onFailed: () => Promise.resolve(),
   times: { lockMs: 1000 },

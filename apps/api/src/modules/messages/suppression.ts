@@ -1,9 +1,10 @@
 import mongoose, { model, Schema, type ClientSession, type Types } from 'mongoose';
 import { tenantGuard } from '../../lib/tenant-guard.ts';
 
-export type Reason = 'unsubscribed' | 'bounced' | 'complained';
+const REASONS = ['unsubscribed', 'bounced', 'complained', 'no_more_calls'] as const;
+export type Reason = (typeof REASONS)[number];
 
-/** Addresses that must not get emails of an organisation any more. Kept also when a person is deleted. */
+/** Email addresses and phone numbers that an organisation must not use any more. Kept also when a person is deleted. */
 type SuppressionDoc = {
   _id: Types.ObjectId;
   organizationId: Types.ObjectId;
@@ -13,7 +14,7 @@ type SuppressionDoc = {
 };
 const suppressionSchema = new Schema<SuppressionDoc>({
   address: { type: String, required: true, immutable: true },
-  reason: { type: String, enum: ['unsubscribed', 'bounced', 'complained'], required: true },
+  reason: { type: String, enum: REASONS, required: true },
   at: { type: Date, required: true },
 });
 suppressionSchema.plugin(tenantGuard);

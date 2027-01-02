@@ -1,8 +1,11 @@
 import type { Embedder } from '../agents/embedder.ts';
 import type { EmailSender } from '../email/email-sender.ts';
 import type { Logger } from '../lib/logger.ts';
+import type { PhoneService } from '../phone/phone.ts';
 import { carryOut } from '../modules/approvals/carry-out.ts';
 import { sealAuditLog } from '../modules/audit/seal.ts';
+import type { CallLinks } from '../modules/calls/call-links.ts';
+import { createDialJob } from '../modules/calls/dial.ts';
 import { createFileCheck } from '../modules/files/check-file.ts';
 import type { FileStorage } from '../modules/files/file-storage.ts';
 import type { VirusScanner } from '../modules/files/virus-scanner.ts';
@@ -22,6 +25,8 @@ type Options = {
   scan: VirusScanner | null;
   embed?: Embedder | null;
   links: MailLinks;
+  phone: PhoneService | null;
+  callLinks: CallLinks;
 };
 
 /** What each kind of job does. */
@@ -33,12 +38,15 @@ export function createProcessors({
   scan,
   embed = null,
   links,
+  phone,
+  callLinks,
 }: Options): Processors {
   const embedArticles = createEmbedJob(embed);
   return {
     'proposal.carry-out': ({ organizationId, proposalId }) =>
       carryOut(organizationId, proposalId, jobs),
     'campaign.send': createCampaignJob({ jobs, email, links }),
+    'calls.dial': createDialJob({ jobs, phone, links: callLinks, logger }),
     'file.check': createFileCheck({ storage: files, scan }),
     'import.step': createImportJob({ storage: files }),
     'articles.embed': ({ organizationId, eventId }) => embedArticles({ organizationId, eventId }),

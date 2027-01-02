@@ -45,6 +45,13 @@ export const JOBS = {
     id: ({ campaignId, part }) => `${campaignId}.${part}`,
     label: 'Send a message to a group',
   }),
+  'calls.dial': job({
+    queue: 'default',
+    // Comes back every few seconds while somebody is called, so that the others get their turn
+    data: z.strictObject({ organizationId: IdSchema, listId: IdSchema, round: z.number() }),
+    id: ({ listId, round }) => `${listId}.${round}`,
+    label: 'Call people',
+  }),
   'file.check': job({
     queue: 'default',
     data: z.strictObject({ organizationId: IdSchema, fileId: IdSchema }),

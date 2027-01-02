@@ -37,6 +37,37 @@ export function createResampler(from: number, to: number): (pcm: Buffer) => Buff
   };
 }
 
+const TAPS = 48;
+/**
+ * Takes out the tones above `cutoff`. Before sound is converted to a much lower rate, this is needed:
+ * tones that the lower rate cannot carry would come back as others that nobody made.
+ */
+export function createLowPass(sampleRate: number, cutoff: number): (pcm: Buffer) => Buffer {
+  const middle = (TAPS - 1) / 2;
+  const raw = Array.from({ length: TAPS }, (_, at) => {
+    const x = (2 * Math.PI * cutoff * (at - middle)) / sampleRate;
+    const window = 0.54 - 0.46 * Math.cos((2 * Math.PI * at) / (TAPS - 1));
+    return (x === 0 ? 1 : Math.sin(x) / x) * window;
+  });
+  const sum = raw.reduce((total, value) => total + value, 0);
+  const weights = Float64Array.from(raw, (value) => value / sum);
+  let before = new Int16Array(TAPS - 1);
+  return (pcm) => {
+    const samples = Math.floor(pcm.length / BYTES);
+    const all = new Int16Array(before.length + samples);
+    all.set(before);
+    for (let at = 0; at < samples; at += 1) all[before.length + at] = pcm.readInt16LE(at * BYTES);
+    const out = Buffer.alloc(samples * BYTES);
+    for (let at = 0; at < samples; at += 1) {
+      let value = 0;
+      for (let tap = 0; tap < TAPS; tap += 1) value += (weights[tap] ?? 0) * (all[at + tap] ?? 0);
+      out.writeInt16LE(Math.max(-32_768, Math.min(32_767, Math.round(value))), at * BYTES);
+    }
+    before = all.slice(samples);
+    return out;
+  };
+}
+
 /** Networks cut sound anywhere. This keeps half a sample for the next piece. */
 export function createAligner(): (bytes: Uint8Array) => Buffer {
   let rest = Buffer.alloc(0);

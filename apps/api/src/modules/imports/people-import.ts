@@ -1,5 +1,6 @@
 import { CreatePersonSchema } from '@elswarm/shared';
 import { Types, type ClientSession } from 'mongoose';
+import * as calls from '../calls/call.repo.ts';
 import * as campaigns from '../messages/campaign.repo.ts';
 import type { PersonDoc } from '../people/person.model.ts';
 import * as people from '../people/person.repo.ts';
@@ -157,6 +158,7 @@ export async function undoPeople(
   const used = new Set([
     ...(await sessions.whoIsIn(organizationId, ids, session)),
     ...(await campaigns.whoGotSomething(organizationId, ids, session)),
+    ...(await calls.whoWasCalled(organizationId, ids, session)),
   ]);
   const gone: PersonDoc[] = [];
   const undone: Types.ObjectId[] = [];

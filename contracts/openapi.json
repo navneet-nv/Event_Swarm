@@ -785,6 +785,218 @@
         }
       }
     },
+    "/api/v1/orgs/{orgId}/call-lists/{listId}/calls": {
+      "get": {
+        "summary": "List what each person answered",
+        "x-permission": "event:edit",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          },
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "waiting",
+                              "dialing",
+                              "ringing",
+                              "talking",
+                              "done",
+                              "no_answer",
+                              "failed",
+                              "unknown",
+                              "cancelled"
+                            ]
+                          },
+                          "result": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "yes",
+                                  "no",
+                                  "other",
+                                  "later",
+                                  "wrong_person",
+                                  "voicemail",
+                                  "no_more_calls"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "seconds": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "problem": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "status",
+                          "result",
+                          "note",
+                          "seconds",
+                          "problem"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "It did not work (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/calls/{callId}/talk": {
+      "get": {
+        "summary": "Read what was said on the phone",
+        "x-permission": "event:edit",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          },
+          {
+            "name": "callId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "by": {
+                            "type": "string",
+                            "enum": [
+                              "agent",
+                              "person"
+                            ]
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "by",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "It did not work (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/orgs/{orgId}/campaigns/{campaignId}/deliveries": {
       "get": {
         "summary": "List what happened to a message for each person",
@@ -2087,6 +2299,189 @@
         "responses": {
           "204": {
             "description": "It worked"
+          },
+          "default": {
+            "description": "It did not work (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/events/{eventId}/call-lists": {
+      "get": {
+        "summary": "List the calls of an event with their results, newest first",
+        "x-permission": "event:edit",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "say": {
+                            "type": "string"
+                          },
+                          "question": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "calling",
+                              "finished",
+                              "stopped"
+                            ]
+                          },
+                          "counts": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "enum": [
+                                "waiting",
+                                "dialing",
+                                "ringing",
+                                "talking",
+                                "done",
+                                "no_answer",
+                                "failed",
+                                "unknown",
+                                "cancelled"
+                              ]
+                            },
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "required": [
+                              "waiting",
+                              "dialing",
+                              "ringing",
+                              "talking",
+                              "done",
+                              "no_answer",
+                              "failed",
+                              "unknown",
+                              "cancelled"
+                            ]
+                          },
+                          "results": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "enum": [
+                                "yes",
+                                "no",
+                                "other",
+                                "later",
+                                "wrong_person",
+                                "voicemail",
+                                "no_more_calls"
+                              ]
+                            },
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "required": [
+                              "yes",
+                              "no",
+                              "other",
+                              "later",
+                              "wrong_person",
+                              "voicemail",
+                              "no_more_calls"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "say",
+                          "question",
+                          "status",
+                          "counts",
+                          "results",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           },
           "default": {
             "description": "It did not work (RFC 9457)",
@@ -8322,7 +8717,7 @@
     },
     "/api/v1/orgs/{orgId}/messages/status": {
       "get": {
-        "summary": "See whether messages can be sent",
+        "summary": "See whether people can be written to and called",
         "x-permission": "event:edit",
         "parameters": [
           {
@@ -8345,10 +8740,14 @@
                   "properties": {
                     "email": {
                       "type": "boolean"
+                    },
+                    "phone": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "email"
+                    "email",
+                    "phone"
                   ],
                   "additionalProperties": false
                 }
@@ -9205,6 +9604,53 @@
                                   "personIds"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "phone.start_calls"
+                                  },
+                                  "say": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 600,
+                                    "pattern": "^[^{}<>]*$"
+                                  },
+                                  "question": {
+                                    "default": "",
+                                    "type": "string",
+                                    "maxLength": 200,
+                                    "pattern": "^[^{}<>]*$"
+                                  },
+                                  "language": {
+                                    "default": "multi",
+                                    "type": "string",
+                                    "enum": [
+                                      "en",
+                                      "hi",
+                                      "multi"
+                                    ]
+                                  },
+                                  "personIds": {
+                                    "minItems": 1,
+                                    "maxItems": 30,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "pattern": "^[0-9a-f]{24}$"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "say",
+                                  "question",
+                                  "language",
+                                  "personIds"
+                                ],
+                                "additionalProperties": false
                               }
                             ]
                           },
@@ -9460,6 +9906,70 @@
                                   "withoutAddress",
                                   "unsubscribed",
                                   "examples"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "phone.start_calls"
+                                  },
+                                  "language": {
+                                    "default": "multi",
+                                    "type": "string",
+                                    "enum": [
+                                      "en",
+                                      "hi",
+                                      "multi"
+                                    ]
+                                  },
+                                  "people": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "name": {
+                                          "type": "string"
+                                        },
+                                        "number": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "name",
+                                        "number"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "withoutNumber": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "refused": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "question": {
+                                    "type": "string"
+                                  },
+                                  "opening": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "language",
+                                  "people",
+                                  "withoutNumber",
+                                  "refused",
+                                  "question",
+                                  "opening"
                                 ],
                                 "additionalProperties": false
                               }
@@ -9900,6 +10410,51 @@
                           "personIds"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "phone.start_calls"
+                          },
+                          "say": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 600,
+                            "pattern": "^[^{}<>]*$"
+                          },
+                          "question": {
+                            "default": "",
+                            "type": "string",
+                            "maxLength": 200,
+                            "pattern": "^[^{}<>]*$"
+                          },
+                          "language": {
+                            "default": "multi",
+                            "type": "string",
+                            "enum": [
+                              "en",
+                              "hi",
+                              "multi"
+                            ]
+                          },
+                          "personIds": {
+                            "minItems": 1,
+                            "maxItems": 30,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{24}$"
+                            }
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "say",
+                          "personIds"
+                        ],
+                        "additionalProperties": false
                       }
                     ]
                   },
@@ -10204,6 +10759,53 @@
                             "personIds"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "phone.start_calls"
+                            },
+                            "say": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 600,
+                              "pattern": "^[^{}<>]*$"
+                            },
+                            "question": {
+                              "default": "",
+                              "type": "string",
+                              "maxLength": 200,
+                              "pattern": "^[^{}<>]*$"
+                            },
+                            "language": {
+                              "default": "multi",
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "hi",
+                                "multi"
+                              ]
+                            },
+                            "personIds": {
+                              "minItems": 1,
+                              "maxItems": 30,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{24}$"
+                              }
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "say",
+                            "question",
+                            "language",
+                            "personIds"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -10459,6 +11061,70 @@
                             "withoutAddress",
                             "unsubscribed",
                             "examples"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "phone.start_calls"
+                            },
+                            "language": {
+                              "default": "multi",
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "hi",
+                                "multi"
+                              ]
+                            },
+                            "people": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "number": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "withoutNumber": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "refused": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "question": {
+                              "type": "string"
+                            },
+                            "opening": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "language",
+                            "people",
+                            "withoutNumber",
+                            "refused",
+                            "question",
+                            "opening"
                           ],
                           "additionalProperties": false
                         }
@@ -10903,6 +11569,53 @@
                             "personIds"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "phone.start_calls"
+                            },
+                            "say": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 600,
+                              "pattern": "^[^{}<>]*$"
+                            },
+                            "question": {
+                              "default": "",
+                              "type": "string",
+                              "maxLength": 200,
+                              "pattern": "^[^{}<>]*$"
+                            },
+                            "language": {
+                              "default": "multi",
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "hi",
+                                "multi"
+                              ]
+                            },
+                            "personIds": {
+                              "minItems": 1,
+                              "maxItems": 30,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{24}$"
+                              }
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "say",
+                            "question",
+                            "language",
+                            "personIds"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -11158,6 +11871,70 @@
                             "withoutAddress",
                             "unsubscribed",
                             "examples"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "phone.start_calls"
+                            },
+                            "language": {
+                              "default": "multi",
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "hi",
+                                "multi"
+                              ]
+                            },
+                            "people": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "number": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "withoutNumber": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "refused": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "question": {
+                              "type": "string"
+                            },
+                            "opening": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "language",
+                            "people",
+                            "withoutNumber",
+                            "refused",
+                            "question",
+                            "opening"
                           ],
                           "additionalProperties": false
                         }
@@ -11622,6 +12399,53 @@
                             "personIds"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "phone.start_calls"
+                            },
+                            "say": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 600,
+                              "pattern": "^[^{}<>]*$"
+                            },
+                            "question": {
+                              "default": "",
+                              "type": "string",
+                              "maxLength": 200,
+                              "pattern": "^[^{}<>]*$"
+                            },
+                            "language": {
+                              "default": "multi",
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "hi",
+                                "multi"
+                              ]
+                            },
+                            "personIds": {
+                              "minItems": 1,
+                              "maxItems": 30,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{24}$"
+                              }
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "say",
+                            "question",
+                            "language",
+                            "personIds"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -11879,6 +12703,70 @@
                             "examples"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "phone.start_calls"
+                            },
+                            "language": {
+                              "default": "multi",
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "hi",
+                                "multi"
+                              ]
+                            },
+                            "people": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "number": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "withoutNumber": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "refused": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "question": {
+                              "type": "string"
+                            },
+                            "opening": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "language",
+                            "people",
+                            "withoutNumber",
+                            "refused",
+                            "question",
+                            "opening"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -11992,6 +12880,69 @@
                     "expiresAt",
                     "replaces",
                     "replacedBy"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "It did not work (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orgs/{orgId}/proposals/{proposalId}/practice": {
+      "post": {
+        "summary": "Get an address for hearing a call in the browser before it is approved",
+        "x-permission": "event:edit",
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          },
+          {
+            "name": "proposalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "sampleRate": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "sampleRate"
                   ],
                   "additionalProperties": false
                 }
@@ -12339,6 +13290,53 @@
                             "personIds"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "phone.start_calls"
+                            },
+                            "say": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 600,
+                              "pattern": "^[^{}<>]*$"
+                            },
+                            "question": {
+                              "default": "",
+                              "type": "string",
+                              "maxLength": 200,
+                              "pattern": "^[^{}<>]*$"
+                            },
+                            "language": {
+                              "default": "multi",
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "hi",
+                                "multi"
+                              ]
+                            },
+                            "personIds": {
+                              "minItems": 1,
+                              "maxItems": 30,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{24}$"
+                              }
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "say",
+                            "question",
+                            "language",
+                            "personIds"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -12594,6 +13592,70 @@
                             "withoutAddress",
                             "unsubscribed",
                             "examples"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "phone.start_calls"
+                            },
+                            "language": {
+                              "default": "multi",
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "hi",
+                                "multi"
+                              ]
+                            },
+                            "people": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "number": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "withoutNumber": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "refused": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "question": {
+                              "type": "string"
+                            },
+                            "opening": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "language",
+                            "people",
+                            "withoutNumber",
+                            "refused",
+                            "question",
+                            "opening"
                           ],
                           "additionalProperties": false
                         }
@@ -13027,6 +14089,51 @@
                           "personIds"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "phone.start_calls"
+                          },
+                          "say": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 600,
+                            "pattern": "^[^{}<>]*$"
+                          },
+                          "question": {
+                            "default": "",
+                            "type": "string",
+                            "maxLength": 200,
+                            "pattern": "^[^{}<>]*$"
+                          },
+                          "language": {
+                            "default": "multi",
+                            "type": "string",
+                            "enum": [
+                              "en",
+                              "hi",
+                              "multi"
+                            ]
+                          },
+                          "personIds": {
+                            "minItems": 1,
+                            "maxItems": 30,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{24}$"
+                            }
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "say",
+                          "personIds"
+                        ],
+                        "additionalProperties": false
                       }
                     ]
                   },
@@ -13330,6 +14437,53 @@
                             "personIds"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "phone.start_calls"
+                            },
+                            "say": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 600,
+                              "pattern": "^[^{}<>]*$"
+                            },
+                            "question": {
+                              "default": "",
+                              "type": "string",
+                              "maxLength": 200,
+                              "pattern": "^[^{}<>]*$"
+                            },
+                            "language": {
+                              "default": "multi",
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "hi",
+                                "multi"
+                              ]
+                            },
+                            "personIds": {
+                              "minItems": 1,
+                              "maxItems": 30,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{24}$"
+                              }
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "say",
+                            "question",
+                            "language",
+                            "personIds"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -13585,6 +14739,70 @@
                             "withoutAddress",
                             "unsubscribed",
                             "examples"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "phone.start_calls"
+                            },
+                            "language": {
+                              "default": "multi",
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "hi",
+                                "multi"
+                              ]
+                            },
+                            "people": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "number": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "withoutNumber": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "refused": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "question": {
+                              "type": "string"
+                            },
+                            "opening": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "language",
+                            "people",
+                            "withoutNumber",
+                            "refused",
+                            "question",
+                            "opening"
                           ],
                           "additionalProperties": false
                         }

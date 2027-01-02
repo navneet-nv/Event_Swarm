@@ -66,6 +66,13 @@ export const ruleModel: Model = {
     if (contentOf(request.messages[0]).startsWith('You are the helpline')) {
       return play(visitorTurn(last), request);
     }
+    if (contentOf(request.messages[0]).startsWith('You are on the phone')) {
+      const answer = { result: 'yes', note: 'Comes at half past nine.' };
+      return play(
+        last?.role === 'user' ? [['finish_call', answer]] : 'Thank you, goodbye!',
+        request,
+      );
+    }
     const question = contentOf(request.messages.findLast(({ role }) => role === 'user'));
     const late = /(\w+) is (\d+) minutes late/i.exec(question);
     let turn: Turn;
