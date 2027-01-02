@@ -6,6 +6,7 @@ import * as files from '../modules/files/file.repo.ts';
 import * as imports from '../modules/imports/import.repo.ts';
 import * as campaigns from '../modules/messages/campaign.repo.ts';
 import * as organizations from '../modules/organizations/organization.repo.ts';
+import { eraseOld } from '../modules/attendee/erase.ts';
 import { lookAfterPlaces } from '../modules/tickets/register.ts';
 import type { Logger } from '../lib/logger.ts';
 import { listWaitingRefunds } from '../modules/payments/payment.repo.ts';
@@ -42,6 +43,7 @@ export async function keepHouse(using: Options): Promise<void> {
       await jobs.add('file.check', { organizationId, fileId: doc._id.toString() });
     }
     await closeSilentRuns(organizationId);
+    await eraseOld(organizationId);
     await lookAfterPlaces(organizationId, using);
     if (payments) {
       await checkOpenOrders(organizationId, { provider: payments, jobs, logger }).catch(

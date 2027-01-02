@@ -9,7 +9,14 @@ import { createLogger } from '../src/lib/logger.ts';
 import { breakingChanges, describeApi } from '../src/lib/openapi.ts';
 import { FileModel } from '../src/modules/files/file.model.ts';
 import { createErrorHandler } from '../src/middleware/error-handler.ts';
-import { bodiesFor, makeProposal, makeWorld, type World } from './helpers/api.ts';
+import {
+  addressOf,
+  bodiesFor,
+  connections,
+  makeProposal,
+  makeWorld,
+  type World,
+} from './helpers/api.ts';
 import { testApp } from './helpers/test-app.ts';
 import { useTestDb } from './helpers/test-db.ts';
 
@@ -33,6 +40,7 @@ it('every route of the API is in the contract', () => {
     ...['/webhooks/resend', '/unsubscribe/:token', '/phone/status/:token'],
     '/webhooks/razorpay',
     '/phone/incoming/:token',
+    '/calendar/:file',
   ];
   expect(paths.filter((path) => others.includes(path))).toHaveLength(others.length);
   expect(routesOf(app)).toHaveLength(paths.length - others.length);
@@ -160,6 +168,7 @@ describe('junk', () => {
       'post /people': { name: 'A', email: null, phone: null },
     };
     const seen = new Set<number>();
+    const server = addressOf(app);
     for (const { method, path, spec } of routesOf(app)) {
       // Deleting would leave nothing for the routes after it
       if (method === 'delete') continue;
@@ -170,7 +179,11 @@ describe('junk', () => {
       for (const input of spec.query || spec.body
         ? spoiled(withAll as Record<string, unknown>)
         : [{}]) {
-        const call = request(app)[method](address).set('x-test-user', 'asha').set('x-visit', visit);
+        const call = request(server)
+          [method](address)
+          .agent(connections)
+          .set('x-test-user', 'asha')
+          .set('x-visit', visit);
         const { cursor, ...query } = input as Record<string, string>;
         const res = await (method === 'get'
           ? call.query(cursor === '' ? query : { ...query, cursor })

@@ -71,6 +71,10 @@ export type RegistrationDoc = Tenant &
     heldUntil: Date | null;
     personId: Types.ObjectId | null;
     checkedInAt: Date | null;
+    /** What they want to see, for their own page and calendar. */
+    savedSessions?: Types.ObjectId[];
+    /** When everything about the person was deleted. */
+    erasedAt?: Date | null;
     searchText: string;
     createdAt: Date;
     changedAt: Date;
@@ -90,6 +94,8 @@ const registrationSchema = new Schema<RegistrationDoc>(
     mail: { type: String, enum: ['sent', 'failed', null], default: null },
     personId: { type: Schema.Types.ObjectId, ref: 'Person', default: null },
     checkedInAt: { type: Date, default: null },
+    savedSessions: { type: [Schema.Types.ObjectId], default: [] },
+    erasedAt: { type: Date, default: null },
     searchText: { type: String, required: true },
   },
   // The phones at the doors ask for what has changed

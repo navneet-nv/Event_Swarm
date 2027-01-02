@@ -53,7 +53,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [x] S4-T10 · Hackathon: teams, projects, judging · done. Projects are shared out by a small algorithm of our own instead of OR-Tools. **Open:** a board for people who look for a team, files with a project, a summary by the AI for judges
 - [ ] S4-T11 · Sponsors, vendors and spending
 - [ ] S4-T12 · The event day. The board and reporting problems work. **Open:** shifts of volunteers, a page for each speaker, the emergency message, a summary of the day, a rehearsal with real people
-- [ ] S4-T13 · The attendee’s side. Visitors can ask the helpline. **Open:** everything that belongs to a ticket
+- [ ] S4-T13 · The attendee’s side. The page of a ticket has the code, a schedule of one’s own with a warning about clashes, a calendar address that follows changes, feedback without a name, a certificate that anybody can check, and “my data” to save or delete. Visitors can ask the helpline. **Open:** announcements and a map on that page, feedback for single sessions, themes in the comments by the AI, correcting a name. How soon a calendar program reads the address again is up to that program
 - [ ] S4-T14 · Retire v1. Does not apply: see 00-STACK.md
 - [ ] Gate 4
 
@@ -67,7 +67,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [ ] S5-T06 · Caching and limits
 - [ ] S5-T07 · Backups and disaster
 - [ ] S5-T08 · Security review
-- [ ] S5-T09 · Privacy and India’s DPDP Act
+- [ ] S5-T09 · Privacy and India’s DPDP Act. People with a ticket can save and delete what is kept about them, and one year after an event it is deleted by itself. **Open:** the list of data and services, the privacy notice, people who are only in the address book, what to do after a leak
 - [ ] S5-T10 · Plans, billing and support
 - [ ] S5-T11 · Drills and written steps
 - [ ] S5-T12 · Go live in steps

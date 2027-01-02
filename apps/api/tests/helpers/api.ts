@@ -20,7 +20,7 @@ import { expect } from 'vitest';
 
 type Method = 'get' | 'post' | 'patch' | 'delete' | 'put';
 
-const connections = new Agent({ keepAlive: true });
+export const connections = new Agent({ keepAlive: true });
 const addresses = new WeakMap<Express, string>();
 /**
  * One server for each app, for as long as the test runs. supertest would start a new one for every request,
@@ -176,6 +176,7 @@ export const bodiesFor = (
     submissionsUntil: null,
     criteria: [],
   },
+  'post /events/:eventId/certificates': { text: 'took part in' },
   'post /events/:eventId/judges': { name: 'Stolen' },
   'patch /events/:eventId/judges/:judgeId/conflicts': { teamIds: [] },
   'post /events/:eventId/doors': { name: 'Side gate' },

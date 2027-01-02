@@ -51,7 +51,3 @@ export async function findAddress(
     found && { organizationId: found.organizationId.toString(), eventId: found.eventId.toString() }
   );
 }
-
-export async function removeAddress(eventId: string, session: ClientSession): Promise<void> {
-  await AddressModel.deleteOne({ eventId }, { session });
-}

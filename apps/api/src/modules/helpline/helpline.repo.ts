@@ -141,11 +141,3 @@ export async function removeQuestion(
   );
   return deletedCount > 0;
 }
-
-/** For an event that is deleted as a whole. */
-export async function removeAll(scope: Scope, session: ClientSession): Promise<void> {
-  await HelplineModel.deleteMany(scope, { session });
-  await ArticleModel.deleteMany(scope, { session });
-  await ArticlePartModel.deleteMany(scope, { session });
-  await OpenQuestionModel.deleteMany(scope, { session });
-}

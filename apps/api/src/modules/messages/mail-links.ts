@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Env } from '../../config/env.ts';
+import { apiOriginOf, type Env } from '../../config/env.ts';
 import { readLink, signLink } from '../../lib/signed-link.ts';
 
 /** Emails are read for a long time. A link for leaving has to work for as long. */
@@ -20,7 +20,7 @@ const withoutSlash = (address: string) => address.replace(/\/$/, '');
 
 export function createMailLinks(env: LinkEnv): MailLinks {
   const web = withoutSlash(env.WEB_ORIGIN);
-  const api = withoutSlash(env.API_ORIGIN ?? env.RENDER_EXTERNAL_URL ?? 'http://localhost:4100');
+  const api = apiOriginOf(env);
   return {
     event: (slug) => (slug ? `${web}/e/${slug}` : web),
     ticket: (code) => `${web}/ticket/${code}`,

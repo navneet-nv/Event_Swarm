@@ -568,6 +568,111 @@ test('on the day of the event, a report shows up on the board and somebody takes
   await expect(page.getByText(/Done by asha/)).toBeVisible();
 });
 
+test('a visitor plans the day, says how it was, and gets a certificate that can be checked', async ({
+  browser,
+  page,
+}, info) => {
+  await signUp(page);
+  await page.getByLabel('Name of the organisation').fill('Robotics Club');
+  await page.getByRole('button', { name: 'Create organisation' }).click();
+  await page.getByLabel('Name of the event').fill('Demo Fest');
+  await page.getByLabel('Time zone').fill('UTC');
+  const today = new Date().toISOString().slice(0, 10);
+  await page.getByLabel('First day').fill(today);
+  await page.getByLabel('Last day').fill(today);
+  await page.getByRole('button', { name: 'Create event' }).click();
+  for (const room of ['Hall A', 'Hall B']) {
+    await page.getByLabel('Room name').fill(room);
+    await page.getByRole('button', { name: 'Add room' }).click();
+    await expect(page.getByRole('button', { name: `Delete ${room}` })).toBeVisible();
+  }
+  await addSession(page, 'Opening keynote', '09:00', '10:00', 'Hall A');
+  await expect(page.getByText('09:00–10:00')).toBeVisible();
+  await addSession(page, 'Robot workshop', '09:30', '11:00', 'Hall B');
+  await expect(page.getByText('09:30–11:00')).toBeVisible();
+  await page.getByRole('button', { name: 'Publish event' }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Open the public page' })).toBeVisible();
+  await goTo(page, 'Tickets');
+  await page.getByLabel('Name of the ticket').fill('Visitor');
+  await page.getByRole('button', { name: 'Add ticket' }).click();
+  const added = page.waitForResponse(
+    (res) => res.url().endsWith('/registrations') && res.request().method() === 'POST',
+  );
+  await page.getByLabel('Name of the guest').fill('Ben Thomas');
+  await page.getByRole('button', { name: 'Give a ticket' }).click();
+  const { code } = (await (await added).json()) as { code: string };
+
+  const other = await browser.newContext();
+  const visitor = await other.newPage();
+  await visitor.goto(`/ticket/${code}`);
+  await visitor.getByRole('checkbox', { name: /Opening keynote/ }).check();
+  await visitor.getByRole('button', { name: 'Choose more' }).click();
+  await visitor.getByRole('checkbox', { name: /Robot workshop/ }).check();
+  await expect(visitor.getByText('At the same time as “Robot workshop”')).toBeVisible();
+  await visitor.getByRole('radio', { name: '4 stars' }).check({ force: true });
+  await visitor.getByLabel(/^What should be better/).fill('More water, please.');
+  await visitor.getByRole('button', { name: 'Send' }).click();
+  await expect(visitor.getByRole('button', { name: 'Change my answer' })).toBeVisible();
+  await visitor.reload();
+  await expect(visitor.getByRole('checkbox', { name: /Robot workshop/ })).toBeChecked();
+  await expectNoAccessibilityProblems(visitor);
+  await visitor.screenshot({ path: info.outputPath('my-day.png'), fullPage: true });
+
+  // What a calendar on a phone reads
+  await visitor.getByText('Put it into my calendar').click();
+  const calendar = await visitor
+    .getByRole('textbox', { name: 'Address of my calendar' })
+    .inputValue();
+  const file = await (await visitor.request.get(calendar)).text();
+  expect(file).toContain('SUMMARY:Robot workshop');
+
+  // Nobody who stayed at home gets a certificate
+  await goTo(page, 'Afterwards');
+  await expect(page.getByText('More water, please.')).toBeVisible();
+  await page.getByRole('button', { name: 'Make certificates' }).click();
+  await expect(
+    page.getByText(/^0 made now, 0 in all\. 1 with a ticket did not come in/),
+  ).toBeVisible();
+  await goTo(page, 'Check-in');
+  await page.getByLabel('Where will the phone be?').fill('Main gate');
+  const made = page.waitForResponse(
+    (res) => res.url().endsWith('/doors') && res.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Add a phone' }).click();
+  const { key } = (await (await made).json()) as { key: string };
+  const door = await other.newPage();
+  await door.goto(`/door#${key}`);
+  await door.getByLabel('Name').fill('ben');
+  await door.getByRole('button', { name: 'Let in: Ben Thomas' }).click();
+  await expect(page.getByText('1 of 1 are here')).toBeVisible();
+  await goTo(page, 'Afterwards');
+  await page.getByRole('button', { name: 'Make certificates' }).click();
+  await expect(page.getByText(/^1 made now, 1 in all\./)).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('afterwards.png'), fullPage: true });
+
+  await visitor.reload();
+  await visitor.getByRole('link', { name: 'Open it' }).click();
+  const paper = visitor.getByRole('article', { name: 'Certificate' });
+  await expect(paper).toContainText('Ben Thomas');
+  await expect(visitor.getByText(/This certificate is real/)).toBeVisible();
+  await expectNoAccessibilityProblems(visitor);
+  await visitor.screenshot({ path: info.outputPath('certificate.png'), fullPage: true });
+  const certificate = visitor.url();
+
+  // Everything goes when somebody wants that, and the certificate with it
+  await visitor.goto(`/ticket/${code}`);
+  await visitor.getByText('My data', { exact: true }).click();
+  await visitor.getByRole('button', { name: 'Delete my data' }).click();
+  await visitor.getByRole('button', { name: 'Delete everything' }).click();
+  await expect(visitor.getByText(/^Everything about you is deleted/)).toBeVisible();
+  await visitor.goto(certificate);
+  await expect(visitor.getByRole('heading', { name: 'Not valid' })).toBeVisible();
+  await expectNoAccessibilityProblems(visitor);
+  await other.close();
+});
+
 test('a team hands in its project, and a judge scores it on the phone', async ({
   browser,
   page,

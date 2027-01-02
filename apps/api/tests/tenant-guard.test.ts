@@ -1,7 +1,7 @@
 import mongoose, { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import { inTransaction } from '../src/lib/db.ts';
-import { MissingTenantError } from '../src/lib/tenant-guard.ts';
+import { MissingTenantError, tenantGuard } from '../src/lib/tenant-guard.ts';
 import { AuditModel } from '../src/modules/audit/audit.model.ts';
 import { append } from '../src/modules/audit/audit.repo.ts';
 import { EventModel } from '../src/modules/events/event.models.ts';
@@ -16,8 +16,10 @@ const event = { organizationId, name: 'Fest', timezone: 'Asia/Kolkata', ...times
 /** Models without an organisation. Everyone's rows are in reach of a query, so each is a decision. */
 const WITHOUT_GUARD = [
   'AuditSeal', // One hash for the log of all organisations. It says nothing about any of them.
+  'Certificate', // Asked by anybody who reads the code on a paper. Says what is printed there
   'Membership',
   'Organization',
+  'PaymentOwner', // News about a payment names no organisation. Says whose it is, and nothing else
   'PublicAddress', // Asked by visitors, who belong to none. Says where an event is, not what is in it.
   'Stop', // Also has the switch for everybody
   'TicketCode', // Asked by whoever holds a ticket. The code cannot be guessed and is the permission
@@ -86,13 +88,12 @@ it('no document can be made without an organisation or move to another one', asy
 });
 
 it('every model has the guard, unless it is listed in this file', () => {
-  const unguarded = mongoose
-    .modelNames()
-    .filter(
-      (name) =>
-        !mongoose.model(name).schema.path('organizationId')?.options['immutable'] ||
-        name === 'Membership',
-    );
+  // The field alone is not enough: a model can have it and still be searched without it
+  const hasGuard = (name: string) => {
+    const { plugins } = mongoose.model(name).schema as unknown as { plugins: { fn: unknown }[] };
+    return plugins.some(({ fn }) => fn === tenantGuard);
+  };
+  const unguarded = mongoose.modelNames().filter((name) => !hasGuard(name));
   expect(unguarded.toSorted()).toEqual(WITHOUT_GUARD);
 });
 

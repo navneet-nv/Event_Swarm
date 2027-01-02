@@ -13,14 +13,11 @@ import { isDuplicateKey } from '../../lib/mongo-errors.ts';
 import { readPage } from '../../lib/page.ts';
 import type { OrgContext } from '../../middleware/require-org.ts';
 import * as audit from '../audit/audit.repo.ts';
-import { removeAll as removeContest } from '../contest/contest.service.ts';
-import { removeAll as removeDoors } from '../doors/door.repo.ts';
-import { removeAll as removeTickets } from '../tickets/ticket.repo.ts';
-import { removeAll as removeHelpline } from '../helpline/helpline.repo.ts';
 import * as sessions from '../schedule/session.repo.ts';
-import { insertAddress, makeSlug, removeAddress } from './address.ts';
+import { insertAddress, makeSlug } from './address.ts';
 import type { EventDoc, RoomDoc } from './event.models.ts';
 import * as events from './event.repo.ts';
+import { removeEvent, requireRemovable } from './remove-event.ts';
 
 const toEvent = (doc: EventDoc): Event => ({
   id: doc._id.toString(),
@@ -95,7 +92,7 @@ export async function updateEvent(
   });
 }
 
-/** With its rooms, sessions and their history. Only a draft: a public event is archived instead. */
+/** With everything that belongs to it. Only a draft: a public event is archived instead. */
 export async function deleteEvent(org: OrgContext, eventId: string): Promise<void> {
   await inTransaction(async (session) => {
     const event = await events.lockSchedule(org.id, eventId, session);
@@ -106,13 +103,9 @@ export async function deleteEvent(org: OrgContext, eventId: string): Promise<voi
         'Only a draft can be deleted. Archive this event, or make it a draft first.',
       );
     }
-    await sessions.removeAll({ organizationId: org.id, eventId }, session);
-    await events.deleteEvent(org.id, eventId, session);
-    await removeAddress(eventId, session);
-    await removeHelpline({ organizationId: org.id, eventId }, session);
-    await removeTickets({ organizationId: org.id, eventId }, session);
-    await removeDoors({ organizationId: org.id, eventId }, session);
-    await removeContest({ organizationId: org.id, eventId }, session);
+    const scope = { organizationId: org.id, eventId };
+    await requireRemovable(scope, session);
+    await removeEvent(scope, session);
     await audit.record(org, 'event.deleted', eventId, session, { name: event.name });
   });
 }

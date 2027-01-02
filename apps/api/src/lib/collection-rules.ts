@@ -166,6 +166,11 @@ const RULES: Record<string, Record<string, unknown>> = {
     judgeId: { $type: 'objectId' },
     teamId: { $type: 'objectId' },
   },
+  Feedback: {
+    organizationId: { $type: 'objectId' },
+    registrationId: { $type: 'objectId' },
+    stars: { $gte: 1, $lte: 5 },
+  },
   Issue: { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
   SeenProblem: { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
   Suppression: { organizationId: { $type: 'objectId' }, address: { $type: 'string' } },

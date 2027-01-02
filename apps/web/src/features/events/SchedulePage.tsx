@@ -174,7 +174,7 @@ function EventStatus({ orgId, event, changes }: { orgId: string; event: Event; c
           <ConfirmButton
             variant="destructive"
             question={`Delete ${event.name}?`}
-            consequence="Its rooms, sessions and history go too. This cannot be undone. People stay."
+            consequence="Everything that belongs to it goes too: rooms, sessions, tickets, messages and calls. Tickets stop working, and nobody is told. This cannot be undone. People stay."
             action="Delete event"
             onConfirm={() =>
               remove.mutate(undefined, {

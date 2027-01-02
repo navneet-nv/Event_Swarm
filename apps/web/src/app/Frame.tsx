@@ -1,5 +1,6 @@
 import { can, type Permission, type Role } from '@elswarm/shared';
 import {
+  AwardIcon,
   BotIcon,
   CalendarDaysIcon,
   CheckCheckIcon,
@@ -63,6 +64,7 @@ const EVENT: Group[] = [
       { text: 'Contest', to: '/contest', icon: TrophyIcon, allow: 'event:edit' },
       { text: 'Helpline', to: '/helpline', icon: LifeBuoyIcon, allow: 'event:edit' },
       { text: 'Talks', to: '/talks', icon: MessagesSquareIcon, allow: 'event:edit' },
+      { text: 'Afterwards', to: '/afterwards', icon: AwardIcon, allow: 'event:edit' },
     ],
   },
 ];

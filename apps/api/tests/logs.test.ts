@@ -67,6 +67,7 @@ describe('taking personal data out of a text', () => {
   it('leaves no permission in an address', () => {
     expect(safePath('/api/v1/uploads/abc.def?x=1')).toBe('/api/v1/uploads/[secret]');
     expect(safePath('/api/v1/voice/abc.def')).toBe('/api/v1/voice/[secret]');
+    expect(safePath('/api/v1/calendar/abc.ics')).toBe('/api/v1/calendar/[secret]');
     expect(safePath('/api/v1/orgs/1/people?q=asha')).toBe('/api/v1/orgs/1/people');
   });
 });

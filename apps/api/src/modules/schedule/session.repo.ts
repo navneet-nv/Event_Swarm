@@ -138,15 +138,6 @@ export async function remove(
   );
 }
 
-/** For an event that is deleted as a whole. */
-export async function removeAll(
-  { organizationId, eventId }: Scope,
-  session: ClientSession,
-): Promise<void> {
-  await SessionModel.deleteMany({ organizationId, eventId }, { session });
-  await RevisionModel.deleteMany({ organizationId, eventId }, { session });
-}
-
 export const toSnapshot = (doc: SessionDoc): Snapshot => ({
   title: doc.title,
   roomId: doc.roomId,

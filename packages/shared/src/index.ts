@@ -2,6 +2,7 @@ export * from './permissions.ts';
 export * from './schemas/access-key.ts';
 export * from './schemas/agent.ts';
 export * from './schemas/api.ts';
+export * from './schemas/attendee.ts';
 export * from './schemas/call.ts';
 export * from './schemas/contest.ts';
 export * from './schemas/door.ts';

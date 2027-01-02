@@ -193,6 +193,8 @@ const inside = routesOf(app)
 
 /** What these say for our own IDs here, because of something that has nothing to do with the owner. */
 const OTHERWISE: Record<string, number> = {
+  // Somebody has paid for this event, so it has to stay (tests/delete-event.test.ts)
+  'delete /events/:eventId': 409,
   'post /proposals/:proposalId/practice': 400, // It is for calls, and this proposal is about the schedule
   'post /registrations/:registrationId/send': 503, // No email service is connected
   // Nobody has handed in or judged anything
@@ -328,6 +330,12 @@ describe('members', () => {
       'post /public/tickets/:code/team/project',
       'get /public/judge',
       'post /public/judge/teams/:teamId/score',
+      'get /public/tickets/:code/day',
+      'post /public/tickets/:code/saved',
+      'post /public/tickets/:code/feedback',
+      'get /public/tickets/:code/data',
+      'post /public/tickets/:code/erase',
+      'get /public/certificates/:certificate',
       'get /public/events/:slug/runs',
       'post /public/events/:slug/runs',
       'get /public/events/:slug/runs/:runId',

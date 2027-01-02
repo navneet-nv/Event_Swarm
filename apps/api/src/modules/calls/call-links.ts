@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Env } from '../../config/env.ts';
+import { apiOriginOf, type Env } from '../../config/env.ts';
 import { readLink, signLink } from '../../lib/signed-link.ts';
 import type { CallScope } from './call.repo.ts';
 
@@ -32,8 +32,7 @@ const CallerSchema = LineSchema.extend({ visitId: z.string() });
 export type HelplineScope = z.output<typeof LineSchema>;
 export type Caller = z.output<typeof CallerSchema>;
 
-const apiOf = (env: LinkEnv) =>
-  `${(env.API_ORIGIN ?? env.RENDER_EXTERNAL_URL ?? 'http://localhost:4100').replace(/\/$/, '')}/api/v1/phone`;
+const apiOf = (env: LinkEnv) => `${apiOriginOf(env)}/api/v1/phone`;
 /** Where a phone service asks what to do with a call for the helpline of an event. */
 export const incomingAddress = (env: LinkEnv, scope: HelplineScope) =>
   `${apiOf(env)}/incoming/${signLink(env.LINK_SECRET, 'incoming', scope, Date.now() + INCOMING_MS)}`;

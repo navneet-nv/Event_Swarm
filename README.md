@@ -66,6 +66,14 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
 
 ![A phone for the main gate is added by scanning a code](docs/images/check-in.png)
 
+**For everybody with a ticket**
+
+- They choose their sessions and see at once when two are at the same time. Their calendar follows when one of them moves
+- After the event has begun they say how it is, with stars and a comment. Organisers read it without names
+- Whoever was checked in gets a certificate with a code. Anybody can look up whether it is real
+- They can save a copy of everything that is kept about them, or have it deleted. A test searches the whole database
+  afterwards. A year after an event this happens by itself
+
 **Hackathons and contests**
 
 - Teams form with their ticket and a code of six letters, and hand in until a deadline by our clock

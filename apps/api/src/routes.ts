@@ -7,6 +7,7 @@ import { requireOrg } from './middleware/require-org.ts';
 import { createRequireUser } from './middleware/require-user.ts';
 import { addAccessKeyRoutes } from './modules/access-keys/access-key.routes.ts';
 import { addProposalRoutes } from './modules/approvals/proposal.routes.ts';
+import { addAttendeeRoutes } from './modules/attendee/attendee.routes.ts';
 import { addAuditRoutes } from './modules/audit/audit.routes.ts';
 import { addCallRoutes } from './modules/calls/call.routes.ts';
 import { addContestRoutes } from './modules/contest/contest.routes.ts';
@@ -72,6 +73,7 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addDoorRoutes(org);
   addWatchRoutes(org);
   addContestRoutes(org);
+  addAttendeeRoutes(org);
   addRunRoutes(org, runner, voice);
   addHelplineRoutes(org, dependencies);
   addAccessKeyRoutes(org);

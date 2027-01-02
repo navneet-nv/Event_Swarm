@@ -1,10 +1,13 @@
 import { TicketSchema, type Ticket } from '@elswarm/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useParams } from 'react-router';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { QrCode } from '@/components/QrCode';
 import { QueryState } from '@/components/QueryState';
 import { Button } from '@/components/ui/button';
+import { MyData } from '@/features/attendee/MyData';
+import { MyDay } from '@/features/attendee/MyDay';
 import { MyTeam } from '@/features/contest/MyTeam';
 import { formatDay, formatTime } from '@/features/events/format';
 import { useApiClient } from '@/lib/api-client-context';
@@ -117,6 +120,15 @@ function Content({ ticket, act }: { ticket: Ticket; act: Act }) {
 
 function TicketView({ code }: { code: string }) {
   const { ticket, act } = useTicket(code);
+  const [isErased, setErased] = useState(false);
+  if (isErased) {
+    return (
+      <p role="status">
+        Everything about you is deleted, and the ticket with it. Only payments stay, without your
+        name, because tax law wants them.
+      </p>
+    );
+  }
   return (
     <QueryState query={ticket}>
       {(data) => {
@@ -134,12 +146,18 @@ function TicketView({ code }: { code: string }) {
               </p>
             </header>
             <Content ticket={data} act={act} />
-            {data.status === 'confirmed' && <MyTeam code={code} timezone={timezone} />}
+            {data.status === 'confirmed' && (
+              <>
+                <MyTeam code={code} timezone={timezone} />
+                <MyDay code={code} timezone={timezone} />
+              </>
+            )}
             {act.error && (
               <p role="alert" className="text-destructive">
                 {act.error.message}
               </p>
             )}
+            <MyData code={code} onErased={() => setErased(true)} />
             {slug && (
               <p>
                 <a href={`/e/${slug}`} className="underline">

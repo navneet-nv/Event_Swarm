@@ -73,9 +73,3 @@ export async function listDoubles(scope: Scope, limit: number): Promise<ScanDoc[
     .limit(limit)
     .lean<ScanDoc[]>();
 }
-
-/** For a draft event that is deleted. */
-export async function removeAll(scope: Scope, session: ClientSession): Promise<void> {
-  await DoorModel.deleteMany({ ...scope }, { session });
-  await ScanModel.deleteMany({ ...scope }, { session });
-}

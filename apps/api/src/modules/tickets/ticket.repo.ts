@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Question, RegistrationStatus } from '@elswarm/shared';
 import mongoose, { type ClientSession } from 'mongoose';
 import { startingAfter, type Page } from '../../lib/page.ts';
+import { EventModel } from '../events/event.models.ts';
 import {
   FormModel,
   LIVE,
@@ -276,6 +277,35 @@ export async function list(
   })
     .sort({ createdAt: -1, _id: -1 })
     .limit(page.limit)
+    .lean<RegistrationDoc[]>();
+}
+
+export async function setSavedSessions(
+  { _id, organizationId }: Key,
+  sessionIds: string[],
+): Promise<void> {
+  const savedSessions = sessionIds.map((id) => new mongoose.Types.ObjectId(id));
+  await RegistrationModel.updateOne({ organizationId, _id }, { $set: { savedSessions } });
+}
+export async function listConfirmed(scope: Scope): Promise<RegistrationDoc[]> {
+  return RegistrationModel.find({ ...scope, status: 'confirmed' })
+    .sort({ _id: 1 })
+    .lean<RegistrationDoc[]>();
+}
+/** Registrations for events that were over before this, and that still say who somebody was. */
+export async function listOfOldEvents(
+  organizationId: string,
+  before: Date,
+  limit: number,
+): Promise<RegistrationDoc[]> {
+  const old = await EventModel.find(
+    { organizationId, endsAt: mongoose.trusted({ $lt: before }) },
+    { _id: 1 },
+  ).lean<{ _id: mongoose.Types.ObjectId }[]>();
+  if (old.length === 0) return [];
+  const eventId = mongoose.trusted({ $in: old.map(({ _id }) => _id) });
+  return RegistrationModel.find({ organizationId, eventId, erasedAt: null })
+    .limit(limit)
     .lean<RegistrationDoc[]>();
 }
 

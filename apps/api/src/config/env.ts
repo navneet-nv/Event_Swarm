@@ -123,3 +123,10 @@ export function parseEnv(source: EnvSource): Env {
     `Invalid environment variables:\n${lines.join('\n')}\nSee apps/api/.env.example for every variable.`,
   );
 }
+
+/** Where others reach this API, without a slash at the end. */
+export const apiOriginOf = ({
+  API_ORIGIN,
+  RENDER_EXTERNAL_URL,
+}: Pick<Env, 'API_ORIGIN' | 'RENDER_EXTERNAL_URL'>): string =>
+  (API_ORIGIN ?? RENDER_EXTERNAL_URL ?? 'http://localhost:4100').replace(/\/$/, '');

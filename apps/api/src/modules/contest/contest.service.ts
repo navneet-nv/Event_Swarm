@@ -588,11 +588,3 @@ export async function saveProject(
   });
   return readMyTeam(code);
 }
-
-/** For a draft event that is deleted. */
-export async function removeAll(scope: Scope, session: ClientSession): Promise<void> {
-  await ContestModel.deleteMany({ ...scope }, { session });
-  await TeamModel.deleteMany({ ...scope }, { session });
-  await JudgeModel.deleteMany({ ...scope }, { session });
-  await ScoreModel.deleteMany({ ...scope }, { session });
-}

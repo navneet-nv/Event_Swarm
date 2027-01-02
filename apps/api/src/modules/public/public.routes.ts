@@ -20,6 +20,8 @@ import type { AppDependencies } from '../../app.ts';
 import { publicEndpoints } from '../../lib/endpoint.ts';
 import { notFound, unavailable } from '../../lib/errors.ts';
 import { readPage } from '../../lib/page.ts';
+import { apiOriginOf } from '../../config/env.ts';
+import { addPublicAttendeeRoutes } from '../attendee/attendee.routes.ts';
 import { addPublicContestRoutes } from '../contest/contest.routes.ts';
 import { addPhoneRoutes } from '../doors/door.routes.ts';
 import { createEmailSender } from '../../email/index.ts';
@@ -127,6 +129,7 @@ export function createPublicRouter(dependencies: AppDependencies): Router {
 
   addPhoneRoutes(route);
   addPublicContestRoutes(route);
+  addPublicAttendeeRoutes(route, apiOriginOf(env));
 
   // The same as for organisers, with the pass instead of a sign-in
   route.get(

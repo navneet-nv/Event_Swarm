@@ -61,8 +61,12 @@ const teamSchema = new Schema<TeamDoc>(
 teamSchema.plugin(tenantGuard);
 teamSchema.index({ organizationId: 1, eventId: 1, joinCode: 1 }, { unique: true });
 teamSchema.index({ organizationId: 1, eventId: 1, name: 1 }, { unique: true });
-// Nobody is in two teams, whatever the code does
-teamSchema.index({ organizationId: 1, members: 1 }, { unique: true });
+// Nobody is in two teams, whatever the code does. Without the filter, two teams that everybody has left
+// would count as having the same member.
+teamSchema.index(
+  { organizationId: 1, members: 1 },
+  { unique: true, partialFilterExpression: { members: { $type: 'objectId' } } },
+);
 export const TeamModel = model<TeamDoc>('Team', teamSchema, 'teams');
 
 export type JudgeDoc = Tenant & {
