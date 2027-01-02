@@ -1,7 +1,9 @@
 import {
   CreateSessionSchema,
   PageQuerySchema,
+  FindWaysSchema,
   PublishDraftsSchema,
+  WaysSchema,
   PublishedDraftsSchema,
   RestoreScheduleSchema,
   ScheduleDiffSchema,
@@ -12,6 +14,7 @@ import {
 } from '@elswarm/shared';
 import type { OrgEndpoints } from '../../lib/endpoint.ts';
 import * as service from './schedule.service.ts';
+import { findWays } from './ways.service.ts';
 
 const view = 'event:view';
 const edit = 'event:edit';
@@ -61,6 +64,17 @@ export function addScheduleRoutes(route: OrgEndpoints): void {
     ({ org, params }) => service.deleteSession(org, params.eventId, params.sessionId),
   );
 
+  route.post(
+    '/events/:eventId/schedule/ways',
+    {
+      summary: 'Work out what else has to move. Nothing changes',
+      allow: edit,
+      body: FindWaysSchema,
+      response: WaysSchema,
+      notRepeatable: 'It is a question',
+    },
+    ({ org, params, body }) => findWays(org, params.eventId, body),
+  );
   route.post(
     '/events/:eventId/schedule/publish',
     {

@@ -163,6 +163,43 @@ test('a session is dragged to another time and room, and comes back with one cli
   await expect(keynote).toBeFocused();
 });
 
+test('what does not fit gets a way, which is approved and then in the schedule', async ({
+  page,
+}, info) => {
+  await makeEvent(page);
+  await page.getByLabel('Room name').fill('Hall B');
+  await page.getByRole('button', { name: 'Add room' }).click();
+  await expect(page.getByRole('button', { name: 'Delete Hall B' })).toBeVisible();
+  await addSession(page, 'Robot workshop', '10:00', '11:00', 'Hall A');
+  await expect(page.getByText('10:00–11:00')).toBeVisible();
+
+  // On the board, one step at a time until it is in the way of the workshop
+  await page.getByRole('button', { name: 'Board' }).click();
+  await page.getByRole('button', { name: /^Opening keynote \d/ }).focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Find a way' }).click();
+  await page.getByRole('button', { name: 'Find ways' }).click();
+  await expect(page.getByText('Fewest changes · Shortest delay')).toBeVisible();
+  await expect(page.getByText('Everybody stays in their room')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('ways.png'), fullPage: true });
+  await page
+    .getByRole('button', { name: 'Prepare this one: Everybody stays in their room' })
+    .click();
+  await expect(page.getByText('“Opening keynote” should be at 09:30 in Hall A.')).toBeVisible();
+  await page.getByRole('button', { name: /^Approve/ }).click();
+  await expect(page.getByText('Done', { exact: true })).toBeVisible();
+  await goTo(page, 'Events');
+  await page
+    .getByRole('link', { name: /Demo Fest/ })
+    .first()
+    .click();
+  await expect(page.getByText('09:30–10:30')).toBeVisible();
+  await expect(page.getByText('10:30–11:30')).toBeVisible();
+});
+
 test('somebody else cannot open my event, and a signed-out visitor is sent to sign in', async ({
   page,
 }) => {

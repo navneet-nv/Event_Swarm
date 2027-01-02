@@ -1,4 +1,4 @@
-import { formatPaise, fromLocal, toLocal, type Permission } from '@elswarm/shared';
+import { formatPaise, fromLocal, toLocal, type Permission, type Ways } from '@elswarm/shared';
 import { z } from 'zod';
 import { badRequest, notFound } from '../lib/errors.ts';
 import { listProposals, propose } from '../modules/approvals/proposal.service.ts';
@@ -6,6 +6,7 @@ import { readBudget } from '../modules/money/money.service.ts';
 import * as people from '../modules/people/person.repo.ts';
 import { readLive } from '../modules/watch/watch.service.ts';
 import type { SessionDoc } from '../modules/schedule/schedule.models.ts';
+import { findWays } from '../modules/schedule/ways.service.ts';
 import {
   loadSchedule,
   requireRoom,
@@ -280,6 +281,100 @@ const proposeScheduleChanges = tool({
   },
 });
 
+/** What the question is about, the same for asking and for choosing. */
+const wayInput = {
+  session: sessionId,
+  shiftMinutes: z
+    .number()
+    .int()
+    .min(5)
+    .max(600)
+    .nullable()
+    .describe('How much later it can begin. null when a time is given'),
+  start: time.nullable().describe('When it can begin. null when shiftMinutes is given'),
+  room: z.string().nullable().describe('Another room that it has to go to. null for its own'),
+  keep: z.array(sessionId).max(30).describe('Sessions that must not move, such as lunch'),
+};
+async function waysFor(
+  context: AgentContext,
+  input: z.output<z.ZodObject<typeof wayInput>>,
+): Promise<{ schedule: Schedule; ways: Ways }> {
+  const { session, shiftMinutes, start, room, keep } = input;
+  if ((shiftMinutes === null) === (start === null)) {
+    throw badRequest('Give either shiftMinutes or start.');
+  }
+  const schedule = await loadSchedule(context);
+  const doc = requireSession(schedule, session);
+  const startsAt =
+    start === null
+      ? new Date(+doc.startsAt + (shiftMinutes ?? 0) * 60_000).toISOString()
+      : momentOf(schedule, schedule.line(doc).day, start);
+  const ways = await findWays(context.org, context.eventId, {
+    sessionId: doc._id.toString(),
+    startsAt,
+    ...(room !== null && { roomId: requireRoom(schedule, room)._id.toString() }),
+    keep: keep.map((one) => requireSession(schedule, one)._id.toString()),
+  });
+  return { schedule, ways };
+}
+const GOOD_FOR = {
+  fewest: 'fewest changes',
+  shortest: 'shortest delay',
+  same_rooms: 'everybody stays in their room',
+};
+
+const findWaysOut = tool({
+  name: 'find_ways',
+  kind: 'read',
+  label: 'Works out what else has to move',
+  description:
+    'For a session that is late or needs another room, when something else is in the way: works out up to three complete ways in which nothing clashes. Each has a number for propose_way.',
+  allow: 'event:edit',
+  input: z.strictObject(wayInput),
+  async run(context, input) {
+    const { schedule, ways } = await waysFor(context, input);
+    const clock = (iso: string) => toLocal(iso, schedule.event.timezone).slice(11);
+    const roomOf = (id: string | null) =>
+      schedule.rooms.find(({ _id }) => _id.toString() === id)?.name ?? 'no room';
+    if (ways.options.length === 0) return { result: { ways: [], unless: ways.unless } };
+    return {
+      result: {
+        ways: ways.options.map((way, at) => ({
+          number: at + 1,
+          goodFor: way.aims.map((aim) => GOOD_FOR[aim]),
+          moves: way.changes.map(
+            ({ title, before, after }) =>
+              `${title}: from ${clock(before.startsAt)}, ${roomOf(before.roomId)} to ${clock(after.startsAt)}-${clock(after.endsAt)}, ${roomOf(after.roomId)}`,
+          ),
+          peopleWhoChoseThem: way.affected,
+          dayEndsAt: way.dayEndsAt && clock(way.dayEndsAt),
+        })),
+      },
+    };
+  },
+});
+
+const proposeWay = tool({
+  name: 'propose_way',
+  kind: 'propose',
+  label: 'Prepares this way for approval',
+  description:
+    'Prepares one of the ways from find_ways, with the same input and its number. A person has to approve it.',
+  allow: 'event:edit',
+  input: z.strictObject({ ...wayInput, number: z.number().int().min(1).max(3), reason }),
+  async run(context, { number, reason: why, ...input }) {
+    const { schedule, ways } = await waysFor(context, input);
+    const way = ways.options[number - 1];
+    if (!way) throw badRequest(ways.unless ?? `There are only ${ways.options.length} ways.`);
+    const changes = way.changes.map(({ sessionId: id, after }) => ({
+      do: 'change',
+      sessionId: id,
+      set: after,
+    }));
+    return proposeChanges(context, schedule, changes, why);
+  },
+});
+
 const proposeNewSession = tool({
   name: 'propose_new_session',
   kind: 'propose',
@@ -496,7 +591,9 @@ export const ORGANIZER_TOOLS: readonly Tool[] = [
   findClashes,
   findProblemsNow,
   readBudgetNow,
+  findWaysOut,
   proposeScheduleChanges,
+  proposeWay,
   proposeNewSession,
   proposeMessage,
   proposeCalls,

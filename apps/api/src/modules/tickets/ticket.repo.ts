@@ -287,6 +287,14 @@ export async function setSavedSessions(
   const savedSessions = sessionIds.map((id) => new mongoose.Types.ObjectId(id));
   await RegistrationModel.updateOne({ organizationId, _id }, { $set: { savedSessions } });
 }
+/** How many people with a good ticket have one of these sessions in their own schedule. */
+export async function countWhoSaved(scope: Scope, sessionIds: string[]): Promise<number> {
+  return RegistrationModel.countDocuments({
+    ...scope,
+    status: 'confirmed',
+    savedSessions: mongoose.trusted({ $in: sessionIds }),
+  });
+}
 export async function listConfirmed(scope: Scope): Promise<RegistrationDoc[]> {
   return RegistrationModel.find({ ...scope, status: 'confirmed' })
     .sort({ _id: 1 })

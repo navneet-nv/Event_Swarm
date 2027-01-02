@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { ApiError } from '@/lib/api-client';
 import type { useScheduleChanges } from './api';
 import {
   clashOf,
@@ -106,10 +107,12 @@ type Props = {
   sessions: Session[];
   /** null for somebody who may only look. */
   changes: ReturnType<typeof useScheduleChanges> | null;
+  /** It did not fit, and somebody wants to know what else would have to move. */
+  onStuck: (session: Session, wish: Pick<Place, 'startsAt' | 'roomId'>) => void;
 };
 
 /** One day with its rooms side by side. Everything works with the keyboard as well. */
-export function ScheduleBoard({ event, rooms, sessions, changes }: Props) {
+export function ScheduleBoard({ event, rooms, sessions, changes, onStuck }: Props) {
   const { timezone } = event;
   const active = useMemo(() => sessions.filter(({ status }) => status !== 'cancelled'), [sessions]);
   const days = useMemo(
@@ -151,7 +154,13 @@ export function ScheduleBoard({ event, rooms, sessions, changes }: Props) {
         action: { label: 'Undo', onClick: back },
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'It could not be moved.');
+      const { startsAt, roomId } = place;
+      toast.error(error instanceof Error ? error.message : 'It could not be moved.', {
+        ...(error instanceof ApiError &&
+          error.status === 409 && {
+            action: { label: 'Find a way', onClick: () => onStuck(session, { startsAt, roomId }) },
+          }),
+      });
     } finally {
       setSaving(null);
     }

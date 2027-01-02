@@ -16,6 +16,7 @@ import { useRemoveEvent, useSchedule, useScheduleChanges } from './api';
 import { byDay, formatTime } from './format';
 import { ScheduleBoard } from './ScheduleBoard';
 import { SessionForm } from './SessionForm';
+import { WaysOut, type Wish } from './WaysOut';
 
 type Changes = ReturnType<typeof useScheduleChanges>;
 const showError = { onError: (error: Error) => toast.error(error.message) };
@@ -33,9 +34,13 @@ type RowProps = {
   rooms: Room[];
   /** null for somebody who may only look. */
   changes: Changes | null;
+  /** When the page was opened. */
+  openedAt: number;
+  onLate: () => void;
 };
 
-function SessionRow({ orgId, event, session, rooms, changes }: RowProps) {
+function SessionRow(props: RowProps) {
+  const { orgId, event, session, rooms, changes, openedAt, onLate } = props;
   const [isEditing, setEditing] = useState(false);
   const { id, title, status, version, startsAt, endsAt, people, audience } = session;
   if (isEditing && changes) {
@@ -60,6 +65,7 @@ function SessionRow({ orgId, event, session, rooms, changes }: RowProps) {
     );
   }
   const next = NEXT[status];
+  const isPlanned = status === 'published' && Date.parse(startsAt) > openedAt;
   const room = rooms.find((candidate) => candidate.id === session.roomId);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
@@ -98,6 +104,11 @@ function SessionRow({ orgId, event, session, rooms, changes }: RowProps) {
           >
             Edit
           </Button>
+          {isPlanned && (
+            <Button variant="outline" size="sm" aria-label={`Late: ${title}`} onClick={onLate}>
+              Late?
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -233,6 +244,9 @@ export function SchedulePage() {
   const organization = useOrganization(orgId);
   const schedule = useSchedule(orgId, eventId);
   const changes = useScheduleChanges(orgId, eventId);
+  const [openedAt] = useState(() => Date.now());
+  /** The session for which we look for a way. */
+  const [stuck, setStuck] = useState<{ session: Session; wish?: Wish } | null>(null);
   const mayEdit = !!organization.data && can(organization.data.role, 'event:edit');
 
   return (
@@ -247,6 +261,17 @@ export function SchedulePage() {
           {mayEdit && event.status !== 'archived' && <Checklist orgId={orgId} eventId={eventId} />}
           {mayEdit && <PublishDrafts event={event} sessions={sessions} changes={changes} />}
           {sessions.length === 0 && <p>No sessions yet.</p>}
+          {mayEdit && stuck && (
+            <WaysOut
+              key={`${stuck.session.id} ${stuck.wish?.startsAt ?? ''} ${stuck.wish?.roomId ?? ''}`}
+              orgId={orgId}
+              event={event}
+              rooms={rooms}
+              sessions={sessions}
+              {...stuck}
+              onClose={() => setStuck(null)}
+            />
+          )}
           {sessions.length > 0 && (
             <div role="group" aria-label="How to show it" className="flex gap-2">
               {(['list', 'board'] as const).map((one) => (
@@ -268,6 +293,7 @@ export function SchedulePage() {
               rooms={rooms}
               sessions={sessions}
               changes={mayEdit ? changes : null}
+              onStuck={(session, wish) => setStuck({ session, wish })}
             />
           )}
           {view === 'list' &&
@@ -283,6 +309,8 @@ export function SchedulePage() {
                       session={session}
                       rooms={rooms}
                       changes={mayEdit ? changes : null}
+                      openedAt={openedAt}
+                      onLate={() => setStuck({ session })}
                     />
                   ))}
                 </ul>

@@ -206,27 +206,59 @@ describe('the tools', () => {
         Object.values(mongoose.models).map((model) => model.collection.find().toArray()),
       ),
     );
-  const READS: [string, unknown][] = [
+  const reads = (): [string, unknown][] => [
     ['find_sessions', { text: null, day: null, room: null, person: null }],
     ['find_free_rooms', { day: '2035-03-01', start: '09:00', end: '09:30' }],
     ['find_clashes', {}],
     ['find_problems', {}],
     ['read_budget', {}],
+    [
+      'find_ways',
+      { session: ref(world.session), shiftMinutes: 30, start: null, room: null, keep: [] },
+    ],
   ];
 
   it('that read change nothing and give no contact details', async () => {
-    const reads = ORGANIZER_TOOLS.filter(({ kind }) => kind === 'read').map(({ name }) => name);
-    expect(READS.map(([name]) => name)).toEqual(reads);
+    const names = ORGANIZER_TOOLS.filter(({ kind }) => kind === 'read').map(({ name }) => name);
+    expect(reads().map(([name]) => name)).toEqual(names);
     await world.call('patch', `/orgs/${world.org.id}/people/${world.speaker.id}`, {
       phone: '+91 98765 43210',
       version: 1,
     });
     const before = await everything();
-    for (const [name, input] of READS) {
+    for (const [name, input] of reads()) {
       const text = JSON.stringify(await use(name, input));
       expect(text, name).not.toMatch(/@|98765/);
     }
     expect(await everything()).toBe(before);
+  });
+
+  it('work out what else has to move, and prepare the way that was chosen', async () => {
+    await world.make<Session>(`${world.base}/sessions`, {
+      title: 'Git workshop',
+      roomId: world.room.id,
+      status: 'published',
+      ...at('10:00', '11:00'),
+    });
+    await world.make<Room>(`${world.base}/rooms`, { name: 'Lab', capacity: 500 });
+    const input = { session: ref(world.session), shiftMinutes: 30, start: null, room: null, keep: [] }; // prettier-ignore
+    const { result: found } = await use('find_ways', input);
+    expect(found).toMatchObject({
+      ways: [
+        { number: 1, goodFor: ['fewest changes', 'shortest delay'], moves: ['Opening keynote: from 09:00, Hall A to 09:30-10:30, Lab'] },
+        { number: 2, goodFor: ['everybody stays in their room'], moves: [expect.stringContaining('to 09:30-10:30, Hall A'), 'Git workshop: from 10:00, Hall A to 10:30-11:30, Hall A'] },
+      ],
+    }); // prettier-ignore
+    const { result: prepared } = await use('propose_way', { ...input, number: 2, reason: 'She is late' }); // prettier-ignore
+    expect(prepared).toMatchObject({
+      status: 'waiting for approval, nothing has changed yet',
+      changes: [
+        { after: 'Opening keynote, 2035-03-01 09:30 to 10:30, published' },
+        { after: 'Git workshop, 2035-03-01 10:30 to 11:30, published' },
+      ],
+    });
+    await expect(use('propose_way', { ...input, number: 3, reason: 'x' })).rejects.toThrow('only 2 ways'); // prettier-ignore
+    await expect(use('find_ways', { ...input, start: '09:30' })).rejects.toThrow('either');
   });
 
   it('cannot reach anything that sends, pays or approves', async () => {

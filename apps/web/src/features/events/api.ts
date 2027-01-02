@@ -1,6 +1,7 @@
 import {
   EventPageSchema,
   EventSchema,
+  ProposalSchema,
   PublishedDraftsSchema,
   RoomListSchema,
   RoomSchema,
@@ -8,12 +9,15 @@ import {
   ScheduleVersionPageSchema,
   SessionPageSchema,
   SessionSchema,
+  WaysSchema,
   type CopyEvent,
   type CreateEvent,
   type CreateRoom,
   type CreateSession,
+  type FindWays,
   type UpdateEvent,
   type UpdateSession,
+  type Way,
 } from '@elswarm/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -200,6 +204,46 @@ export function useVersions(orgId: string, eventId: string) {
     },
     initialPageParam: null as string | null,
     getNextPageParam: ({ nextCursor }) => nextCursor,
+  });
+}
+
+/** Only works it out. Nothing changes. */
+export function useFindWays(orgId: string, eventId: string) {
+  const api = useApiClient();
+  return useMutation({
+    mutationFn: (body: Omit<FindWays, 'keep'> & { keep: string[] }) =>
+      api.request(`${eventPath(orgId, eventId)}/schedule/ways`, {
+        method: 'POST',
+        body,
+        schema: WaysSchema,
+      }),
+  });
+}
+type ChosenWay = { scheduleVersion: number; way: Way; reason: string };
+/** One of them becomes a proposal, for the version of the schedule for which it was worked out. */
+export function useProposeWay(orgId: string, eventId: string) {
+  const api = useApiClient();
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: ({ scheduleVersion, way, reason }: ChosenWay) =>
+      api.request(`/orgs/${orgId}/proposals`, {
+        method: 'POST',
+        body: {
+          eventId,
+          action: {
+            kind: 'schedule.apply_changes',
+            scheduleVersion,
+            changes: way.changes.map(({ sessionId, after }) => ({
+              do: 'change',
+              sessionId,
+              set: after,
+            })),
+          },
+          reason,
+        },
+        schema: ProposalSchema,
+      }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['orgs', orgId, 'proposals'] }),
   });
 }
 

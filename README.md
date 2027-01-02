@@ -109,6 +109,9 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
   year’s without its people
 - A list of what is left to do, which looks at what is there instead of being ticked off
 - A schedule in which no room and no speaker is ever booked twice, not even when two people save at the same moment
+- When something is late, it works out up to three complete ways out: with the fewest changes, with the shortest delay,
+  or with everybody in their room. Each says how many people have chosen what would move. 500 days made by chance never
+  end in a clash
 - A board with the rooms side by side. Sessions are dragged to another time or room, with the mouse, a finger or the
   keyboard, and it says at once what is in the way
 - A history of the schedule: compare any version, and go back to it

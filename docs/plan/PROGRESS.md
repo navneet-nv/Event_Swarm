@@ -27,7 +27,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [ ] S3-T03 · Tests for AI quality. 132 cases with a score for each group (`pnpm --filter api evals`). **Open:** the first scores with a real model, a comparison of two, and a run in CI, which needs a key there
 - [x] S3-T04 · Tools · done for the schedule, for messages and for calls. Tools for budget and documents come with those parts
 - [ ] S3-T05 · The planner. One agent with tools and limits instead of a fixed plan; runs, conversations and cancelling work. **Open:** the scores, which need S3-T03
-- [ ] S3-T06 · Scheduling with a solver
+- [x] S3-T06 · Scheduling with a solver · done with a search of our own instead of OR-Tools, which has no version for Node. 150 sessions in 12 rooms take about 12 ms. The assistant names the ways and a person chooses. Breaks that cannot move are named with the question. **Open:** hours in which a speaker can come, equipment, sessions that must come after others, explanations by a real model
 - [x] S3-T07 · Communications · done for email: the assistant writes to the people of chosen sessions, and code checks each time and room in the text. WhatsApp comes with S4-T08. **Open:** the scores with a real model
 - [ ] S3-T08 · Content
 - [x] S3-T09 · Budget and logistics · done: sums by the database, the assistant with a check of every amount it says, and receipts read from a photo that a person compares before anything is saved. Readiness is the checklist of S4-T02 and the board of the day. **Open:** reading a receipt with a real model, questions about money in the quality tests

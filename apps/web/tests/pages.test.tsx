@@ -124,6 +124,45 @@ describe('a new event', () => {
 });
 
 describe('the schedule', () => {
+  it('finds ways for a late session, and prepares the one that was chosen', async () => {
+    const soon = { startsAt: '2099-03-01T03:30:00.000Z', endsAt: '2099-03-01T04:30:00.000Z' };
+    const keynote = session(soon);
+    const lunch = session({ ...soon, id: '8'.repeat(24), title: 'Lunch', roomId: null });
+    serveSchedule({ sessions: [keynote, lunch] });
+    const sent: unknown[] = [];
+    const after = { startsAt: '2099-03-01T04:00:00.000Z', endsAt: '2099-03-01T05:00:00.000Z', roomId: room.id }; // prettier-ignore
+    const change = { sessionId: keynote.id, title: keynote.title, before: { ...soon, roomId: room.id }, after }; // prettier-ignore
+    server.use(
+      http.post(`${EVENT}/schedule/ways`, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({
+          scheduleVersion: 3,
+          options: [{ aims: ['fewest', 'shortest'], changes: [change], delayMinutes: 30, roomChanges: 0, dayEndsAt: after.endsAt, affected: 2 }],
+          unless: null,
+        }); // prettier-ignore
+      }),
+      http.post(`${ORG}/proposals`, async ({ request }) => {
+        sent.push(await request.json());
+        return refuse(409, 'The schedule has changed since.');
+      }),
+    );
+    renderPage(schedulePage);
+    await userEvent.click(await screen.findByRole('button', { name: 'Late: Opening keynote' }));
+    await userEvent.click(screen.getByText(/What must stay where it is/));
+    await userEvent.click(screen.getByRole('checkbox', { name: '09:00 Lunch' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Find ways' }));
+    expect(await screen.findByText('Fewest changes · Shortest delay')).toBeVisible();
+    expect(screen.getByText('1 session moves, 30 minutes later in all, the day ends at 10:30, 2 people have chosen one of them')).toBeVisible(); // prettier-ignore
+    expect(sent).toEqual([{ sessionId: keynote.id, startsAt: after.startsAt, keep: [lunch.id] }]);
+    await userEvent.click(screen.getByRole('button', { name: /^Prepare/ }));
+    expect(await screen.findByText('The schedule has changed since.')).toBeVisible();
+    expect(sent[1]).toEqual({
+      eventId: event.id,
+      action: { kind: 'schedule.apply_changes', scheduleVersion: 3, changes: [{ do: 'change', sessionId: keynote.id, set: after }] },
+      reason: '“Opening keynote” is 30 minutes late.',
+    }); // prettier-ignore
+  });
+
   it('publishes all drafts of the version that was shown, and says why when it cannot', async () => {
     const draft = (letter: string) => session({ id: letter.repeat(24), status: 'draft', title: letter }); // prettier-ignore
     serveSchedule({ sessions: [session(), draft('a'), draft('b')] });

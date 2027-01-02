@@ -197,3 +197,44 @@ export const RestoreScheduleSchema = z.strictObject({
 /** All drafts of an event, as somebody saw them in this version of the schedule. */
 export const PublishDraftsSchema = RestoreScheduleSchema;
 export const PublishedDraftsSchema = z.strictObject({ published: z.number().int().min(0) });
+
+// Ways out of a delay ----------------------------------------------------------------------------
+
+/** What a way is best at. */
+export const WAY_AIMS = ['fewest', 'shortest', 'same_rooms'] as const;
+export const FindWaysSchema = z.strictObject({
+  sessionId: IdSchema,
+  /** When it can begin. */
+  startsAt: moment,
+  /** Where. Leave it out for the room it has. */
+  roomId: IdSchema.nullable().optional(),
+  /** Sessions that must not move, such as lunch. */
+  keep: z.array(IdSchema).max(100).default([]),
+});
+export type FindWays = z.infer<typeof FindWaysSchema>;
+const place = z.strictObject({
+  startsAt: z.iso.datetime(),
+  endsAt: z.iso.datetime(),
+  roomId: z.string().nullable(),
+});
+export const WaySchema = z.strictObject({
+  aims: z.array(z.enum(WAY_AIMS)),
+  changes: z.array(
+    z.strictObject({ sessionId: z.string(), title: z.string(), before: place, after: place }),
+  ),
+  /** Of all sessions together. */
+  delayMinutes: z.number().int().min(0),
+  roomChanges: z.number().int().min(0),
+  /** When the day would end, if that is later than planned. */
+  dayEndsAt: z.iso.datetime().nullable(),
+  /** How many people with a ticket have chosen one of these sessions. */
+  affected: z.number().int().min(0),
+});
+export type Way = z.infer<typeof WaySchema>;
+export const WaysSchema = z.strictObject({
+  scheduleVersion: z.number().int().min(0),
+  options: z.array(WaySchema),
+  /** What would have to be different, when there is no way. */
+  unless: z.string().nullable(),
+});
+export type Ways = z.infer<typeof WaysSchema>;

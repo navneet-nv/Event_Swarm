@@ -149,6 +149,10 @@ export const bodiesFor = (
   'patch /events/:eventId': { name: 'Stolen', version: 1 },
   'post /events/:eventId/copy': { name: 'Stolen', firstDay: '2036-03-01' },
   'post /events/:eventId/schedule/publish': { scheduleVersion: 1 },
+  'post /events/:eventId/schedule/ways': {
+    sessionId: world.session.id,
+    startsAt: at('11:00', '12:00').startsAt,
+  },
   'post /events/:eventId/rooms': { name: 'Room X' },
   'patch /events/:eventId/rooms/:roomId': { name: 'Stolen' },
   'post /events/:eventId/sessions': { title: 'Stolen', ...at('11:00', '12:00') },
