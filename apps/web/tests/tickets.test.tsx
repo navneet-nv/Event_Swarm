@@ -1,6 +1,7 @@
 import type {
   PublicRegistration,
   Question,
+  RefundTicket,
   Register,
   Registered,
   Registration,
@@ -24,9 +25,15 @@ describe('registering on the public page', () => {
   const food: Question = { id: 'food', label: 'What do you eat?', kind: 'choice', options: ['Veg', 'Jain'], isRequired: true }; // prettier-ignore
   const offer = (changes: Partial<PublicRegistration> = {}): PublicRegistration => ({
     ticketTypes: [
-      { id: 'a'.repeat(24), name: 'Visitor', description: 'For both days', state: 'free' },
-      { id: 'b'.repeat(24), name: 'Workshop', description: '', state: 'full' },
-      { id: 'c'.repeat(24), name: 'Early bird', description: '', state: 'closed' },
+      {
+        id: 'a'.repeat(24),
+        name: 'Visitor',
+        description: 'For both days',
+        pricePaise: 0,
+        state: 'free',
+      },
+      { id: 'b'.repeat(24), name: 'Workshop', description: '', pricePaise: 0, state: 'full' },
+      { id: 'c'.repeat(24), name: 'Early bird', description: '', pricePaise: 0, state: 'closed' },
     ],
     questions: [food],
     canWait: true,
@@ -124,6 +131,7 @@ const ticket = (changes: Partial<Ticket> = {}): Ticket => ({
   ticketType: 'Visitor',
   status: 'confirmed',
   heldUntil: null,
+  pricePaise: 0,
   checkedInAt: null,
   event: {
     name: 'Demo Fest',
@@ -205,13 +213,69 @@ describe('the ticket', () => {
   });
 });
 
+describe('paying', () => {
+  type Form = { order_id: string; amount: number; handler: () => void; modal: { ondismiss: () => void } };
+  let form: Form | null;
+  let now: Ticket;
+  let checks: number;
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', API_URL);
+    [form, checks] = [null, 0];
+    now = ticket({ status: 'unpaid', pricePaise: 29_900, heldUntil: '2099-01-01T10:30:00.000Z' });
+    vi.stubGlobal('Razorpay', class {
+      constructor(options: Form) {
+        form = options;
+      }
+      open = () => undefined;
+    });
+    // jsdom loads no scripts, so this one is there at once
+    vi.spyOn(document.head, 'append').mockImplementation((script) => {
+      (script as HTMLScriptElement).onload?.(new Event('load'));
+    });
+    server.use(
+      http.get(`${API_URL}/public/tickets/${CODE}`, () => HttpResponse.json(now)),
+      http.post(`${API_URL}/public/tickets/${CODE}/pay`, () =>
+        HttpResponse.json({
+          provider: 'razorpay', keyId: 'rzp_test_1', orderId: 'order_1', amountPaise: 29_900, description: 'Ticket for Demo Fest',
+          organization: 'Robotics Club', name: 'Ben', email: null, until: '2099-01-01T10:30:00.000Z',
+        }),
+      ),
+      http.post(`${API_URL}/public/tickets/${CODE}/check`, () => {
+        checks += 1;
+        if (checks > 1) now = ticket();
+        return HttpResponse.json(now);
+      }),
+    );
+  });
+
+  it('shows the ticket when our server knows about the money, and not when the form says so', async () => {
+    renderPage(`/ticket/${CODE}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Pay ₹299' }));
+    await waitFor(() => expect(form).toMatchObject({ key: 'rzp_test_1', order_id: 'order_1', amount: 29_900 }));
+    form?.handler();
+    expect(await screen.findByText('Checking your payment…')).toBeVisible();
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pay ₹299' })).toBeNull();
+    expect(await screen.findByRole('img', { name: /ticket for Ben/ }, { timeout: 5000 })).toBeVisible();
+  });
+
+  it('can be tried again after the form was closed', async () => {
+    renderPage(`/ticket/${CODE}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Pay ₹299' }));
+    await waitFor(() => expect(form).not.toBeNull());
+    form?.modal.ondismiss();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Pay ₹299' })).toBeEnabled());
+    expect(checks).toBe(0);
+  });
+}); // prettier-ignore
+
 describe('the page of the organisers', () => {
   const ORG = `${API_URL}/orgs/${org().id}`;
   const EVENT = `${ORG}/events/${event.id}`;
-  const type: TicketType = { id: 'a'.repeat(24), name: 'Visitor', description: '', limit: 50, isOpen: true, closesAt: null, taken: 48, waiting: 2, version: 4 }; // prettier-ignore
+  const type: TicketType = { id: 'a'.repeat(24), name: 'Visitor', description: '', limit: 50, isOpen: true, closesAt: null, pricePaise: 29_900, taken: 48, waiting: 2, version: 4 }; // prettier-ignore
   const ben: Registration = {
     id: 'd'.repeat(24), code: CODE, name: 'Ben', email: 'ben@example.test', ticketType: 'Visitor', status: 'confirmed',
-    answers: [{ question: 'Food?', answer: '=Jain' }], wantsNews: false, mail: 'failed', personId: 'e'.repeat(24), checkedInAt: null, createdAt: at,
+    answers: [{ question: 'Food?', answer: '=Jain' }], wantsNews: false, paidPaise: 29_900, refundedPaise: 9900, mail: 'failed', personId: 'e'.repeat(24), checkedInAt: null, createdAt: at,
   }; // prettier-ignore
   let sent: [string, unknown][];
   let questions: Question[];
@@ -230,7 +294,9 @@ describe('the page of the organisers', () => {
       http.get(EVENT, () => HttpResponse.json(event)),
       http.get(`${EVENT}/rooms`, () => HttpResponse.json({ data: [] })),
       http.get(`${EVENT}/sessions`, () => HttpResponse.json({ data: [], nextCursor: null })),
-      http.get(`${ORG}/messages/status`, () => HttpResponse.json({ email: false, phone: false })),
+      http.get(`${ORG}/messages/status`, () =>
+        HttpResponse.json({ email: false, phone: false, payments: false }),
+      ),
       http.get(`${EVENT}/ticket-types`, () => HttpResponse.json({ data: [type] })),
       http.get(`${EVENT}/registration-form`, () => HttpResponse.json({ questions })),
       http.get(`${EVENT}/registrations`, ({ request }) => {
@@ -249,7 +315,7 @@ describe('the page of the organisers', () => {
 
   it('shows how many are left, and opens, closes and adds tickets', async () => {
     open();
-    expect(await screen.findByText('48 of 50 given out, 2 waiting')).toBeVisible();
+    expect(await screen.findByText('₹299, 48 of 50 given out, 2 waiting')).toBeVisible();
     expect(screen.getByText(/No email service is connected/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Close: Visitor' }));
     await userEvent.type(screen.getByLabelText('Name of the ticket'), 'Press');
@@ -257,10 +323,11 @@ describe('the page of the organisers', () => {
     expect(screen.getByRole('button', { name: 'Add ticket' })).toBeDisabled();
     await userEvent.clear(screen.getByLabelText('Places'));
     await userEvent.type(screen.getByLabelText('Places'), '10');
+    await userEvent.type(screen.getByLabelText('Price in ₹'), '199.5');
     await userEvent.click(screen.getByRole('button', { name: 'Add ticket' }));
     await waitFor(() => expect(sent.filter(([what]) => what !== 'list')).toEqual([
       ['change type', { version: 4, isOpen: false }],
-      ['add type', { name: 'Press', description: '', limit: 10 }],
+      ['add type', { name: 'Press', description: '', limit: 10, pricePaise: 19_950 }],
     ])); // prettier-ignore
   });
 
@@ -281,6 +348,44 @@ describe('the page of the organisers', () => {
       questions: [{ label: 'What do you eat?', kind: 'choice', options: ['Veg', 'Jain'], isRequired: true }],
     })); // prettier-ignore
   });
+
+  it('prepares a refund for what is left, and says who decides', async () => {
+    let asked: unknown;
+    open();
+    server.use(
+      http.get(ORG, () => HttpResponse.json(org({ role: 'organizer' }))),
+      http.post(`${ORG}/proposals`, async ({ request }) => {
+        asked = await request.json();
+        const { action } = asked as { action: RefundTicket };
+        return HttpResponse.json({
+          id: 'f'.repeat(24), eventId: event.id, action, reason: 'Ill', hash: 'a'.repeat(64), status: 'pending',
+          preview: { kind: 'payment.refund', name: 'Ben', ticket: 'Visitor', paidPaise: 29_900, refundedPaise: 9900, amountPaise: action.amountPaise, cancelTicket: true },
+          history: [{ status: 'pending', at, by: { name: 'Asha', kind: 'person' } }], problem: null, expiresAt: '2099-01-01T00:00:00.000Z', replaces: null, replacedBy: null,
+        });
+      }),
+    );
+    expect(await screen.findByText(/₹299 paid · ₹99 given back/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Give money back: Ben' }));
+    const amount = screen.getByLabelText('How much, in ₹');
+    expect(amount).toHaveValue('200');
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '200.01');
+    expect(screen.getByText('Between ₹1 and ₹200')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Look at it first' })).toBeDisabled();
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '150.5');
+    await userEvent.type(screen.getByLabelText('Why'), 'Ill');
+    await userEvent.click(screen.getByRole('button', { name: 'Look at it first' }));
+    const card = within(await screen.findByRole('article', { name: 'Suggested refund' }));
+    expect(asked).toEqual({
+      eventId: event.id,
+      reason: 'Ill',
+      action: { kind: 'payment.refund', registrationId: ben.id, amountPaise: 15_050, cancelTicket: true },
+    });
+    expect(card.getByText('₹150.50')).toBeVisible();
+    expect(card.getByText('An owner or somebody from finance has to decide about this.')).toBeVisible();
+    expect(card.queryByRole('button', { name: /^Give back/ })).toBeNull();
+  }); // prettier-ignore
 
   it('has nothing to save before something was changed', async () => {
     questions = [
@@ -318,7 +423,7 @@ describe('the page of the organisers', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save as CSV' }));
     await waitFor(() => expect(saved).toBeDefined());
     const text = (await saved?.text()) ?? '';
-    expect(text).toContain('"Name","Email","Ticket","Status","Checked in","Wants news","Registered","Food?"');
+    expect(text).toContain('"Name","Email","Ticket","Paid in ₹","Given back in ₹","Status","Checked in","Wants news","Registered","Food?"');
     // What somebody typed must not run as a formula in Excel
     expect(text).toContain(`"'=Jain"`);
   }); // prettier-ignore

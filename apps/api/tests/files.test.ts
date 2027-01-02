@@ -4,6 +4,7 @@ import type { CreatedFile, FileLink, StoredFile } from '@elswarm/shared';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createLogger } from '../src/lib/logger.ts';
 import { keepHouse } from '../src/jobs/housekeeping.ts';
 import { createHttpServer } from '../src/lib/http-server.ts';
 import { signLink } from '../src/lib/signed-link.ts';
@@ -248,10 +249,20 @@ it('housekeeping forgets what never arrived, and asks again for a check', async 
       return Promise.resolve();
     },
   };
-  await keepHouse(queue, false);
+  await keepHouse({
+    jobs: queue,
+    hasEmail: false,
+    payments: null,
+    logger: createLogger({ NODE_ENV: 'test', LOG_LEVEL: 'silent' }),
+  });
   expect(added).toEqual([]);
   await age(11 * 60_000);
-  await keepHouse(queue, false);
+  await keepHouse({
+    jobs: queue,
+    hasEmail: false,
+    payments: null,
+    logger: createLogger({ NODE_ENV: 'test', LOG_LEVEL: 'silent' }),
+  });
   expect(added).toMatchObject([{ name: 'file.check', fileId: stuck.file.id }]);
   expect((await world.call('get', path(`/${late.file.id}`))).status).toBe(404);
 });

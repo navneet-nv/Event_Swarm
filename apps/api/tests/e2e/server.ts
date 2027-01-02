@@ -31,6 +31,8 @@ import { ruleModel } from '../helpers/fake-model.ts';
 import { fakeEars, fakeMouth } from '../helpers/fake-voice.ts';
 import { validEnv } from '../helpers/test-app.ts';
 import { callLinksTo, testLinks } from '../helpers/links.ts';
+import { createPayments } from '../../src/payments/index.ts';
+import { startStandInPayments } from '../helpers/stand-in-payments.ts';
 import { startStandInPhone } from '../helpers/stand-in-phone.ts';
 import { createPhone } from '../../src/phone/index.ts';
 import type { SpeechToText } from '../../src/voice/speech.ts';
@@ -43,7 +45,7 @@ const isDemo = process.argv[2] === 'demo';
 const sending = { RESEND_API_KEY: 'none', EMAIL_FROM: 'events@example.test' };
 const given = Object.fromEntries(
   Object.entries(process.env).filter(([name]) =>
-    /^(AI|VOICE|DEEPGRAM|ELEVENLABS|SARVAM|RESEND|EMAIL|TWILIO|PHONE|API)_/.test(name),
+    /^(AI|VOICE|DEEPGRAM|ELEVENLABS|SARVAM|RESEND|EMAIL|TWILIO|PHONE|API|RAZORPAY)_/.test(name),
   ),
 );
 const env = parseEnv({
@@ -96,6 +98,9 @@ const standIn = isDemo
       },
     });
 const phone = standIn ? standIn.phone : createPhone(env);
+// And no money moves
+const bank = isDemo ? null : await startStandInPayments();
+const payments = bank ? bank.provider : createPayments(env);
 const jobs = createJobSender({ connection: redis, logger, prefix: `${prefix}-jobs` });
 startWorkers({
   connection: createWorkerRedis(env.REDIS_URL, logger),
@@ -109,6 +114,7 @@ startWorkers({
     scan: null,
     links: testLinks,
     phone,
+    payments,
     callLinks: isDemo ? createCallLinks(env) : callLinksTo(4100),
   }),
   onFailed: noteFailedJob,
@@ -147,11 +153,18 @@ const app = createApp({
   runner,
   voice,
   phone,
+  payments,
   isReady: () => isDbReady() && redis.status === 'ready',
 });
 const outside = express();
 outside.get('/test/emails', (req, res) => {
   res.json(outbox.filter(({ to }) => to === req.query['to']));
+});
+// What the form of the payment service does when somebody pays
+outside.post('/test/pay', (req, res) => {
+  const { order } = req.query;
+  if (typeof order === 'string') bank?.pay(order);
+  res.set('Access-Control-Allow-Origin', '*').status(204).end();
 });
 const server = createHttpServer(outside.use(app));
 voice.attach(server);

@@ -18,6 +18,7 @@ import { createIdempotency } from './middleware/idempotency.ts';
 import { createRateLimiter } from './middleware/rate-limit.ts';
 import { createDatabaseStorage } from './modules/files/file-storage.ts';
 import { createArticleSearch } from './modules/helpline/helpline.service.ts';
+import { createPayments } from './payments/index.ts';
 import { createPhone } from './phone/index.ts';
 import { createVoice } from './voice/index.ts';
 import { createVoiceServer } from './voice/voice-server.ts';
@@ -54,6 +55,7 @@ const app = createApp({
   runner,
   voice,
   phone,
+  payments: createPayments(env),
   isReady: () => isDbReady() && redis.status === 'ready',
 });
 const server = createHttpServer(app);

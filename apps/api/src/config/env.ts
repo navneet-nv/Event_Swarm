@@ -70,6 +70,12 @@ const EnvSchema = z
       .regex(/^\+[1-9]\d{7,14}$/, 'Must look like +14155550123')
       .optional(),
 
+    /** Takes money for tickets. Use the test keys (rzp_test_) until real money should move. */
+    RAZORPAY_KEY_ID: z.string().startsWith('rzp_').optional(),
+    RAZORPAY_KEY_SECRET: z.string().min(1).optional(),
+    /** Chosen by you when you add the webhook there. */
+    RAZORPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
+
     /** Who listens and who speaks. OpenAI uses the key from above. */
     VOICE_EARS: z.enum(['openai', 'deepgram', 'sarvam']).default('openai'),
     VOICE_MOUTH: z.enum(['openai', 'elevenlabs', 'sarvam']).default('openai'),

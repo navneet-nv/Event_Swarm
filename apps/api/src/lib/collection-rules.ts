@@ -3,11 +3,13 @@ import {
   FILE_STATUSES,
   IMPORT_STATUSES,
   MAX_FILE_BYTES,
+  PAYMENT_STATUSES,
   REGISTRATION_STATUSES,
   SCAN_RESULTS,
 } from '@elswarm/shared';
 import mongoose from 'mongoose';
 import { NEEDS_APPROVAL, TRANSITIONS } from '../modules/approvals/proposal.model.ts';
+import { REFUND_STATUSES } from '../modules/payments/payment.models.ts';
 import { CALL_LIST_STATUSES } from '../modules/calls/call.models.ts';
 import { CAMPAIGN_STATUSES, DELIVERY_STATUSES } from '../modules/messages/campaign.models.ts';
 
@@ -118,6 +120,18 @@ const RULES: Record<string, Record<string, unknown>> = {
     eventId: { $type: 'objectId' },
     ticketTypeId: { $type: 'objectId' },
     status: { $in: [...REGISTRATION_STATUSES] },
+  },
+  Payment: {
+    organizationId: { $type: 'objectId' },
+    registrationId: { $type: 'objectId' },
+    amountPaise: { $gte: 100 },
+    status: { $in: [...PAYMENT_STATUSES] },
+  },
+  Refund: {
+    organizationId: { $type: 'objectId' },
+    registrationId: { $type: 'objectId' },
+    amountPaise: { $gte: 100 },
+    status: { $in: [...REFUND_STATUSES] },
   },
   Door: {
     organizationId: { $type: 'objectId' },

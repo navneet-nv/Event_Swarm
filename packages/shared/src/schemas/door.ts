@@ -74,7 +74,14 @@ export const DoorStateSchema = z.strictObject({
 });
 export type DoorState = z.infer<typeof DoorStateSchema>;
 
-export const SCAN_RESULTS = ['ok', 'again', 'unconfirmed', 'not_valid', 'unknown'] as const;
+export const SCAN_RESULTS = [
+  'ok',
+  'again',
+  'unconfirmed',
+  'unpaid',
+  'not_valid',
+  'unknown',
+] as const;
 export type ScanResult = (typeof SCAN_RESULTS)[number];
 
 export const ScanSchema = z

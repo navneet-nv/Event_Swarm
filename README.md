@@ -54,6 +54,9 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
 - A place is held for 30 minutes until the address is confirmed. What nobody confirms goes to the waiting list, in order
 - The ticket is a page with a QR code. Who cannot come gives it back with one click
 - Everybody with a ticket can be written to, and the list can be saved for Excel
+- Tickets can cost something. The browser is never believed: only the payment service, asked by our server or in a signed
+  message, decides whether the money is there. Money that comes too late or twice goes back by itself
+- A refund needs somebody who may decide about money, and can never be more than was paid
 - At the door, any phone becomes a scanner by opening a link. Volunteers need no account
 - It works without internet, also after a restart, and tells everything later. If two phones without internet let in the
   same ticket, a supervisor sees it
@@ -136,7 +139,7 @@ pnpm --filter api evals              # add: -- --times 3, to count only what wor
 ## Where it stands
 
 Everything above works and is tested. The models and voices are tested with stand-ins that follow the documentation of
-each provider; scores with real ones will be added here. Emails go out through [Resend](https://resend.com/) and calls are made by [Twilio](https://www.twilio.com/) when its keys are set. Neither has been tried with a real account yet. Still to come: payments. [PROGRESS.md](docs/plan/PROGRESS.md) has the details.
+each provider; scores with real ones will be added here. Emails go out through [Resend](https://resend.com/) and calls are made by [Twilio](https://www.twilio.com/) when its keys are set. Payments go through [Razorpay](https://razorpay.com/). None of the three has been tried with a real account yet. [PROGRESS.md](docs/plan/PROGRESS.md) has the details.
 
 <details>
 <summary><strong>Run it with real accounts, and put it online</strong></summary>
@@ -155,6 +158,9 @@ and the secret of a webhook to `/api/v1/webhooks/resend`. Without them, messages
 
 For phone calls, add the account of [Twilio](https://www.twilio.com/) and one of its numbers. The API has to be online then,
 because Twilio connects the sound of each call to it. Calls to India have to come from a number of another country.
+
+For tickets that cost something, add the keys of [Razorpay](https://razorpay.com/). Begin with the test keys, with which no
+money moves. Talk to an accountant about GST and invoices before you take real money.
 
 Put the two Clerk keys into `apps/api/.env`, and the publishable key into `apps/web/.env` as well. Then start
 `pnpm dev` and open http://localhost:5273.

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PaginatedSchema } from './api.ts';
 import { IdSchema, PageQuerySchema } from './event.ts';
 import { EmailSchema } from './member.ts';
+import { PaiseSchema, PriceSchema } from './payment.ts';
 import { PeopleQuerySchema } from './people.ts';
 
 const count = z.number().int().min(0);
@@ -23,6 +24,8 @@ const typeFields = {
   isOpen: z.boolean(),
   /** Nobody can take one after this moment. */
   closesAt: z.iso.datetime({ offset: true }).nullable(),
+  /** 0 is free. Who has registered already keeps the price of that moment. */
+  pricePaise: PriceSchema,
 };
 export const CreateTicketTypeSchema = z.strictObject({
   ...typeFields,
@@ -30,6 +33,7 @@ export const CreateTicketTypeSchema = z.strictObject({
   limit: typeFields.limit.default(null),
   isOpen: typeFields.isOpen.default(true),
   closesAt: typeFields.closesAt.default(null),
+  pricePaise: typeFields.pricePaise.default(0),
 });
 export type CreateTicketType = z.infer<typeof CreateTicketTypeSchema>;
 export const UpdateTicketTypeSchema = z.strictObject(typeFields).partial().extend({ version });
@@ -110,6 +114,8 @@ export type Register = z.infer<typeof RegisterSchema>;
 export const REGISTRATION_STATUSES = [
   /** The place is held until the address is confirmed, or for too long. */
   'unconfirmed',
+  /** The place is held until the money is there, or for too long. */
+  'unpaid',
   'confirmed',
   'waiting',
   'cancelled',
@@ -122,7 +128,7 @@ export const TicketCodeSchema = z.string().regex(/^[\w-]{22}$/);
 
 export const RegisteredSchema = z.strictObject({
   /** `check_email` says the same to everybody, also to somebody who has a ticket already. */
-  status: z.enum(['check_email', 'confirmed', 'waiting']),
+  status: z.enum(['check_email', 'pay', 'confirmed', 'waiting']),
   code: TicketCodeSchema.nullable(),
 });
 export type Registered = z.infer<typeof RegisteredSchema>;
@@ -133,6 +139,7 @@ export const PublicRegistrationSchema = z.strictObject({
       id: z.string(),
       name: z.string(),
       description: z.string(),
+      pricePaise: PaiseSchema,
       state: z.enum(['free', 'full', 'closed']),
     }),
   ),
@@ -149,6 +156,7 @@ export const TicketSchema = z.strictObject({
   ticketType: z.string(),
   status: z.enum(REGISTRATION_STATUSES),
   heldUntil: z.iso.datetime().nullable(),
+  pricePaise: PaiseSchema,
   checkedInAt: z.iso.datetime().nullable(),
   event: z.strictObject({
     name: z.string(),
@@ -179,6 +187,9 @@ export const RegistrationSchema = z.strictObject({
   status: z.enum(REGISTRATION_STATUSES),
   answers: z.array(z.strictObject({ question: z.string(), answer: z.string() })),
   wantsNews: z.boolean(),
+  paidPaise: PaiseSchema,
+  /** Given back, or on its way back. */
+  refundedPaise: PaiseSchema,
   /** What happened to the email with the ticket. null when none was sent. */
   mail: z.enum(['sent', 'failed']).nullable(),
   /** For messages. null until the place is certain. */

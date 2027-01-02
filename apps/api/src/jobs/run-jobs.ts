@@ -9,6 +9,7 @@ import { createCallLinks } from '../modules/calls/call-links.ts';
 import { createMailLinks } from '../modules/messages/mail-links.ts';
 import { noteFailedJob } from '../modules/jobs/failed-job.service.ts';
 import { createPhone } from '../phone/index.ts';
+import { createPayments } from '../payments/index.ts';
 import type { JobSender } from './job-sender.ts';
 import { createProcessors } from './processors.ts';
 import { startWorkers } from './workers.ts';
@@ -44,6 +45,7 @@ export async function runJobs({ env, logger, jobs }: Options): Promise<RunningJo
       links: createMailLinks(env),
       phone: createPhone(env),
       callLinks: createCallLinks(env),
+      payments: createPayments(env),
     }),
     onFailed: noteFailedJob,
   });

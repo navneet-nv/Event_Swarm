@@ -8,6 +8,7 @@ import {
   SessionContentSchema,
 } from './event.ts';
 import { StartCallsPreviewSchema, StartCallsSchema } from './call.ts';
+import { RefundTicketPreviewSchema, RefundTicketSchema } from './payment.ts';
 import { SendCampaignPreviewSchema, SendCampaignSchema } from './message.ts';
 
 // Nothing that reaches people, money or the schedule on the suggestion of an agent happens directly.
@@ -40,6 +41,7 @@ export const ActionSchema = z.discriminatedUnion('kind', [
   ApplyChangesSchema,
   SendCampaignSchema,
   StartCallsSchema,
+  RefundTicketSchema,
 ]);
 export type Action = z.infer<typeof ActionSchema>;
 
@@ -57,6 +59,7 @@ export const PreviewSchema = z.discriminatedUnion('kind', [
   }),
   SendCampaignPreviewSchema,
   StartCallsPreviewSchema,
+  RefundTicketPreviewSchema,
 ]);
 export type Preview = z.infer<typeof PreviewSchema>;
 

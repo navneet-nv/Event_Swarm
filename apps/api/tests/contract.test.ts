@@ -31,6 +31,7 @@ it('every route of the API is in the contract', () => {
   const others = [
     ...['/health', '/ready', '/uploads/:token', '/downloads/:token', '/mcp'],
     ...['/webhooks/resend', '/unsubscribe/:token', '/phone/status/:token'],
+    '/webhooks/razorpay',
   ];
   expect(paths.filter((path) => others.includes(path))).toHaveLength(others.length);
   expect(routesOf(app)).toHaveLength(paths.length - others.length);

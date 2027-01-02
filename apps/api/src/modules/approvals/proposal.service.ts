@@ -196,6 +196,7 @@ function requireMayDecide(org: OrgContext, action: Action): void {
 const MISSING = {
   email: 'No email service is connected, so this cannot be sent. You can copy the text.',
   phone: 'No phone service is connected, so nobody can be called. You can practise the call.',
+  payments: 'No payment service is connected, so no money can be sent back.',
 };
 
 /** Says yes to exactly the content with this hash. Carrying it out is the work of a job. */
@@ -203,7 +204,7 @@ export async function approve(
   org: OrgContext,
   proposalId: string,
   hash: string,
-  connected: Record<'email' | 'phone', boolean>,
+  connected: Record<'email' | 'phone' | 'payments', boolean>,
 ): Promise<Proposal> {
   const doc = await requirePending(org, proposalId);
   requireMayDecide(org, doc.action);

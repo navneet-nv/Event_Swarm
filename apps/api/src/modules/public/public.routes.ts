@@ -1,4 +1,5 @@
 import {
+  PayOrderSchema,
   PublicEventSchema,
   PublicRegistrationSchema,
   RegisteredSchema,
@@ -21,7 +22,9 @@ import { notFound, unavailable } from '../../lib/errors.ts';
 import { readPage } from '../../lib/page.ts';
 import { addPhoneRoutes } from '../doors/door.routes.ts';
 import { createEmailSender } from '../../email/index.ts';
+import { openOrder } from '../payments/payment.service.ts';
 import {
+  checkPayment,
   confirmTicket,
   giveTicketBack,
   readPublicRegistration,
@@ -53,7 +56,7 @@ const scopeOf = ({ org, eventId }: Visitor) => ({
 
 /** For everybody, without signing in. Nothing here may show more than a visitor should know. */
 export function createPublicRouter(dependencies: AppDependencies): Router {
-  const { env, idempotency, jobs, rateLimiter, runner, voice } = dependencies;
+  const { env, idempotency, jobs, logger, payments, rateLimiter, runner, voice } = dependencies;
   const router = Router();
   const inside = Router();
   router.use('/public', express.json({ limit: '20kb' }), inside);
@@ -82,11 +85,11 @@ export function createPublicRouter(dependencies: AppDependencies): Router {
   );
 
   // Registering. Needs no pass: a ticket is found again by its code.
-  const using = { jobs, hasEmail: createEmailSender(env) !== null };
+  const using = { jobs, hasEmail: createEmailSender(env) !== null, payments, logger };
   route.get(
     `${event}/registration`,
     { summary: 'See which tickets there are', response: PublicRegistrationSchema },
-    ({ params }) => readPublicRegistration(params.slug, using.hasEmail),
+    ({ params }) => readPublicRegistration(params.slug, using),
   );
   route.post(
     `${event}/registration`,
@@ -101,6 +104,19 @@ export function createPublicRouter(dependencies: AppDependencies): Router {
     `${ticket}/confirm`,
     { summary: 'Confirm a place that is held', response: TicketSchema },
     ({ params }) => confirmTicket(params.code),
+  );
+  route.post(
+    `${ticket}/pay`,
+    { summary: 'Get what the payment form needs', response: PayOrderSchema },
+    ({ params }) => {
+      if (!payments) throw unavailable('Nothing can be paid at the moment.');
+      return openOrder(params.code, payments);
+    },
+  );
+  route.post(
+    `${ticket}/check`,
+    { summary: 'Ask the payment service whether a ticket was paid', response: TicketSchema },
+    ({ params }) => checkPayment(params.code, using),
   );
   route.post(
     `${ticket}/cancel`,

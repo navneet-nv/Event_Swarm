@@ -12,6 +12,7 @@ export * from './schemas/job.ts';
 export * from './schemas/member.ts';
 export * from './schemas/message.ts';
 export * from './schemas/organization.ts';
+export * from './schemas/payment.ts';
 export * from './schemas/people.ts';
 export * from './schemas/person.ts';
 export * from './schemas/proposal.ts';

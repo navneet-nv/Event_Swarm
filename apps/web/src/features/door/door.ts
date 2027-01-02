@@ -50,7 +50,7 @@ export async function hashOf(code: string): Promise<string> {
 
 /** What the phone can say by itself. */
 export function judge({ status, checkedInAt }: Guest): ScanResult {
-  if (status === 'unconfirmed') return 'unconfirmed';
+  if (status === 'unconfirmed' || status === 'unpaid') return status;
   if (status !== 'confirmed') return 'not_valid';
   return checkedInAt ? 'again' : 'ok';
 }

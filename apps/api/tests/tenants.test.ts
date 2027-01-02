@@ -291,6 +291,8 @@ describe('members', () => {
       'post /public/events/:slug/registration',
       'get /public/tickets/:code',
       'post /public/tickets/:code/confirm',
+      'post /public/tickets/:code/pay',
+      'post /public/tickets/:code/check',
       'post /public/tickets/:code/cancel',
       'get /public/door',
       'post /public/door/scans',

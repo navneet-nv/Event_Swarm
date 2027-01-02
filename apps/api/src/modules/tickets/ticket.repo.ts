@@ -18,7 +18,10 @@ const among = (list: readonly RegistrationStatus[]) => mongoose.trusted({ $in: [
 
 // Kinds of tickets -------------------------------------------------------------------------------
 
-type TypeValues = Pick<TicketTypeDoc, 'name' | 'description' | 'limit' | 'isOpen' | 'closesAt'>;
+type TypeValues = Pick<
+  TicketTypeDoc,
+  'name' | 'description' | 'limit' | 'isOpen' | 'closesAt' | 'pricePaise'
+>;
 export async function insertType(
   scope: Scope,
   values: TypeValues,
@@ -116,7 +119,7 @@ type NewRegistration = Scope & { ticketTypeId: string } & Pick<
     RegistrationDoc,
     'name' | 'email' | 'status' | 'heldUntil'
   > &
-  Partial<Pick<RegistrationDoc, 'answers' | 'consents' | 'personId'>>;
+  Partial<Pick<RegistrationDoc, 'answers' | 'consents' | 'personId' | 'pricePaise'>>;
 export async function insert(
   values: NewRegistration,
   session: ClientSession,
@@ -178,6 +181,18 @@ export async function move(
     { session, returnDocument: 'after' },
   ).lean<RegistrationDoc>();
 }
+/** Changes to the money of one registration wait for each other, because all of them write here first. */
+export async function lock(
+  organizationId: string,
+  registrationId: string,
+  session: ClientSession,
+): Promise<void> {
+  await RegistrationModel.updateOne(
+    { organizationId, _id: registrationId },
+    { $currentDate: { changedAt: true } },
+    { session },
+  );
+}
 export async function noteMail(
   { _id, organizationId }: Key,
   mail: 'sent' | 'failed',
@@ -188,7 +203,7 @@ export async function noteMail(
 export async function listOverdue(organizationId: string, now: Date): Promise<RegistrationDoc[]> {
   return RegistrationModel.find({
     organizationId,
-    status: 'unconfirmed',
+    status: among(['unconfirmed', 'unpaid']),
     heldUntil: mongoose.trusted({ $lt: now }),
   })
     .limit(500)
@@ -263,7 +278,7 @@ export async function listChanged(scope: Scope, since: Date | null): Promise<Reg
     ...(since
       ? { changedAt: mongoose.trusted({ $gte: since }) }
       : // Who has given up long ago is not known at the door, and refused for that reason
-        { status: among(['confirmed', 'unconfirmed', 'cancelled']) }),
+        { status: among(['confirmed', 'unconfirmed', 'unpaid', 'cancelled']) }),
   })
     .sort({ _id: 1 })
     .lean<RegistrationDoc[]>();

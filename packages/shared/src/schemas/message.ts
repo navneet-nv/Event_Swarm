@@ -63,6 +63,8 @@ export const MessageStatusSchema = z.strictObject({
   email: z.boolean(),
   /** Can people be called? Needs a phone service, a voice and a model. */
   phone: z.boolean(),
+  /** Can tickets cost something? */
+  payments: z.boolean(),
 });
 export type MessageStatus = z.infer<typeof MessageStatusSchema>;
 

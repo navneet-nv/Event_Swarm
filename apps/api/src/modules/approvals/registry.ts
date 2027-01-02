@@ -5,6 +5,7 @@ import type { OrgContext } from '../../middleware/require-org.ts';
 import { createCallList, previewCalls, requireCallHours } from '../calls/call.service.ts';
 import * as events from '../events/event.repo.ts';
 import { createCampaign, previewMessage } from '../messages/campaign.service.ts';
+import { createRefund, previewRefund } from '../payments/payment.service.ts';
 import { applyChanges, previewChanges } from '../schedule/schedule.service.ts';
 
 export type Afterwards = (jobs: Pick<JobSender, 'addOrLater'>) => Promise<void>;
@@ -13,7 +14,7 @@ type Kind<A extends Action, P extends Preview> = {
   /** Who may approve it. */
   approve: Permission;
   /** A service that has to be connected before anybody can approve it. */
-  needs?: 'email' | 'phone';
+  needs?: 'email' | 'phone' | 'payments';
   /** Throws when it must not happen at this moment, for a reason that passes by itself. */
   requireNow?: (org: OrgContext, eventId: string) => Promise<void>;
   /**
@@ -82,6 +83,16 @@ const REGISTRY: Registry = {
     carryOut: async (org, eventId, action, session) => {
       const listId = await createCallList(org, eventId, action, session);
       return (jobs) => jobs.addOrLater('calls.dial', { organizationId: org.id, listId, round: 1 });
+    },
+  },
+  'payment.refund': {
+    approve: 'money:approve',
+    needs: 'payments',
+    preview: previewRefund,
+    isOutdated: () => Promise.resolve(false),
+    carryOut: async (org, eventId, action, session) => {
+      const refundId = await createRefund(org, eventId, action, session);
+      return (jobs) => jobs.addOrLater('payment.refund', { organizationId: org.id, refundId });
     },
   },
 };

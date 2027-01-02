@@ -8,7 +8,7 @@ import type {
   TicketType,
   UpdateTicketType,
 } from '@elswarm/shared';
-import type { ClientSession, Types } from 'mongoose';
+import type { ClientSession } from 'mongoose';
 import { inTransaction } from '../../lib/db.ts';
 import { changedByOthers, conflict, notFound } from '../../lib/errors.ts';
 import { isDuplicateKey } from '../../lib/mongo-errors.ts';
@@ -16,7 +16,8 @@ import { readPage } from '../../lib/page.ts';
 import type { OrgContext } from '../../middleware/require-org.ts';
 import * as audit from '../audit/audit.repo.ts';
 import * as events from '../events/event.repo.ts';
-import * as people from '../people/person.repo.ts';
+import { moneyOf } from '../payments/payment.service.ts';
+import { endRegistration, personFor } from './places.ts';
 import type { RegistrationDoc, TicketTypeDoc } from './ticket.models.ts';
 import * as tickets from './ticket.repo.ts';
 import type { Scope } from './ticket.repo.ts';
@@ -30,9 +31,10 @@ async function requireEvent(org: OrgContext, eventId: string, session?: ClientSe
 
 async function toType(doc: TicketTypeDoc): Promise<TicketType> {
   const { _id, organizationId, name, description, limit, isOpen, closesAt, taken, version } = doc;
+  const { pricePaise } = doc;
   const id = _id.toString();
   return {
-    ...{ id, name, description, limit, isOpen, taken, version },
+    ...{ id, name, description, limit, isOpen, taken, version, pricePaise },
     closesAt: closesAt?.toISOString() ?? null,
     waiting: await tickets.countWaiting({ organizationId: organizationId.toString() }, id),
   };
@@ -135,7 +137,13 @@ export const labelled = (questions: Question[], answers: Record<string, string>)
 
 // Registrations ----------------------------------------------------------------------------------
 
-const toRegistration = (doc: RegistrationDoc, types: Map<string, string>): Registration => ({
+type Money = { paidPaise: number; refundedPaise: number };
+const NO_MONEY: Money = { paidPaise: 0, refundedPaise: 0 };
+const toRegistration = (
+  doc: RegistrationDoc,
+  types: Map<string, string>,
+  { paidPaise, refundedPaise } = NO_MONEY,
+): Registration => ({
   id: doc._id.toString(),
   code: doc.code,
   name: doc.name,
@@ -144,6 +152,8 @@ const toRegistration = (doc: RegistrationDoc, types: Map<string, string>): Regis
   status: doc.status,
   answers: doc.answers.map(({ question, answer }) => ({ question, answer })),
   wantsNews: doc.consents.some(({ to }) => to === 'news'),
+  paidPaise,
+  refundedPaise,
   mail: doc.mail,
   personId: doc.personId?.toString() ?? null,
   checkedInAt: doc.checkedInAt?.toISOString() ?? null,
@@ -165,21 +175,10 @@ export async function listRegistrations(
     (doc: RegistrationDoc) => doc.createdAt,
     (page) => tickets.list(scope, { q, status }, page),
   );
-  return { data: docs.map((doc) => toRegistration(doc, types)), nextCursor };
-}
-
-/**
- * The person behind a ticket, for messages and for the schedule. Somebody who is known by their address
- * keeps the name that the organisers gave them.
- */
-export async function personFor(
-  organizationId: string,
-  { name, email }: Pick<RegistrationDoc, 'name' | 'email'>,
-  session: ClientSession,
-): Promise<Types.ObjectId> {
-  const [known] = email ? await people.findByEmails(organizationId, [email], session) : [];
-  if (known) return known._id;
-  return (await people.insert(organizationId, { name, email, phone: null }, session))._id;
+  const ids = docs.map(({ _id }) => _id.toString());
+  const money = await moneyOf(org.id, ids);
+  const data = docs.map((doc) => toRegistration(doc, types, money.get(doc._id.toString())));
+  return { data, nextCursor };
 }
 
 /** Somebody whom the organisers let in themselves, also when it is full. */
@@ -203,18 +202,6 @@ export async function addRegistration(
     await audit.record(org, 'registration.added', doc._id, session);
     return toRegistration(doc, namesOf([type]));
   });
-}
-
-/** Ends a registration and gives its place back. True when it did. */
-export async function endRegistration(
-  doc: RegistrationDoc,
-  status: 'cancelled' | 'expired',
-  session: ClientSession,
-): Promise<boolean> {
-  if (doc.status === 'cancelled' || doc.status === 'expired') return false;
-  if (!(await tickets.move(doc, doc.status, { status, heldUntil: null }, session))) return false;
-  if (doc.status !== 'waiting') await tickets.givePlaceBack(doc, session);
-  return true;
 }
 
 export async function cancelRegistration(org: OrgContext, registrationId: string): Promise<void> {

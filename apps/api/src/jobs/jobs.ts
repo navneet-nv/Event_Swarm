@@ -54,9 +54,20 @@ export const JOBS = {
   }),
   'ticket.send': job({
     queue: 'email',
-    data: z.strictObject({ organizationId: IdSchema, registrationId: IdSchema, at: z.number() }),
-    id: ({ registrationId, at }) => `${registrationId}.${at}`,
+    data: z.strictObject({
+      organizationId: IdSchema,
+      registrationId: IdSchema,
+      at: z.number(),
+      about: z.enum(['ticket', 'refund']),
+    }),
+    id: ({ registrationId, at, about }) => `${registrationId}.${at}.${about}`,
     label: 'Send a ticket',
+  }),
+  'payment.refund': job({
+    queue: 'default',
+    data: z.strictObject({ organizationId: IdSchema, refundId: IdSchema }),
+    id: ({ refundId }) => refundId,
+    label: 'Send money back',
   }),
   'file.check': job({
     queue: 'default',

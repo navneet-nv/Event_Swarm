@@ -13,10 +13,19 @@ const reference = (name: string) => ({
   required: true,
   immutable: true,
 });
+const paise = {
+  type: Number,
+  default: 0,
+  min: 0,
+  validate: { validator: Number.isInteger, message: 'Money is a whole number of paise' },
+};
 type Tenant = { _id: Types.ObjectId; organizationId: Types.ObjectId; eventId: Types.ObjectId };
 
 export type TicketTypeDoc = Tenant &
-  Pick<TicketType, 'name' | 'description' | 'limit' | 'isOpen' | 'taken' | 'version'> & {
+  Pick<
+    TicketType,
+    'name' | 'description' | 'limit' | 'isOpen' | 'taken' | 'version' | 'pricePaise'
+  > & {
     closesAt: Date | null;
   };
 const typeSchema = new Schema<TicketTypeDoc>(
@@ -27,6 +36,7 @@ const typeSchema = new Schema<TicketTypeDoc>(
     limit: { type: Number, default: null },
     isOpen: { type: Boolean, default: true },
     closesAt: { type: Date, default: null },
+    pricePaise: paise,
     /** Counted here and not by looking, so that two people cannot take the last place. */
     taken: { type: Number, default: 0 },
     version: { type: Number, default: 1 },
@@ -48,14 +58,14 @@ formSchema.index({ organizationId: 1, eventId: 1 }, { unique: true });
 export const FormModel = model<FormDoc>('RegistrationForm', formSchema, 'registration_forms');
 
 /** In these states somebody has a place, or will get one. */
-export const LIVE = ['unconfirmed', 'confirmed', 'waiting'] as const;
-/** In these, a place is taken. */
-export const WITH_PLACE = ['unconfirmed', 'confirmed'] as const;
+export const LIVE = ['unconfirmed', 'unpaid', 'confirmed', 'waiting'] as const;
 
 export type Consent = { to: 'news'; wording: string; at: Date };
 export type RegistrationDoc = Tenant &
   Pick<Registration, 'name' | 'email' | 'status' | 'answers' | 'mail' | 'code'> & {
     ticketTypeId: Types.ObjectId;
+    /** What it costs for this person, from the moment when they registered. */
+    pricePaise: number;
     consents: Consent[];
     /** When an unconfirmed place is given to somebody else. */
     heldUntil: Date | null;
@@ -73,6 +83,7 @@ const registrationSchema = new Schema<RegistrationDoc>(
     name: { type: String, required: true },
     email: { type: String, default: null },
     status: { type: String, enum: REGISTRATION_STATUSES, required: true },
+    pricePaise: { ...paise, immutable: true },
     answers: { type: [{ _id: false, question: String, answer: String }], default: [] },
     consents: { type: [{ _id: false, to: String, wording: String, at: Date }], default: [] },
     heldUntil: { type: Date, default: null },

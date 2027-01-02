@@ -32,7 +32,7 @@ export function useTicketTypes(orgId: string, eventId: string) {
   });
 }
 
-type NewType = { name: string; description: string; limit: number | null };
+type NewType = { name: string; description: string; limit: number | null; pricePaise: number };
 export function useTicketTypeChanges(orgId: string, eventId: string) {
   const api = useApiClient();
   const cache = useQueryClient();

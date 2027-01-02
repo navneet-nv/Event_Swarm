@@ -1,5 +1,6 @@
 import {
   checkAnswers,
+  formatPaise,
   NEWS_CONSENT,
   PublicRegistrationSchema,
   RegisteredSchema,
@@ -71,7 +72,8 @@ function RegistrationForm({ slug, offer }: { slug: string; offer: Offer }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [wantsNews, setWantsNews] = useState(false);
   const [problems, setProblems] = useState<Record<string, string>>({});
-  const state = ticketTypes.find(({ id }) => id === typeId)?.state ?? 'closed';
+  const chosen = ticketTypes.find(({ id }) => id === typeId);
+  const state = chosen?.state ?? 'closed';
   const register = useMutation({
     mutationFn: (body: Register) =>
       api.request(`/public/events/${slug}/registration`, {
@@ -112,6 +114,7 @@ function RegistrationForm({ slug, offer }: { slug: string; offer: Offer }) {
             />
             <span>
               <span className="font-medium">{type.name}</span>
+              {type.pricePaise > 0 && ` · ${formatPaise(type.pricePaise)}`}
               {STATE_TEXT[type.state] && (
                 <span className="text-muted-foreground"> · {STATE_TEXT[type.state]}</span>
               )}
@@ -160,7 +163,11 @@ function RegistrationForm({ slug, offer }: { slug: string; offer: Offer }) {
         type="submit"
         disabled={register.isPending || state === 'closed' || (state === 'full' && !canWait)}
       >
-        {state === 'full' && canWait ? 'Wait for a place' : 'Get my ticket'}
+        {state === 'full' && canWait
+          ? 'Wait for a place'
+          : chosen && chosen.pricePaise > 0
+            ? 'Continue to payment'
+            : 'Get my ticket'}
       </Button>
       <p className="text-sm text-muted-foreground">
         The organisers see what you write here and tell you about changes at the event.

@@ -39,6 +39,11 @@ export function TicketsPage() {
                 at once, nobody confirms an address, and there is no waiting list.
               </p>
             )}
+            {status.data?.payments === false && (
+              <p role="status">
+                No payment service is connected either, so only free tickets are given out.
+              </p>
+            )}
           </div>
           <QueryState query={organization}>
             {({ role }) =>
@@ -60,7 +65,7 @@ export function TicketsPage() {
                     <h2 id="who" className="display text-xl">
                       Who comes
                     </h2>
-                    <Registrations {...ids} eventName={event.name} />
+                    <Registrations {...ids} role={role} eventName={event.name} />
                   </section>
                 </>
               ) : (

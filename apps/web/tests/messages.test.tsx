@@ -78,7 +78,9 @@ function serve() {
     http.get(EVENT, () => HttpResponse.json(event)),
     http.get(`${EVENT}/rooms`, () => HttpResponse.json({ data: [] })),
     http.get(`${EVENT}/sessions`, () => HttpResponse.json({ data: sessions, nextCursor: null })),
-    http.get(`${ORG}/messages/status`, () => HttpResponse.json({ email: hasEmail, phone: false })),
+    http.get(`${ORG}/messages/status`, () =>
+      HttpResponse.json({ email: hasEmail, phone: false, payments: false }),
+    ),
     http.get(`${EVENT}/campaigns`, () => HttpResponse.json({ data: campaigns, nextCursor: null })),
     http.post(`${ORG}/proposals`, async ({ request }) => {
       asked.push((await request.json()) as CreateProposal);

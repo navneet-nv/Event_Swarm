@@ -15,6 +15,7 @@ import '../modules/messages/campaign.models.ts';
 import '../modules/messages/suppression.ts';
 import '../modules/organizations/invitation.model.ts';
 import '../modules/organizations/organization.model.ts';
+import '../modules/payments/payment.models.ts';
 import '../modules/people/person.model.ts';
 import '../modules/runs/run.models.ts';
 import '../modules/schedule/schedule.models.ts';

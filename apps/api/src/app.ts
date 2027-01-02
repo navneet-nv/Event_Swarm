@@ -15,6 +15,8 @@ import { createErrorHandler, notFoundHandler } from './middleware/error-handler.
 import type { Idempotency } from './middleware/idempotency.ts';
 import { requestId } from './middleware/request-id.ts';
 import type { FileStorage } from './modules/files/file-storage.ts';
+import { createPaymentRouter } from './modules/payments/payment.routes.ts';
+import type { PaymentProvider } from './payments/provider.ts';
 import { createPhoneRouter } from './modules/calls/phone.routes.ts';
 import { createLinkRouter } from './modules/files/file.routes.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
@@ -36,6 +38,8 @@ export type AppDependencies = {
   voice: VoiceServer;
   /** null = no phone service is connected. */
   phone: PhoneService | null;
+  /** null = no payment service is connected. */
+  payments: PaymentProvider | null;
   isReady: () => boolean;
 };
 
@@ -84,6 +88,7 @@ export function createApp(dependencies: AppDependencies): Express {
     createMcpRouter(dependencies),
     createMailRouter(dependencies),
     createPhoneRouter(dependencies),
+    createPaymentRouter(dependencies),
     createPublicRouter(dependencies),
     createApiRouter(dependencies),
   );

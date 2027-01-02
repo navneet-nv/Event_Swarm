@@ -7,6 +7,10 @@ import * as imports from '../modules/imports/import.repo.ts';
 import * as campaigns from '../modules/messages/campaign.repo.ts';
 import * as organizations from '../modules/organizations/organization.repo.ts';
 import { lookAfterPlaces } from '../modules/tickets/register.ts';
+import type { Logger } from '../lib/logger.ts';
+import { listWaitingRefunds } from '../modules/payments/payment.repo.ts';
+import { checkOpenOrders } from '../modules/payments/payment.service.ts';
+import type { PaymentProvider } from '../payments/provider.ts';
 import type { JobSender } from './job-sender.ts';
 
 const MINUTE_MS = 60_000;
@@ -16,10 +20,16 @@ const ago = (ms: number) => new Date(Date.now() - ms);
  * The database knows what has to be done; the queue only makes it quick. This brings back what the
  * queue lost, and closes proposals whose time is over.
  */
-export async function keepHouse(
-  jobs: Pick<JobSender, 'add' | 'addOrLater'>,
-  hasEmail: boolean,
-): Promise<void> {
+type Options = {
+  jobs: Pick<JobSender, 'add' | 'addOrLater'>;
+  hasEmail: boolean;
+  payments: PaymentProvider | null;
+  logger: Logger;
+};
+
+/** See above. One after the other for each organisation. */
+export async function keepHouse(using: Options): Promise<void> {
+  const { jobs, payments, logger } = using;
   for (const organizationId of await organizations.listIds()) {
     for (const doc of await proposals.listOpen(organizationId, 'pending', new Date())) {
       if (await isOver(doc)) await close(doc);
@@ -32,7 +42,15 @@ export async function keepHouse(
       await jobs.add('file.check', { organizationId, fileId: doc._id.toString() });
     }
     await closeSilentRuns(organizationId);
-    await lookAfterPlaces(organizationId, { jobs, hasEmail });
+    await lookAfterPlaces(organizationId, using);
+    if (payments) {
+      await checkOpenOrders(organizationId, { provider: payments, jobs, logger }).catch(
+        (error: unknown) => logger.error({ err: error }, 'open payments could not be checked'),
+      );
+    }
+    for (const { _id } of await listWaitingRefunds(organizationId, ago(MINUTE_MS))) {
+      await jobs.add('payment.refund', { organizationId, refundId: _id.toString() });
+    }
     // Its address is not good any more, so the content will never come
     await files.removeWaiting(organizationId, ago(10 * MINUTE_MS));
     for (const doc of await imports.listSilent(organizationId, ago(MINUTE_MS))) {

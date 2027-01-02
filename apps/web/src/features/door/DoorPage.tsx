@@ -32,6 +32,12 @@ const LOOKS: Record<Outcome['result'], Look> = {
     color: 'bg-[#8a4b00]',
     icon: TriangleAlertIcon,
   },
+  unpaid: {
+    title: 'Not paid',
+    text: 'They have to open the link to their ticket and pay. Then scan again.',
+    color: 'bg-[#8a4b00]',
+    icon: TriangleAlertIcon,
+  },
   not_valid: {
     title: 'Not valid',
     text: 'This ticket was cancelled or given back.',

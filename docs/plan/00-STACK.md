@@ -37,6 +37,7 @@ and every one of these has a test that fails when the protection is removed.
 | A change without its audit entry, or the other way round | Both are in one transaction |
 | The audit log is edited | The model refuses. In production the database user must get insert and find rights only (S5-T01). `pnpm --filter api check-audit` compares the log with its daily hash |
 | A worker dies in the middle of a campaign, and people get a message twice | DBOS would go on where it stopped; BullMQ starts the job again. So each recipient has a saved state, which becomes `attempting` before the service is asked. What a dead worker had in its hands becomes `unknown` and is never sent again by itself (`send-campaign.ts`) |
+| Money moves twice, or for nothing | Each payment is one document that leaves the state `open` once. Our ID is the key of a refund at the service, and refunds of one ticket wait for each other (`lock` in `ticket.repo.ts`) |
 | Redis forgets its jobs | The database knows what has to be done. `jobs/housekeeping.ts` asks for it again every minute |
 | Nonsense in the database | `lib/collection-rules.ts` puts rules into MongoDB itself |
 

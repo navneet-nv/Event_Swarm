@@ -13,6 +13,8 @@ import { createEmbedJob } from '../modules/helpline/helpline.service.ts';
 import { createImportJob } from '../modules/imports/run-import.ts';
 import type { MailLinks } from '../modules/messages/mail-links.ts';
 import { createCampaignJob } from '../modules/messages/send-campaign.ts';
+import { createRefundJob } from '../modules/payments/refund.ts';
+import type { PaymentProvider } from '../payments/provider.ts';
 import { createTicketJob } from '../modules/tickets/send-ticket.ts';
 import { keepHouse } from './housekeeping.ts';
 import type { JobSender } from './job-sender.ts';
@@ -28,6 +30,7 @@ type Options = {
   links: MailLinks;
   phone: PhoneService | null;
   callLinks: CallLinks;
+  payments?: PaymentProvider | null;
 };
 
 /** What each kind of job does. */
@@ -41,6 +44,7 @@ export function createProcessors({
   links,
   phone,
   callLinks,
+  payments = null,
 }: Options): Processors {
   const embedArticles = createEmbedJob(embed);
   return {
@@ -49,10 +53,11 @@ export function createProcessors({
     'campaign.send': createCampaignJob({ jobs, email, links }),
     'calls.dial': createDialJob({ jobs, phone, links: callLinks, logger }),
     'ticket.send': createTicketJob({ email, links }),
+    'payment.refund': createRefundJob(payments),
     'file.check': createFileCheck({ storage: files, scan }),
     'import.step': createImportJob({ storage: files }),
     'articles.embed': ({ organizationId, eventId }) => embedArticles({ organizationId, eventId }),
-    housekeeping: () => keepHouse(jobs, email !== null),
+    housekeeping: () => keepHouse({ jobs, hasEmail: email !== null, payments, logger }),
     'audit.seal': () => sealAuditLog(logger),
   };
 }

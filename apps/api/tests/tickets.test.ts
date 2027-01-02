@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Email, EmailSender, SendResult } from '../src/email/email-sender.ts';
 import type { JobSender } from '../src/jobs/job-sender.ts';
 import type { JobData } from '../src/jobs/jobs.ts';
+import { createLogger } from '../src/lib/logger.ts';
 import { suppress } from '../src/modules/messages/suppression.ts';
 import { PersonModel } from '../src/modules/people/person.model.ts';
 import { lookAfterPlaces } from '../src/modules/tickets/register.ts';
@@ -80,7 +81,8 @@ async function sendAll(answer: SendResult = { kind: 'sent', providerId: 'x' }) {
 }
 const codeIn = (email: Email | undefined) =>
   /\/ticket\/([\w-]{22})\n/.exec(email?.text ?? '')?.[1] ?? '';
-const look = () => lookAfterPlaces(world.org.id, { jobs, hasEmail: true });
+const logger = createLogger({ NODE_ENV: 'test', LOG_LEVEL: 'silent' });
+const look = () => lookAfterPlaces(world.org.id, { jobs, hasEmail: true, payments: null, logger });
 
 describe('places', () => {
   it('200 people who want the last 50 at once get exactly 50', async () => {
@@ -119,8 +121,8 @@ describe('places', () => {
     const shown = (await visit('get', `/events/${slug}/registration`)).body as PublicRegistration;
     expect(shown).toEqual({
       ticketTypes: [
-        { id: closed.id, name: 'Visitor', description: '', state: 'closed' },
-        { id: late.id, name: 'Early bird', description: '', state: 'closed' },
+        { id: closed.id, name: 'Visitor', description: '', pricePaise: 0, state: 'closed' },
+        { id: late.id, name: 'Early bird', description: '', pricePaise: 0, state: 'closed' },
       ],
       questions: [],
       canWait: false,

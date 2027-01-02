@@ -29,6 +29,6 @@ export default mergeConfig(
     envDir: here('.'),
     resolve: { alias: { '@clerk/react': here('./clerk-stand-in.tsx') } },
     build: { outDir: here('../../dist/e2e'), emptyOutDir: true },
-    preview: { port: 5273, strictPort: true, headers },
+    preview: { host: '127.0.0.1', port: 5273, strictPort: true, headers },
   }),
 );

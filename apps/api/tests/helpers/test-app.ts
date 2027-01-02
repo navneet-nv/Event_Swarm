@@ -65,6 +65,7 @@ export function testApp(overrides: Partial<Env> = {}, deps: Partial<AppDependenc
       isAllowedOrigin: () => true,
     }),
     phone: null,
+    payments: null,
     isReady: () => true,
     ...deps,
   });

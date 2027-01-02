@@ -1,4 +1,9 @@
-import type { Registration, RegistrationStatus } from '@elswarm/shared';
+import {
+  formatPaise,
+  type Registration,
+  type RegistrationStatus,
+  type Role,
+} from '@elswarm/shared';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { ConfirmButton } from '@/components/ConfirmButton';
@@ -9,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { download, toCsv } from '@/lib/csv';
 import { useDebounced } from '@/lib/use-debounced';
+import { RefundForm } from './RefundForm';
 import { useRegistrationChanges, useRegistrations, useTicketTypes } from './api';
 
 type Ids = { orgId: string; eventId: string };
@@ -18,6 +24,7 @@ const showError = { onError: (error: Error) => toast.error(error.message) };
 const STATUS_TEXT: Record<RegistrationStatus, string> = {
   confirmed: 'Has a ticket',
   unconfirmed: 'Has to confirm',
+  unpaid: 'Has to pay',
   waiting: 'Waiting',
   cancelled: 'Cancelled',
   expired: 'Not confirmed in time',
@@ -32,13 +39,25 @@ function toTable(list: Registration[]): string[][] {
   const questions = [
     ...new Set(list.flatMap(({ answers }) => answers.map(({ question }) => question))),
   ];
-  const head = ['Name', 'Email', 'Ticket', 'Status', 'Checked in', 'Wants news', 'Registered'];
+  const head = [
+    'Name',
+    'Email',
+    'Ticket',
+    'Paid in ₹',
+    'Given back in ₹',
+    'Status',
+    'Checked in',
+    'Wants news',
+    'Registered',
+  ];
   return [
     [...head, ...questions],
     ...list.map((one) => [
       one.name,
       one.email ?? '',
       one.ticketType,
+      String(one.paidPaise / 100),
+      String(one.refundedPaise / 100),
       STATUS_TEXT[one.status],
       one.checkedInAt ?? '',
       one.wantsNews ? 'yes' : 'no',
@@ -50,9 +69,12 @@ function toTable(list: Registration[]): string[][] {
   ];
 }
 
-function Row({ registration, changes }: { registration: Registration; changes: Changes }) {
+type RowProps = { ids: Ids & { role: Role }; registration: Registration; changes: Changes };
+function Row({ ids, registration, changes }: RowProps) {
   const { id, name, email, ticketType, status, answers, mail, code, checkedInAt } = registration;
-  const isLive = status === 'confirmed' || status === 'unconfirmed' || status === 'waiting';
+  const isLive = status !== 'cancelled' && status !== 'expired';
+  const { paidPaise, refundedPaise } = registration;
+  const [isRefunding, setRefunding] = useState(false);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/ticket/${code}`);
@@ -67,12 +89,29 @@ function Row({ registration, changes }: { registration: Registration; changes: C
         <span className="min-w-52 flex-1">
           <span className="block font-medium">{name}</span>
           <span className="block text-sm wrap-anywhere text-muted-foreground">
-            {[email, ticketType].filter(Boolean).join(' · ')}
+            {[
+              email,
+              ticketType,
+              paidPaise > 0 && `${formatPaise(paidPaise)} paid`,
+              refundedPaise > 0 && `${formatPaise(refundedPaise)} given back`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </span>
         </span>
         <Badge variant={status === 'confirmed' ? 'default' : 'secondary'}>
           {checkedInAt ? 'Is here' : STATUS_TEXT[status]}
         </Badge>
+        {paidPaise > refundedPaise && !isRefunding && (
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label={`Give money back: ${name}`}
+            onClick={() => setRefunding(true)}
+          >
+            Give money back
+          </Button>
+        )}
         {isLive && (
           <span className="flex gap-2">
             <Button
@@ -117,6 +156,9 @@ function Row({ registration, changes }: { registration: Registration; changes: C
         <p className="text-sm text-destructive">
           The email could not be delivered. Is the address right?
         </p>
+      )}
+      {isRefunding && (
+        <RefundForm {...ids} registration={registration} onClose={() => setRefunding(false)} />
       )}
       {answers.length > 0 && (
         <dl className="grid gap-x-3 text-sm sm:grid-cols-[auto_1fr]">
@@ -187,8 +229,9 @@ function AddGuest({ orgId, eventId, changes }: Ids & { changes: Changes }) {
   );
 }
 
+type Props = Ids & { role: Role; eventName: string };
 /** Who comes. */
-export function Registrations({ orgId, eventId, eventName }: Ids & { eventName: string }) {
+export function Registrations({ orgId, eventId, role, eventName }: Props) {
   const [typed, setTyped] = useState('');
   const [status, setStatus] = useState<RegistrationStatus | ''>('');
   const q = useDebounced(typed.trim());
@@ -228,7 +271,12 @@ export function Registrations({ orgId, eventId, eventName }: Ids & { eventName: 
             <>
               <ul aria-label="Registrations" className="divide-y rounded-lg border">
                 {list.map((registration) => (
-                  <Row key={registration.id} registration={registration} changes={changes} />
+                  <Row
+                    key={registration.id}
+                    ids={{ orgId, eventId, role }}
+                    registration={registration}
+                    changes={changes}
+                  />
                 ))}
               </ul>
               {registrations.hasNextPage && (

@@ -300,8 +300,13 @@ describe('a message', () => {
     expect((await as(without, 'asha').call('get', path)).body).toEqual({
       email: false,
       phone: false,
+      payments: false,
     });
-    expect((await world.call('get', path)).body).toEqual({ email: true, phone: false });
+    expect((await world.call('get', path)).body).toEqual({
+      email: true,
+      phone: false,
+      payments: false,
+    });
   });
 
   it('does not reach somebody who leaves between the approval and the sending', async () => {

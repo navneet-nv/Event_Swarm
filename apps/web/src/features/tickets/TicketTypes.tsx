@@ -1,4 +1,4 @@
-import type { TicketType } from '@elswarm/shared';
+import { formatPaise, parseRupees, PriceSchema, type TicketType } from '@elswarm/shared';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { ConfirmButton } from '@/components/ConfirmButton';
@@ -12,8 +12,9 @@ type Ids = { orgId: string; eventId: string };
 type Changes = ReturnType<typeof useTicketTypeChanges>;
 const showError = { onError: (error: Error) => toast.error(error.message) };
 
-const places = ({ limit, taken, waiting }: TicketType) =>
+const places = ({ limit, taken, waiting, pricePaise }: TicketType) =>
   [
+    ...(pricePaise > 0 ? [formatPaise(pricePaise)] : []),
     limit === null ? `${taken} given out, no limit` : `${taken} of ${limit} given out`,
     ...(waiting > 0 ? [`${waiting} waiting`] : []),
   ].join(', ');
@@ -24,7 +25,7 @@ type FormProps = {
   isSaving: boolean;
   error: Error | null;
   onSave: (
-    values: { name: string; description: string; limit: number | null },
+    values: { name: string; description: string; limit: number | null; pricePaise: number },
     done: () => void,
   ) => void;
   onCancel?: () => void;
@@ -33,18 +34,23 @@ function TypeForm({ type, button, isSaving, error, onSave, onCancel }: FormProps
   const [name, setName] = useState(type?.name ?? '');
   const [description, setDescription] = useState(type?.description ?? '');
   const [limit, setLimit] = useState(type?.limit?.toString() ?? '');
+  const [price, setPrice] = useState(type?.pricePaise ? String(type.pricePaise / 100) : '');
   const isNumber = /^([1-9]\d{0,4})?$/.test(limit.trim());
+  const pricePaise = price.trim() ? parseRupees(price) : 0;
+  const isPrice = PriceSchema.safeParse(pricePaise).success;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onSave({ name, description, limit: limit.trim() ? Number(limit) : null }, () => {
+    const values = { name, description, limit: limit.trim() ? Number(limit) : null };
+    onSave({ ...values, pricePaise: pricePaise ?? 0 }, () => {
       setName('');
       setDescription('');
       setLimit('');
+      setPrice('');
     });
   };
   return (
     <form noValidate onSubmit={submit} className="space-y-3">
-      <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+      <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
         <TextField
           label="Name of the ticket"
           placeholder="Visitor"
@@ -61,8 +67,16 @@ function TypeForm({ type, button, isSaving, error, onSave, onCancel }: FormProps
           onChange={({ target }) => setLimit(target.value)}
         />
         <TextField
+          label="Price in ₹"
+          placeholder="Free"
+          inputMode="decimal"
+          value={price}
+          error={isPrice ? undefined : 'Use an amount like 299 or 299.50'}
+          onChange={({ target }) => setPrice(target.value)}
+        />
+        <TextField
           label="What it is for (optional)"
-          className="sm:col-span-2"
+          className="sm:col-span-3"
           value={description}
           maxLength={500}
           onChange={({ target }) => setDescription(target.value)}
@@ -74,7 +88,11 @@ function TypeForm({ type, button, isSaving, error, onSave, onCancel }: FormProps
         </p>
       )}
       <div className="flex gap-2">
-        <Button type="submit" variant="outline" disabled={!name.trim() || !isNumber || isSaving}>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={!name.trim() || !isNumber || !isPrice || isSaving}
+        >
           {button}
         </Button>
         {onCancel && (

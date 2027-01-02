@@ -190,6 +190,7 @@ async function judge(
     let now = doc;
     if (!doc) result = 'unknown';
     else if (doc.status === 'unconfirmed') result = 'unconfirmed';
+    else if (doc.status === 'unpaid') result = 'unpaid';
     else if (doc.status !== 'confirmed') result = 'not_valid';
     else if (doc.checkedInAt) result = 'again';
     else {

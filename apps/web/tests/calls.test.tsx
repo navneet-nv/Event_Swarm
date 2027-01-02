@@ -82,7 +82,9 @@ function serve() {
     http.get(`${EVENT}/rooms`, () => HttpResponse.json({ data: [] })),
     http.get(`${EVENT}/sessions`, () => HttpResponse.json({ data: sessions, nextCursor: null })),
     http.get(`${ORG}/ai`, () => HttpResponse.json({ assistant: true, voice: true })),
-    http.get(`${ORG}/messages/status`, () => HttpResponse.json({ email: false, phone: hasPhone })),
+    http.get(`${ORG}/messages/status`, () =>
+      HttpResponse.json({ email: false, phone: hasPhone, payments: false }),
+    ),
     http.get(`${EVENT}/call-lists`, () => HttpResponse.json({ data: lists, nextCursor: null })),
     http.get(`${ORG}/call-lists/${list().id}/calls`, () => HttpResponse.json({ data: calls })),
     http.post(`${ORG}/proposals`, async ({ request }) => {

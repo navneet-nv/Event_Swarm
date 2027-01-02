@@ -7,6 +7,7 @@ import { QueryState } from '@/components/QueryState';
 import { Button } from '@/components/ui/button';
 import { formatDay, formatTime } from '@/features/events/format';
 import { useApiClient } from '@/lib/api-client-context';
+import { Pay } from './Pay';
 import { PublicRoot } from './PublicRoot';
 
 function useTicket(code: string) {
@@ -87,6 +88,8 @@ function Content({ ticket, act }: { ticket: Ticket; act: Act }) {
           </Button>
         </div>
       );
+    case 'unpaid':
+      return <Pay ticket={ticket} />;
     case 'waiting':
       return (
         <div className="space-y-4">

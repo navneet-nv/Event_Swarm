@@ -1,4 +1,11 @@
-import { can, type Preview, type Proposal, type ProposalStatus, type Role } from '@elswarm/shared';
+import {
+  can,
+  formatPaise,
+  type Preview,
+  type Proposal,
+  type ProposalStatus,
+  type Role,
+} from '@elswarm/shared';
 import { toast } from 'sonner';
 import { QueryState } from '@/components/QueryState';
 import { Badge } from '@/components/ui/badge';
@@ -77,10 +84,32 @@ function CallsPreview({
   );
 }
 
+type Refund = Extract<Preview, { kind: 'payment.refund' }>;
+function RefundPreview({ preview }: { preview: Refund }) {
+  const { name, ticket, paidPaise, refundedPaise, amountPaise, cancelTicket } = preview;
+  return (
+    <div className="space-y-1 text-sm">
+      <p>
+        <strong>{formatPaise(amountPaise)}</strong> back to {name} ({ticket})
+      </p>
+      <p>
+        Paid: {formatPaise(paidPaise)}
+        {refundedPaise > 0 && `. Given back before: ${formatPaise(refundedPaise)}`}
+      </p>
+      <p>
+        {cancelTicket
+          ? 'The ticket is cancelled and its place is free.'
+          : 'The ticket stays valid.'}
+      </p>
+    </div>
+  );
+}
+
 const LABELS: Record<Preview['kind'], string> = {
   'schedule.apply_changes': 'Suggested change',
   'message.send_campaign': 'Suggested message',
   'phone.start_calls': 'Suggested calls',
+  'payment.refund': 'Suggested refund',
 };
 /** The button says what happens, so that nobody has to guess what "Approve" means here. */
 function approvalOf(preview: Preview): string {
@@ -89,6 +118,8 @@ function approvalOf(preview: Preview): string {
       return `Send to ${people(preview.recipients)}`;
     case 'phone.start_calls':
       return `Call ${people(preview.people.length)}`;
+    case 'payment.refund':
+      return `Give back ${formatPaise(preview.amountPaise)}`;
     case 'schedule.apply_changes':
       return 'Approve';
   }
@@ -101,7 +132,9 @@ function Content({ orgId, role, proposal }: { orgId: string; role: Role; proposa
   const decide = useDecide(orgId, proposal);
   const { status, preview, reason, history, problem } = proposal;
   const by = history[0]?.by;
-  const mayDecide = status === 'pending' && can(role, 'messages:approve');
+  const isMoney = preview.kind === 'payment.refund';
+  const mayDecide =
+    status === 'pending' && can(role, isMoney ? 'money:approve' : 'messages:approve');
   const answer = (yes: boolean) =>
     decide.mutate(yes, { onError: (error) => toast.error(error.message) });
   return (
@@ -116,6 +149,7 @@ function Content({ orgId, role, proposal }: { orgId: string; role: Role; proposa
       </div>
       {reason && <p>{reason}</p>}
       {preview.kind === 'message.send_campaign' && <MessagePreview preview={preview} />}
+      {preview.kind === 'payment.refund' && <RefundPreview preview={preview} />}
       {preview.kind === 'phone.start_calls' && (
         <CallsPreview orgId={orgId} proposal={proposal} preview={preview} />
       )}
@@ -149,7 +183,11 @@ function Content({ orgId, role, proposal }: { orgId: string; role: Role; proposa
         </div>
       )}
       {status === 'pending' && !mayDecide && (
-        <p className="text-sm">Somebody who plans events has to decide about this.</p>
+        <p className="text-sm">
+          {isMoney
+            ? 'An owner or somebody from finance has to decide about this.'
+            : 'Somebody who plans events has to decide about this.'}
+        </p>
       )}
     </article>
   );

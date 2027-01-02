@@ -474,6 +474,70 @@ test('a visitor registers, confirms, and has a ticket; the next one waits for a 
   await expect(page.getByText('1 person')).toBeVisible();
 });
 
+test('a visitor pays for a ticket, and gets the money back after an approval', async ({
+  browser,
+  page,
+}, info) => {
+  await makeEvent(page);
+  await page.getByRole('button', { name: 'Publish event' }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const publicPage = page.getByRole('link', { name: 'Open the public page' });
+  const address = (await publicPage.getAttribute('href')) ?? '';
+  await page.getByRole('link', { name: 'Tickets' }).click();
+  await page.getByLabel('Name of the ticket').fill('Visitor');
+  await page.getByLabel('Price in ₹').fill('299');
+  await page.getByRole('button', { name: 'Add ticket' }).click();
+  await expect(page.getByText('₹299, 0 given out, no limit')).toBeVisible();
+
+  const other = await browser.newContext();
+  const visitor = await other.newPage();
+  // A stand-in for the form of the payment service. Everything behind it is real, except for the money.
+  await visitor.route('https://checkout.razorpay.com/v1/checkout.js', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.Razorpay = class {
+        constructor(options) { this.options = options; }
+        open() {
+          const button = document.createElement('button');
+          button.textContent = 'Stand-in: pay ' + this.options.amount;
+          button.onclick = async () => {
+            await fetch('http://localhost:4100/test/pay?order=' + this.options.order_id, { method: 'POST' });
+            button.remove();
+            this.options.handler({});
+          };
+          document.body.append(button);
+        }
+      };`,
+    }),
+  );
+  await visitor.goto(address);
+  await visitor.getByRole('button', { name: 'Register' }).click();
+  await visitor.getByLabel('Your name').fill('Ben Thomas');
+  await visitor.getByLabel('Your email address').fill(newEmail());
+  await visitor.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(visitor.getByText(/^Your place is held until/)).toBeVisible();
+  await expectNoAccessibilityProblems(visitor);
+  await visitor.screenshot({ path: info.outputPath('pay.png'), fullPage: true });
+  await visitor.getByRole('button', { name: 'Pay ₹299' }).click();
+  await visitor.getByRole('button', { name: 'Stand-in: pay 29900' }).click();
+  await expect(visitor.getByRole('img', { name: /Ben Thomas/ })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText(/₹299 paid/)).toBeVisible();
+  await page.getByRole('button', { name: 'Give money back: Ben Thomas' }).click();
+  await page.getByLabel('Why').fill('They are ill');
+  await page.getByRole('button', { name: 'Look at it first' }).click();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('refund.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Give back ₹299' }).click();
+  await expect(page.getByText('Done', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/₹299 paid · ₹299 given back/)).toBeVisible();
+  await visitor.reload();
+  await expect(visitor.getByText(/It is not valid any more/)).toBeVisible();
+  await other.close();
+});
+
 test('a visitor finds the schedule on the public page, without an account', async ({
   page,
   browser,

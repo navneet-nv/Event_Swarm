@@ -108,6 +108,7 @@ export function addTicketRoutes(route: OrgEndpoints, jobs: JobSender, hasEmail: 
         organizationId: org.id,
         registrationId,
         at: Date.now(),
+        about: 'ticket',
       });
     },
   );
