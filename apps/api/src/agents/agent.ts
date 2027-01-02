@@ -1,6 +1,7 @@
 import { can } from '@elswarm/shared';
 import { z } from 'zod';
 import { AppError, conflict } from '../lib/errors.ts';
+import { createCitations } from './citations.ts';
 import type { AgentContext } from './context.ts';
 import { ModelError, type Message, type Model, type ToolCall, type ToolSpec } from './model.ts';
 import type { Tool, ToolResult } from './tools.ts';
@@ -12,6 +13,7 @@ export type AgentStep =
   | { type: 'tool.finished'; tool: string; problem: string | null }
   | { type: 'proposal.created'; proposalId: string }
   | { type: 'usage'; input: number; output: number }
+  | { type: 'sources'; titles: string[] }
   | { type: 'answer'; text: string };
 
 const MAX_MODEL_CALLS = 8;
@@ -59,6 +61,7 @@ export async function* runAgent(options: Options): AsyncGenerator<AgentStep> {
     { role: 'user', content: text },
   ];
   const said: string[] = [];
+  const citations = createCitations();
   let proposals = 0;
 
   const use = async ({ name, arguments: input }: ToolCall): Promise<ToolResult> => {
@@ -81,6 +84,7 @@ export async function* runAgent(options: Options): AsyncGenerator<AgentStep> {
     // Last: somebody may have cancelled during the check
     signal.throwIfAborted();
     let content = '';
+    let shown = '';
     const toolCalls: ToolCall[] = [];
     // In the last round there are no tools, so that it ends with words
     const offered = calls < MAX_MODEL_CALLS - 1 ? specs : [];
@@ -88,13 +92,22 @@ export async function* runAgent(options: Options): AsyncGenerator<AgentStep> {
       if (part.type === 'usage') yield part;
       if (part.type === 'tool_call') toolCalls.push(part.call);
       if (part.type === 'text') {
+        // The model sees its marks again, people do not
         content += part.text;
-        yield { type: 'delta', text: part.text };
+        const clean = citations.push(part.text);
+        shown += clean;
+        if (clean) yield { type: 'delta', text: clean };
       }
     }
-    if (content.trim()) said.push(content.trim());
+    const rest = citations.rest();
+    shown += rest;
+    if (rest.trim()) yield { type: 'delta', text: rest };
+    if (shown.trim()) said.push(shown.trim());
     if (toolCalls.length === 0) {
       if (said.length === 0) throw new ModelError(`${model.name} gave an empty answer`);
+      // A number that no article has is an invention of the model
+      const titles = citations.cited().flatMap((number) => context.sources[number - 1] ?? []);
+      if (titles.length > 0) yield { type: 'sources', titles: [...new Set(titles)] };
       yield { type: 'answer', text: said.join('\n') };
       return;
     }

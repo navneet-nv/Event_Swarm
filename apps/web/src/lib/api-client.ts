@@ -46,7 +46,10 @@ export type ApiClient = {
 
 type ApiClientConfig = {
   baseUrl: string;
-  getToken: () => Promise<string | null>;
+  /** The sign-in of a member. */
+  getToken?: () => Promise<string | null>;
+  /** The pass of a visitor, who has no account. */
+  getVisit?: () => string | null;
   timeoutMs?: number;
 };
 
@@ -93,19 +96,27 @@ async function reach(
 }
 
 export function createApiClient(config: ApiClientConfig): ApiClient {
-  const { baseUrl, getToken, timeoutMs: usualTimeoutMs = TIMEOUT_MS } = config;
+  const { baseUrl, timeoutMs: usualTimeoutMs = TIMEOUT_MS } = config;
+  const whoAmI = async (): Promise<Record<string, string>> => {
+    const token = await config.getToken?.();
+    const visit = config.getVisit?.();
+    return {
+      ...(token && { Authorization: `Bearer ${token}` }),
+      ...(visit && { 'X-Visit': visit }),
+    };
+  };
 
   return {
     async request(path, options) {
       const { schema, method = 'GET', body, idempotencyKey, signal } = options;
       const { timeoutMs = usualTimeoutMs } = options;
-      const token = await getToken();
+      const mine = await whoAmI();
       const timeout = AbortSignal.timeout(timeoutMs);
 
       const call = {
         method,
         headers: {
-          ...(token && { Authorization: `Bearer ${token}` }),
+          ...mine,
           ...(body !== undefined && { 'Content-Type': 'application/json' }),
           ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey }),
         },
@@ -123,11 +134,11 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       return parsed.data;
     },
     async *stream(path, { schema, signal }) {
-      const token = await getToken();
+      const mine = await whoAmI();
       const timeout = new AbortController();
       const timer = setTimeout(() => timeout.abort(), usualTimeoutMs);
       const call = {
-        headers: { ...(token && { Authorization: `Bearer ${token}` }) },
+        headers: mine,
         signal: AbortSignal.any([signal, timeout.signal]),
       };
       const response = await reach(`${baseUrl}${path}`, call, timeout.signal, signal);

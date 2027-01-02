@@ -360,3 +360,51 @@ test('a visitor finds the schedule on the public page, without an account', asyn
   expect(problems).toEqual([]);
   await other.close();
 });
+
+test('a visitor asks the helpline, and a person teaches it what it does not know', async ({
+  page,
+  browser,
+}, info) => {
+  await makeEvent(page);
+  await page.getByRole('button', { name: 'Publish event' }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const link = page.getByRole('link', { name: 'Open the public page' });
+  const address = new URL((await link.getAttribute('href')) ?? '', page.url()).toString();
+
+  await page.getByRole('link', { name: 'Helpline' }).click();
+  await page.getByLabel('Visitors can ask the helpline').check();
+  await page.getByLabel('Its name').fill('Robo');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved')).toBeVisible();
+  await page.getByLabel('Question or title').fill('Parking');
+  await page.getByLabel('Answer', { exact: true }).fill('You can park behind the main gate.');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit: Parking' })).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+
+  const other = await browser.newContext();
+  const visitor = await other.newPage();
+  await visitor.goto(address);
+  await visitor.getByRole('button', { name: 'Ask a question' }).click();
+  const ask = async (text: string) => {
+    await visitor.getByLabel('Message').fill(text);
+    await visitor.getByRole('button', { name: 'Send' }).click();
+  };
+  await ask('Where can I park?');
+  await expect(visitor.getByText('You can park behind the main gate.')).toBeVisible();
+  await expect(visitor.getByText('From: Parking')).toBeVisible();
+  await expectNoAccessibilityProblems(visitor);
+  await visitor.screenshot({ path: info.outputPath('helpline.png'), fullPage: true });
+  await ask('Is there a nursing room?');
+  await expect(visitor.getByText('I do not know that.')).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Answer: Is there a nursing room?' }).click();
+  const row = page.getByRole('listitem').filter({ hasText: 'Asked once' });
+  await row.getByLabel('Answer', { exact: true }).fill('Yes, next to the library.');
+  await row.getByRole('button', { name: 'Save answer' }).click();
+  await expect(page.getByText('No open questions.')).toBeVisible();
+  await ask('And where is the nursing room?');
+  await expect(visitor.getByText('Yes, next to the library.')).toBeVisible();
+  await other.close();
+});

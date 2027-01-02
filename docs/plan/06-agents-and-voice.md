@@ -44,8 +44,21 @@ Voice and text use the same agent, the same tools and the same limits. Voice onl
 | A5 | Evaluation cases in English, Hindi and both mixed, and attacks | S3-T03, T11 |
 | A6 | Phone calls, each one or each list approved by a person | S4-T08 |
 
-Done so far: A1, A2 and A4, and the cases of A5. None has spoken with a real model or voice yet, only with
+Done so far: A1 to A4, and the cases of A5. None has spoken with a real model or voice yet, only with
 stand-ins that follow the documentation of each provider.
+
+## The helpline for visitors
+
+- **The same engine, another agent.** Visitors get tools, a prompt and a daily allowance of their own. The context
+  of a visitor leaves out drafts, so no tool can show one.
+- **No account.** A visit is a signed pass in the browser tab, good for twelve hours. We do not know who somebody
+  is, visitors cannot read each other's answers, and their questions delete themselves after 30 days.
+- **Sources.** The model puts the number of an article behind a sentence. Code takes the numbers out while the text
+  is written, and shows the titles below. A number that no article has is dropped.
+- **Search.** By words (BM25, with Hindi) and by meaning (embeddings) at once. The two rankings are put together by
+  place. An event has a few hundred pieces at most, so this runs in the API and needs no search server.
+- **Learning.** What it does not know goes on a list, where the same question counts up. The answer of a person
+  becomes an article.
 
 ## How a talk works
 

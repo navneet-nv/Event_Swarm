@@ -31,7 +31,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [ ] S3-T07 · Communications
 - [ ] S3-T08 · Content
 - [ ] S3-T09 · Budget and logistics
-- [ ] S3-T10 · Q&A with sources
+- [x] S3-T10 · Q&A with sources · done as the helpline of an event, by text and voice. Articles are written in the app and found by words and by meaning. **Open:** reading PDF files, a check against bots (Turnstile needs a key), the scores with a real model
 - [ ] S3-T11 · Safety
 - [x] S3-T12 · Open it to other AI apps · done for the version of 2026-07-28 and for older clients. People make a key for each app and can take it back. **Open:** sign-in with OAuth instead of a key, which Clerk offers
 - [x] S3-T13 · Live progress · done
@@ -52,7 +52,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [ ] S4-T10 · Hackathon: teams, projects, judging
 - [ ] S4-T11 · Sponsors, vendors and spending
 - [ ] S4-T12 · The event day
-- [ ] S4-T13 · The attendee’s side
+- [ ] S4-T13 · The attendee’s side. Visitors can ask the helpline. **Open:** everything that belongs to a ticket
 - [ ] S4-T14 · Retire v1. Does not apply: see 00-STACK.md
 - [ ] Gate 4
 

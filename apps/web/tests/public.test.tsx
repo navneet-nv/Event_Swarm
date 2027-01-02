@@ -15,6 +15,7 @@ const shown: PublicEvent = {
   timezone: 'Asia/Kolkata',
   startsAt: '2027-02-28T18:30:00.000Z',
   endsAt: '2027-03-02T18:29:00.000Z',
+  helpline: null,
   sessions: [
     {
       id: 'a'.repeat(24),

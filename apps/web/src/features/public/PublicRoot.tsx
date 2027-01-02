@@ -3,13 +3,14 @@ import { useState, type ReactNode } from 'react';
 import { createApiClient } from '@/lib/api-client';
 import { ApiClientContext } from '@/lib/api-client-context';
 import { createQueryClient } from '@/lib/query-client';
+import { readVisit } from './visit';
 
 /** For pages that nobody signs in for. The sign-in service is not even loaded there. */
-export function PublicRoot({ children }: { children: ReactNode }) {
+export function PublicRoot({ slug, children }: { slug: string; children: ReactNode }) {
   const [api] = useState(() =>
     createApiClient({
       baseUrl: String(import.meta.env['VITE_API_URL']),
-      getToken: () => Promise.resolve(null),
+      getVisit: () => readVisit(slug)?.visit ?? null,
     }),
   );
   const [queryClient] = useState(createQueryClient);

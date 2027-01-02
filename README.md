@@ -18,6 +18,15 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
 - Every step can be followed live, also after a broken connection
 - An MCP server with the same tools, so that other AI apps can use an event too
 
+**A helpline for visitors, set up without code**
+
+- On the public page of an event, in writing and aloud, in the language of the question
+- It knows the public schedule and what the organisers wrote down, and names its sources
+- It finds answers by words and by meaning at once, so a question in Hindi finds an answer in English
+- What it does not know goes on a list. One answer from a person, and the next visitor gets it at once
+
+![A visitor asks where to park, and sees from which article the answer comes](docs/images/helpline.png)
+
 **Running an event**
 
 - Organisations with six roles, invitations, and events in their own time zone
@@ -95,8 +104,7 @@ pnpm --filter api evals              # add: -- --times 3, to count only what wor
 ## Where it stands
 
 Everything above works and is tested. The models and voices are tested with stand-ins that follow the documentation of
-each provider; scores with real ones will be added here. Still to come: a helpline for visitors, messages, tickets and
-payments. [PROGRESS.md](docs/plan/PROGRESS.md) has the details.
+each provider; scores with real ones will be added here. Still to come: messages, tickets and payments. [PROGRESS.md](docs/plan/PROGRESS.md) has the details.
 
 <details>
 <summary><strong>Run it with real accounts, and put it online</strong></summary>

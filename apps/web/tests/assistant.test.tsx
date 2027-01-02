@@ -140,7 +140,7 @@ describe('the assistant page', () => {
   });
 
   it('remembers the conversation after a reload, and can start a new one', async () => {
-    sessionStorage.setItem(`conversation:${event.id}`, conversationId);
+    sessionStorage.setItem(`conversation:/orgs/${org().id}/events/${event.id}`, conversationId);
     serve();
     const events = STORY.filter((piece): piece is RunEvent => piece.type !== 'delta');
     server.use(
@@ -154,7 +154,7 @@ describe('the assistant page', () => {
     expect(sent).toEqual([{ text: 'And now?', conversationId }]);
     await userEvent.click(await screen.findByRole('button', { name: 'New conversation' }));
     expect(screen.queryByText('I prepared it.')).toBeNull();
-    expect(sessionStorage.getItem(`conversation:${event.id}`)).toBeNull();
+    expect(sessionStorage.getItem(`conversation:/orgs/${org().id}/events/${event.id}`)).toBeNull();
   });
 
   it('can be stopped', async () => {

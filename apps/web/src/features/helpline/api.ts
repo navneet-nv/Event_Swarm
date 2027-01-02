@@ -1,0 +1,110 @@
+import {
+  ArticleListSchema,
+  ArticleSchema,
+  HelplineSchema,
+  OpenQuestionPageSchema,
+  type Article,
+  type CreateArticle,
+  type SaveHelpline,
+} from '@elswarm/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
+import { useApiClient } from '@/lib/api-client-context';
+
+const pathOf = (orgId: string, eventId: string) => `/orgs/${orgId}/events/${eventId}`;
+const keyOf = (orgId: string, eventId: string, what: string) => ['orgs', orgId, what, eventId];
+
+export function useHelpline(orgId: string, eventId: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: keyOf(orgId, eventId, 'helpline'),
+    queryFn: ({ signal }) =>
+      api.request(`${pathOf(orgId, eventId)}/helpline`, { schema: HelplineSchema, signal }),
+  });
+}
+
+export function useSaveHelpline(orgId: string, eventId: string) {
+  const api = useApiClient();
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SaveHelpline) =>
+      api.request(`${pathOf(orgId, eventId)}/helpline`, {
+        method: 'PATCH',
+        body,
+        schema: HelplineSchema,
+      }),
+    onSuccess: (saved) => cache.setQueryData(keyOf(orgId, eventId, 'helpline'), saved),
+  });
+}
+
+export function useArticles(orgId: string, eventId: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: keyOf(orgId, eventId, 'articles'),
+    queryFn: async ({ signal }) =>
+      (
+        await api.request(`${pathOf(orgId, eventId)}/articles`, {
+          schema: ArticleListSchema,
+          signal,
+        })
+      ).data,
+  });
+}
+
+/** The newest 50. Answering them makes room for the next. */
+export function useOpenQuestions(orgId: string, eventId: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: keyOf(orgId, eventId, 'open-questions'),
+    queryFn: async ({ signal }) =>
+      (
+        await api.request(`${pathOf(orgId, eventId)}/open-questions`, {
+          schema: OpenQuestionPageSchema,
+          signal,
+        })
+      ).data,
+  });
+}
+
+export function useArticleChanges(orgId: string, eventId: string) {
+  const api = useApiClient();
+  const cache = useQueryClient();
+  const base = pathOf(orgId, eventId);
+  const onSettled = () =>
+    Promise.all(
+      ['articles', 'open-questions'].map((what) =>
+        cache.invalidateQueries({ queryKey: keyOf(orgId, eventId, what) }),
+      ),
+    );
+  return {
+    /** With the ID of a question, this is its answer. */
+    save: useMutation({
+      mutationFn: ({
+        article,
+        questionId,
+        ...body
+      }: CreateArticle & { article?: Article; questionId?: string }) => {
+        if (article) {
+          return api.request(`${base}/articles/${article.id}`, {
+            method: 'PATCH',
+            body: { ...body, version: article.version },
+            schema: ArticleSchema,
+          });
+        }
+        const path = questionId ? `open-questions/${questionId}/answer` : 'articles';
+        return api.request(`${base}/${path}`, { method: 'POST', body, schema: ArticleSchema });
+      },
+      onSettled,
+    }),
+    remove: useMutation({
+      mutationFn: (what: { articleId: string } | { questionId: string }) =>
+        api.request(
+          'articleId' in what
+            ? `${base}/articles/${what.articleId}`
+            : `${base}/open-questions/${what.questionId}`,
+          { method: 'DELETE', schema: z.undefined() },
+        ),
+      onSettled,
+    }),
+  };
+}

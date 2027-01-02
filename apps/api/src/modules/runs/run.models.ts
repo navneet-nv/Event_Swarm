@@ -1,4 +1,4 @@
-import { RUN_STATUSES, type Run, type RunEvent } from '@elswarm/shared';
+import { RUN_STATUSES, VISITOR_RUN_DAYS, type Run, type RunEvent } from '@elswarm/shared';
 import { model, Schema, type Types } from 'mongoose';
 import { tenantGuard } from '../../lib/tenant-guard.ts';
 
@@ -14,7 +14,10 @@ export type RunDoc = Pick<Run, 'channel' | 'text' | 'status'> & {
   _id: Types.ObjectId;
   organizationId: Types.ObjectId;
   eventId: Types.ObjectId;
+  /** Who asked: somebody who organises the event, or a visitor without an account. */
+  audience: 'organizer' | 'visitor';
   conversationId: Types.ObjectId;
+  /** A user, or the ID of a visit. */
   by: Types.ObjectId;
   events: StoredRunEvent[];
   /** What the person really heard or read. Shorter than the answer when they interrupted it. */
@@ -35,6 +38,12 @@ const reference = (name: string) => ({
 const runSchema = new Schema<RunDoc>(
   {
     eventId: reference('Event'),
+    audience: {
+      type: String,
+      enum: ['organizer', 'visitor'],
+      default: 'organizer',
+      immutable: true,
+    },
     conversationId: { type: Schema.Types.ObjectId, required: true, immutable: true },
     by: reference('User'),
     channel: { type: String, enum: ['text', 'voice'], required: true, immutable: true },
@@ -52,6 +61,14 @@ runSchema.plugin(tenantGuard);
 runSchema.index({ organizationId: 1, eventId: 1, by: 1, createdAt: -1, _id: -1 });
 runSchema.index({ organizationId: 1, conversationId: 1, createdAt: -1, _id: -1 });
 runSchema.index({ organizationId: 1, status: 1, touchedAt: 1 });
+// Visitors may write anything into their questions, so these are not kept for longer than needed
+runSchema.index(
+  { createdAt: 1 },
+  {
+    expireAfterSeconds: VISITOR_RUN_DAYS * 24 * 60 * 60,
+    partialFilterExpression: { audience: 'visitor' },
+  },
+);
 export const RunModel = model<RunDoc>('Run', runSchema, 'agent_runs');
 
 /** Tokens of an organisation on one day in UTC, for each model. */
@@ -59,6 +76,7 @@ export type UsageDoc = {
   _id: Types.ObjectId;
   organizationId: Types.ObjectId;
   day: string;
+  audience: RunDoc['audience'];
   model: string;
   input: number;
   output: number;
@@ -67,11 +85,12 @@ export type UsageDoc = {
 const counter = { type: Number, default: 0 };
 const usageSchema = new Schema<UsageDoc>({
   day: { type: String, required: true },
+  audience: { type: String, required: true },
   model: { type: String, required: true },
   input: counter,
   output: counter,
   calls: counter,
 });
 usageSchema.plugin(tenantGuard);
-usageSchema.index({ organizationId: 1, day: 1, model: 1 }, { unique: true });
+usageSchema.index({ organizationId: 1, day: 1, audience: 1, model: 1 }, { unique: true });
 export const UsageModel = model<UsageDoc>('AiUsage', usageSchema, 'ai_usage');

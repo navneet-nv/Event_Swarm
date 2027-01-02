@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PublicHelplineSchema } from './helpline.ts';
 import { PARTS } from './person.ts';
 
 /** The name of an event in its public address: /e/demo-fest-4k2m */
@@ -28,5 +29,7 @@ export const PublicEventSchema = z.strictObject({
   startsAt: z.iso.datetime(),
   endsAt: z.iso.datetime(),
   sessions: z.array(PublicSessionSchema),
+  /** null when the organisers have not switched it on. */
+  helpline: PublicHelplineSchema.nullable(),
 });
 export type PublicEvent = z.infer<typeof PublicEventSchema>;

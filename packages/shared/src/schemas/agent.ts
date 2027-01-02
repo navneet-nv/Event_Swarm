@@ -37,6 +37,8 @@ export const RunEventSchema = z.discriminatedUnion('type', [
     problem: z.string().nullable(),
   }),
   z.strictObject({ ...base, type: z.literal('proposal.created'), proposalId: z.string() }),
+  /** The titles of the articles that an answer comes from. */
+  z.strictObject({ ...base, type: z.literal('sources'), titles: z.array(z.string()) }),
   z.strictObject({ ...base, type: z.literal('answer'), text: z.string() }),
   z.strictObject({
     ...base,

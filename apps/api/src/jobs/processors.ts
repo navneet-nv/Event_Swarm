@@ -1,3 +1,4 @@
+import type { Embedder } from '../agents/embedder.ts';
 import type { EmailSender } from '../email/email-sender.ts';
 import type { Logger } from '../lib/logger.ts';
 import { carryOut } from '../modules/approvals/carry-out.ts';
@@ -5,6 +6,7 @@ import { sealAuditLog } from '../modules/audit/seal.ts';
 import { createFileCheck } from '../modules/files/check-file.ts';
 import type { FileStorage } from '../modules/files/file-storage.ts';
 import type { VirusScanner } from '../modules/files/virus-scanner.ts';
+import { createEmbedJob } from '../modules/helpline/helpline.service.ts';
 import { createImportJob } from '../modules/imports/run-import.ts';
 import { createCampaignJob } from '../modules/messages/send-campaign.ts';
 import { keepHouse } from './housekeeping.ts';
@@ -17,15 +19,25 @@ type Options = {
   email: EmailSender | null;
   files: FileStorage;
   scan: VirusScanner | null;
+  embed?: Embedder | null;
 };
 
 /** What each kind of job does. */
-export function createProcessors({ jobs, logger, email, files, scan }: Options): Processors {
+export function createProcessors({
+  jobs,
+  logger,
+  email,
+  files,
+  scan,
+  embed = null,
+}: Options): Processors {
+  const embedArticles = createEmbedJob(embed);
   return {
     'proposal.carry-out': ({ organizationId, proposalId }) => carryOut(organizationId, proposalId),
     'campaign.send': createCampaignJob({ jobs, email }),
     'file.check': createFileCheck({ storage: files, scan }),
     'import.step': createImportJob({ storage: files }),
+    'articles.embed': ({ organizationId, eventId }) => embedArticles({ organizationId, eventId }),
     housekeeping: () => keepHouse(jobs),
     'audit.seal': () => sealAuditLog(logger),
   };

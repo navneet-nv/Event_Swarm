@@ -44,6 +44,7 @@ describe('the public page of an event', () => {
       timezone: 'Asia/Kolkata',
       startsAt: world.event.startsAt,
       endsAt: world.event.endsAt,
+      helpline: null,
       sessions: [
         expect.objectContaining({
           title: 'Old talk',

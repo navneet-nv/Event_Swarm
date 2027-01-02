@@ -3,6 +3,7 @@ import { notFound } from '../../lib/errors.ts';
 import { findAddress } from '../events/address.ts';
 import type { EventDoc } from '../events/event.models.ts';
 import * as events from '../events/event.repo.ts';
+import { findPublicHelpline } from '../helpline/helpline.service.ts';
 import * as people from '../people/person.repo.ts';
 import * as sessions from '../schedule/session.repo.ts';
 
@@ -14,13 +15,20 @@ export async function requirePublicEvent(slug: string): Promise<EventDoc> {
   return event;
 }
 
-export async function getPublicEvent(slug: string): Promise<PublicEvent> {
+export async function getPublicEvent(
+  slug: string,
+  hasAssistant: boolean,
+  hasVoice: boolean,
+): Promise<PublicEvent> {
   const event = await requirePublicEvent(slug);
   const organizationId = event.organizationId.toString();
   const eventId = event._id.toString();
-  const [rooms, all] = await Promise.all([
+  const scope = { organizationId, eventId };
+  const [rooms, all, helpline] = await Promise.all([
     events.listRooms(organizationId, eventId),
-    sessions.listAll({ organizationId, eventId }),
+    sessions.listAll(scope),
+    // Without a model there is nobody to talk to, whatever the organisers have set
+    hasAssistant ? findPublicHelpline(scope, hasVoice) : null,
   ]);
   const shown = all.filter(({ status }) => status !== 'draft');
   const ids = shown.flatMap(({ people: list }) => list.map(({ personId }) => personId.toString()));
@@ -34,6 +42,7 @@ export async function getPublicEvent(slug: string): Promise<PublicEvent> {
     timezone: event.timezone,
     startsAt: event.startsAt.toISOString(),
     endsAt: event.endsAt.toISOString(),
+    helpline,
     sessions: shown
       .toSorted((a, b) => +a.startsAt - +b.startsAt)
       .map((doc) => ({

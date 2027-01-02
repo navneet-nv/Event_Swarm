@@ -7,6 +7,7 @@ import { ActionsPage } from '../../src/features/actions/ActionsPage';
 import { AssistantPage } from '../../src/features/assistant/AssistantPage';
 import { ConnectPage } from '../../src/features/connect/ConnectPage';
 import { EventsPage } from '../../src/features/events/EventsPage';
+import { HelplinePage } from '../../src/features/helpline/HelplinePage';
 import { HistoryPage } from '../../src/features/events/HistoryPage';
 import { SchedulePage } from '../../src/features/events/SchedulePage';
 import { ImportPage } from '../../src/features/imports/ImportPage';
@@ -35,6 +36,7 @@ export function renderPage(address: string) {
       { path: '/app/orgs/:orgId/events/:eventId/import', Component: StartImportPage },
       { path: '/app/orgs/:orgId/imports/:importId', Component: ImportPage },
       { path: '/app/orgs/:orgId/proposals', Component: ProposalsPage },
+      { path: '/app/orgs/:orgId/events/:eventId/helpline', Component: HelplinePage },
       { path: '/app/orgs/:orgId/events/:eventId/connect', Component: ConnectPage },
       { path: '/app/orgs/:orgId/events/:eventId/assistant', Component: AssistantPage },
       { path: '/app/orgs/:orgId/actions', Component: ActionsPage },

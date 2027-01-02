@@ -28,6 +28,7 @@ type Options = {
   org: OrgContext;
   eventId: string;
   start: StartVoice;
+  audience: 'organizer' | 'visitor';
   runner: Pick<Runner, 'answer' | 'setHeard'>;
   ears: SpeechToText;
   mouth: TextToSpeech;
@@ -60,7 +61,19 @@ type Turn = {
  * the current answer ends at once.
  */
 export async function startVoiceSession(options: Options): Promise<VoiceSession> {
-  const { org, eventId, start, runner, ears, mouth, send, onEnd, logger, times = {} } = options;
+  const {
+    org,
+    eventId,
+    start,
+    audience,
+    runner,
+    ears,
+    mouth,
+    send,
+    onEnd,
+    logger,
+    times = {},
+  } = options;
   let { conversationId } = start;
   let isOver = false;
   let turn: Turn | null = null;
@@ -212,7 +225,7 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
     };
 
     try {
-      const question = { text, conversationId, channel: 'voice' as const };
+      const question = { text, conversationId, audience, channel: 'voice' as const };
       const begun = await runner.answer(org, eventId, question, signal);
       now.run = begun.run;
       conversationId = begun.run.conversationId.toString();

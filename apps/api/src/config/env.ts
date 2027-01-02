@@ -44,6 +44,8 @@ const EnvSchema = z
     AI_BASE_URL: z.url().default('https://api.openai.com/v1'),
     AI_MODEL: z.string().min(1).default('gpt-6-luna'),
     AI_REASONING_EFFORT: z.string().min(1).optional(),
+    /** Finds articles by their meaning, with the same key. Without it they are found by their words. */
+    AI_EMBEDDING_MODEL: z.string().min(1).optional(),
     /** A second one from somebody else, for when the first does not answer. */
     AI_FALLBACK_API_KEY: z.string().min(1).optional(),
     AI_FALLBACK_BASE_URL: z.url().optional(),

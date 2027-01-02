@@ -6,7 +6,7 @@ import {
   type Run,
   type RunEvent,
 } from '@elswarm/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { ApiError, type ApiClient } from '@/lib/api-client';
@@ -43,12 +43,14 @@ async function* follow(api: ApiClient, path: string, signal: AbortSignal) {
   }
 }
 
-/** One conversation about one event. It survives a reload, but not the end of the browser tab. */
-export function useAssistant(orgId: string, eventId: string) {
+/**
+ * One conversation about one event. It survives a reload, but not the end of the browser tab. `place` is
+ * where its questions go: /orgs/1/events/2 for members, /public/events/demo for visitors.
+ */
+export function useAssistant(place: string, onDone?: () => void) {
   const api = useApiClient();
-  const cache = useQueryClient();
-  const base = `/orgs/${orgId}/events/${eventId}/runs`;
-  const storageKey = `conversation:${eventId}`;
+  const base = `${place}/runs`;
+  const storageKey = `conversation:${place}`;
   const [conversationId, setConversationId] = useState(() => sessionStorage.getItem(storageKey));
   const [runs, setRuns] = useState<Run[]>([]);
   /** The words of the answer that is being written. */
@@ -79,9 +81,9 @@ export function useAssistant(orgId: string, eventId: string) {
         if (event.type === 'tool.started') setDraft((text) => text && `${text}\n`);
         if (event.type === 'answer') setDraft('');
       }
-      await cache.invalidateQueries({ queryKey: ['orgs', orgId, 'proposals', 'list'] });
+      onDone?.();
     },
-    [addEvent, api, base, cache, orgId],
+    [addEvent, api, base, onDone],
   );
 
   // What was said before a reload, and the end of a run that was still going on

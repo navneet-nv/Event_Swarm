@@ -17,6 +17,10 @@ export type AgentContext = {
   eventId: string;
   /** Who suggests something: our own assistant, or the name of another AI app. */
   agent: string;
+  /** For a visitor: only what is public. */
+  isPublic: boolean;
+  /** Titles of the articles that were found, in the order of their numbers. */
+  sources: string[];
 };
 
 /** A session as the model sees it: short, with times as they are on the wall at the event. */
@@ -41,13 +45,18 @@ export type Schedule = {
 /** The end of an ID is enough to name a session, and much less for a model to get wrong. */
 const refOf = (id: Types.ObjectId) => id.toString().slice(-6);
 
-export async function loadSchedule({ org, eventId }: AgentContext): Promise<Schedule> {
+export async function loadSchedule({
+  org,
+  eventId,
+  isPublic,
+}: Pick<AgentContext, 'org' | 'eventId' | 'isPublic'>): Promise<Schedule> {
   const event = await events.findEvent(org.id, eventId);
-  if (!event) throw notFound();
-  const [rooms, list] = await Promise.all([
+  if (!event || (isPublic && event.status !== 'published')) throw notFound();
+  const [rooms, all] = await Promise.all([
     events.listRooms(org.id, eventId),
     sessions.listAll({ organizationId: org.id, eventId }),
   ]);
+  const list = isPublic ? all.filter(({ status }) => status !== 'draft') : all;
   const ids = list.flatMap(({ people: inSession }) => inSession.map((p) => p.personId.toString()));
   const found = await people.findMany(org.id, [...new Set(ids)]);
   const names = new Map(found.map(({ _id, name }) => [_id.toString(), name]));

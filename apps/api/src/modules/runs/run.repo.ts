@@ -7,7 +7,9 @@ import { RunModel, UsageModel, type RunDoc, type StoredRunEvent } from './run.mo
 export type RunScope = { organizationId: string; eventId: string; by: string };
 
 type NewRun = RunScope &
-  Pick<RunDoc, 'channel' | 'text' | 'promptVersion' | 'model'> & { conversationId: string | null };
+  Pick<RunDoc, 'channel' | 'audience' | 'text' | 'promptVersion' | 'model'> & {
+    conversationId: string | null;
+  };
 
 export async function insert({ conversationId, ...values }: NewRun): Promise<RunDoc> {
   const created = await RunModel.create({
@@ -92,17 +94,21 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export async function addUsage(
   organizationId: string,
+  audience: RunDoc['audience'],
   model: string,
   { input, output }: { input: number; output: number },
 ): Promise<void> {
   await UsageModel.updateOne(
-    { organizationId, day: today(), model },
+    { organizationId, day: today(), audience, model },
     { $inc: { input, output, calls: 1 } },
     { upsert: true },
   );
 }
 
-export async function tokensToday(organizationId: string): Promise<number> {
-  const rows = await UsageModel.find({ organizationId, day: today() });
+export async function tokensToday(
+  organizationId: string,
+  audience: RunDoc['audience'],
+): Promise<number> {
+  const rows = await UsageModel.find({ organizationId, day: today(), audience });
   return rows.reduce((sum, { input, output }) => sum + input + output, 0);
 }

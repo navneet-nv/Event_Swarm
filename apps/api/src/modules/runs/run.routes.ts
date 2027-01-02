@@ -23,7 +23,7 @@ const allow = 'agents:ask';
 const all = '/events/:eventId/runs';
 const one = `${all}/:runId` as const;
 
-const toRun = (doc: RunDoc): Run => ({
+export const toRun = (doc: RunDoc): Run => ({
   id: doc._id.toString(),
   conversationId: doc.conversationId.toString(),
   channel: doc.channel,

@@ -1,4 +1,5 @@
 import { createApp } from './app.ts';
+import { createEmbedder } from './agents/embedder.ts';
 import { createModel } from './agents/index.ts';
 import { createRunner } from './agents/runner.ts';
 import { createAuth } from './auth/index.ts';
@@ -16,6 +17,7 @@ import { createOriginCheck } from './middleware/cors.ts';
 import { createIdempotency } from './middleware/idempotency.ts';
 import { createRateLimiter } from './middleware/rate-limit.ts';
 import { createDatabaseStorage } from './modules/files/file-storage.ts';
+import { createArticleSearch } from './modules/helpline/helpline.service.ts';
 import { createVoice } from './voice/index.ts';
 import { createVoiceServer } from './voice/voice-server.ts';
 
@@ -28,6 +30,7 @@ const runner = createRunner({
   model: createModel(env, logger),
   logger,
   dailyTokens: env.AI_DAILY_TOKENS,
+  search: createArticleSearch(createEmbedder(env), logger),
 });
 const voice = createVoiceServer({
   voice: createVoice(env),

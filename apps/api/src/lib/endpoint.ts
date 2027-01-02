@@ -118,10 +118,12 @@ function endpoints<Context, Extra>(options: {
   /** False where nobody is signed in, so nobody has keys of their own. */
   canRepeat?: boolean;
   context: (req: Request) => Context;
+  /** What has to be true for as long as an answer stays open, besides the guards. */
+  doors: RequestHandler[];
   guards: (spec: Extra) => RequestHandler[];
   allow: (spec: Extra) => RouteInfo['allow'];
 }): Endpoints<Context, Extra> {
-  const { router, idempotency, prefix, canRepeat = true, context, guards, allow } = options;
+  const { router, idempotency, prefix, canRepeat = true, context, doors, guards, allow } = options;
   const define =
     (method: Method): Define<Context, Extra> =>
     (path, spec, handler) => {
@@ -160,7 +162,7 @@ function endpoints<Context, Extra>(options: {
       const events = handler(input as never)[Symbol.asyncIterator]();
       // The first one before the headers, so that a mistake is still an ordinary answer
       const first = await events.next();
-      const isStillAllowed = () => recheck(req, res, check);
+      const isStillAllowed = () => recheck(req, res, [...doors, ...check]);
       await sendEvents(res, events, first, {
         check: (event) => promised(spec.event, event, `an event of ${path}`),
         isStillAllowed,
@@ -183,7 +185,7 @@ function endpoints<Context, Extra>(options: {
 async function recheck(req: Request, res: Response, guards: RequestHandler[]): Promise<boolean> {
   try {
     // The role is read from the database, as for a new request
-    for (const guard of [requireOrg, ...guards]) {
+    for (const guard of guards) {
       await guard(req, res, (error?: unknown) => {
         if (error instanceof Error) throw error;
       });
@@ -203,6 +205,7 @@ export const userEndpoints = ({ router, idempotency }: Options) =>
     idempotency,
     prefix: '',
     context: (req) => ({ user: currentUser(req) }),
+    doors: [],
     guards: () => [],
     allow: () => 'signed in',
   });
@@ -215,6 +218,7 @@ export const publicEndpoints = ({ router, idempotency }: Options) =>
     prefix: '/public',
     canRepeat: false,
     context: () => ({}),
+    doors: [],
     guards: () => [],
     allow: () => 'anybody',
   });
@@ -227,6 +231,7 @@ export const orgEndpoints = ({ router, idempotency }: Options) =>
     idempotency,
     prefix: '/orgs/:orgId',
     context: (req) => ({ org: currentOrg(req) }),
+    doors: [requireOrg],
     guards: ({ allow }) => (allow === 'every member' ? [] : [requirePermission(allow)]),
     allow: ({ allow }) => allow,
   });

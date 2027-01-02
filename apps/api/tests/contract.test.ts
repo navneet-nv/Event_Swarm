@@ -1,4 +1,4 @@
-import type { CreatedFile, Event, Run } from '@elswarm/shared';
+import type { CreatedFile, Event, Run, Visit } from '@elswarm/shared';
 import { readFile } from 'node:fs/promises';
 import express from 'express';
 import request from 'supertest';
@@ -119,6 +119,10 @@ describe('junk', () => {
   it('never causes a server error, on any route', async () => {
     await world.call('patch', world.base, { status: 'published', version: 1 });
     const { slug } = (await world.call('get', world.base)).body as Event;
+    const helpline = { isOn: true, name: 'Robo', greeting: 'Hello!', style: '', hasVoice: true };
+    await world.call('patch', `${world.base}/helpline`, helpline);
+    const passes = await request(app).post(`/api/v1/public/events/${slug ?? ''}/visits`);
+    const { visit } = passes.body as Visit;
     const proposal = await makeProposal(world);
     const { file } = await world.make<CreatedFile>(`/orgs/${world.org.id}/files`, {
       name: 'guests.csv',
@@ -146,6 +150,8 @@ describe('junk', () => {
     const bodies: Record<string, object> = {
       ...good,
       'post /events/:eventId/sessions': { ...session, roomId: null, people: [], audience: '' },
+      'post /public/events/:slug/runs': { text: 'What is on?', conversationId: null },
+      'post /public/events/:slug/voice': { conversationId: null, language: 'multi' },
       'post /people': { name: 'A', email: null, phone: null },
     };
     const seen = new Set<number>();
@@ -159,7 +165,7 @@ describe('junk', () => {
       for (const input of spec.query || spec.body
         ? spoiled(withAll as Record<string, unknown>)
         : [{}]) {
-        const call = request(app)[method](address).set('x-test-user', 'asha');
+        const call = request(app)[method](address).set('x-test-user', 'asha').set('x-visit', visit);
         const { cursor, ...query } = input as Record<string, string>;
         const res = await (method === 'get'
           ? call.query(cursor === '' ? query : { ...query, cursor })

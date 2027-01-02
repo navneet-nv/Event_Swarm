@@ -57,6 +57,12 @@ export const JOBS = {
     id: ({ importId, round }) => `${importId}.${round}`,
     label: 'Import a file',
   }),
+  'articles.embed': job({
+    queue: 'ai',
+    data: z.strictObject({ organizationId: IdSchema, eventId: IdSchema, at: z.number() }),
+    id: ({ eventId, at }) => `${eventId}.${at}`,
+    label: 'Prepare articles for the helpline',
+  }),
   /** Finds what was forgotten, for example because Redis lost its jobs. */
   housekeeping: job({
     queue: 'default',

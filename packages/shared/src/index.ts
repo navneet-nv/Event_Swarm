@@ -4,6 +4,7 @@ export * from './schemas/agent.ts';
 export * from './schemas/api.ts';
 export * from './schemas/event.ts';
 export * from './schemas/file.ts';
+export * from './schemas/helpline.ts';
 export * from './schemas/import.ts';
 export * from './schemas/job.ts';
 export * from './schemas/member.ts';

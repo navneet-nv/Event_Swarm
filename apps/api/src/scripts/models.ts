@@ -6,6 +6,7 @@ import '../modules/audit/seal.model.ts';
 import '../modules/events/address.ts';
 import '../modules/events/event.models.ts';
 import '../modules/files/file.model.ts';
+import '../modules/helpline/helpline.models.ts';
 import '../modules/imports/import.models.ts';
 import '../modules/jobs/failed-job.model.ts';
 import '../modules/messages/campaign.models.ts';

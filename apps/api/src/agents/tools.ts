@@ -29,7 +29,7 @@ export type Tool = {
 };
 export type ToolResult = { result: unknown; proposalId?: string };
 
-function tool<Input extends z.ZodType>(
+export function tool<Input extends z.ZodType>(
   definition: Omit<Tool, 'input' | 'run'> & {
     input: Input;
     run: (context: AgentContext, input: z.output<Input>) => Promise<ToolResult>;

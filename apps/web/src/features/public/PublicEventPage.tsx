@@ -5,6 +5,7 @@ import { QueryState } from '@/components/QueryState';
 import { Badge } from '@/components/ui/badge';
 import { formatDay, formatTime } from '@/features/events/format';
 import { useApiClient } from '@/lib/api-client-context';
+import { PublicHelpline } from './PublicHelpline';
 import { PublicRoot } from './PublicRoot';
 
 function usePublicEvent(slug: string) {
@@ -78,6 +79,7 @@ function EventView({ event }: { event: PublicEvent }) {
         </p>
       </header>
       {about && <p className="max-w-prose whitespace-pre-line">{about}</p>}
+      {event.helpline && <PublicHelpline slug={event.slug} helpline={event.helpline} />}
       <section aria-labelledby="schedule" className="space-y-6">
         <div>
           <h2 id="schedule" className="display text-2xl">
@@ -103,8 +105,7 @@ function EventView({ event }: { event: PublicEvent }) {
   );
 }
 
-function Page() {
-  const { slug = '' } = useParams();
+function Page({ slug }: { slug: string }) {
   const event = usePublicEvent(slug);
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 md:px-6">
@@ -113,8 +114,11 @@ function Page() {
   );
 }
 
-export const PublicEventPage = () => (
-  <PublicRoot>
-    <Page />
-  </PublicRoot>
-);
+export function PublicEventPage() {
+  const { slug = '' } = useParams();
+  return (
+    <PublicRoot key={slug} slug={slug}>
+      <Page slug={slug} />
+    </PublicRoot>
+  );
+}

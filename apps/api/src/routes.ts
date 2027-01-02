@@ -9,6 +9,7 @@ import { addProposalRoutes } from './modules/approvals/proposal.routes.ts';
 import { addAuditRoutes } from './modules/audit/audit.routes.ts';
 import { addEventRoutes } from './modules/events/event.routes.ts';
 import { addFileRoutes } from './modules/files/file.routes.ts';
+import { addHelplineRoutes } from './modules/helpline/helpline.routes.ts';
 import { addImportRoutes } from './modules/imports/import.routes.ts';
 import { addFailedJobRoutes } from './modules/jobs/failed-job.routes.ts';
 import { addMemberRoutes } from './modules/organizations/member.routes.ts';
@@ -53,6 +54,7 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addScheduleRoutes(org);
   addProposalRoutes(org, jobs);
   addRunRoutes(org, runner, voice);
+  addHelplineRoutes(org, jobs);
   addAccessKeyRoutes(org);
   addStopRoutes(org);
   addFileRoutes(org, dependencies);

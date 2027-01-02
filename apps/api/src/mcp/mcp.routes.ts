@@ -52,7 +52,10 @@ function createServer({ org, eventId, name, keyId }: Caller, { env, logger }: Ne
       async (input: unknown) => {
         try {
           await requireNotStopped(org.id);
-          const { result, proposalId } = await tool.run({ org, eventId, agent: name }, input);
+          const { result, proposalId } = await tool.run(
+            { org, eventId, agent: name, isPublic: false, sources: [] },
+            input,
+          );
           await inTransaction((session) =>
             audit.append(
               {

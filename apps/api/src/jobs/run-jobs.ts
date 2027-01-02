@@ -1,3 +1,4 @@
+import { createEmbedder } from '../agents/embedder.ts';
 import type { Env } from '../config/env.ts';
 import { createEmailSender } from '../email/index.ts';
 import type { Logger } from '../lib/logger.ts';
@@ -36,6 +37,7 @@ export async function runJobs({ env, logger, jobs }: Options): Promise<RunningJo
       email: createEmailSender(env),
       files: createDatabaseStorage(),
       scan: scannerOf(env),
+      embed: createEmbedder(env),
     }),
     onFailed: noteFailedJob,
   });

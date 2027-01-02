@@ -1,10 +1,12 @@
 import {
   can,
   ROLES,
+  type Article,
   type CreatedAccessKey,
   type CreatedFile,
   type FailedJob,
   type Import,
+  type OpenQuestion,
   type Permission,
   type Person,
   type Room,
@@ -15,6 +17,7 @@ import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { routesOf, type RouteInfo } from '../src/lib/endpoint.ts';
 import { FileModel } from '../src/modules/files/file.model.ts';
+import { addOpenQuestion } from '../src/modules/helpline/helpline.service.ts';
 import { ImportModel } from '../src/modules/imports/import.models.ts';
 import { noteFailedJob } from '../src/modules/jobs/failed-job.service.ts';
 import { MembershipModel } from '../src/modules/organizations/organization.model.ts';
@@ -84,6 +87,14 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
   // Until its last event, so that nothing of it happens during a test
   await world.call('get', `${world.base}/runs/${run.id}/events`);
   const key = await world.make<CreatedAccessKey>(`${world.base}/access-keys`, { name: 'My app' });
+  const article = await world.make<Article>(`${world.base}/articles`, {
+    title: 'Parking',
+    text: 'Behind the gate.',
+  });
+  const scope = { organizationId: world.org.id, eventId: world.event.id };
+  await addOpenQuestion(scope, 'Is there a lift?');
+  const open = await world.call('get', `${world.base}/open-questions`);
+  const [question] = (open.body as { data: OpenQuestion[] }).data;
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
   const [failedJob] = (failed.body as { data: FailedJob[] }).data;
   return {
@@ -104,6 +115,8 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       importId: imported.id,
       runId: run.id,
       keyId: key.id,
+      articleId: article.id,
+      questionId: question?.id ?? '',
     },
   };
 }
@@ -226,6 +239,13 @@ describe('members', () => {
     const open = routes.filter(({ allow }) => allow === 'anybody');
     expect(open.map(({ method, path }) => `${method} ${path}`)).toEqual([
       'get /public/events/:slug',
+      'post /public/events/:slug/visits',
+      'get /public/events/:slug/runs',
+      'post /public/events/:slug/runs',
+      'get /public/events/:slug/runs/:runId',
+      'get /public/events/:slug/runs/:runId/events',
+      'post /public/events/:slug/runs/:runId/cancel',
+      'post /public/events/:slug/voice',
     ]);
     for (const { method, path } of routes.filter((route) => !open.includes(route))) {
       expect((await call(method, fill(path, mine.ids))).status, path).toBe(401);

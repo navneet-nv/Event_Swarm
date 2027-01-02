@@ -3,6 +3,8 @@ import type { RunDelta, RunEvent, RunStatus } from '@elswarm/shared';
 import { AppError, conflict, notFound, tooMany, unavailable } from '../lib/errors.ts';
 import type { Logger } from '../lib/logger.ts';
 import type { OrgContext } from '../middleware/require-org.ts';
+import { findHelpline } from '../modules/helpline/helpline.repo.ts';
+import { createArticleSearch, type ArticleSearch } from '../modules/helpline/helpline.service.ts';
 import type { NewRunEvent, RunDoc, StoredRunEvent } from '../modules/runs/run.models.ts';
 import * as runs from '../modules/runs/run.repo.ts';
 import type { RunScope } from '../modules/runs/run.repo.ts';
@@ -10,8 +12,14 @@ import { requireNotStopped } from '../modules/stop-switch/stop-switch.service.ts
 import { runAgent, type AgentStep } from './agent.ts';
 import { loadSchedule, type AgentContext } from './context.ts';
 import { ModelError, type Message, type Model } from './model.ts';
-import { organizerPrompt, PROMPT_VERSION } from './prompt.ts';
+import {
+  organizerPrompt,
+  PROMPT_VERSION,
+  VISITOR_PROMPT_VERSION,
+  visitorPrompt,
+} from './prompt.ts';
 import { ORGANIZER_TOOLS } from './tools.ts';
+import { createVisitorTools } from './visitor-tools.ts';
 
 const MAX_RUN_MS = 90_000;
 /** The stop switch has to end everything within 5 seconds, also while a model thinks. */
@@ -24,8 +32,21 @@ const SILENT_MS = 2 * MAX_RUN_MS;
 
 export const toEvent = ({ at, ...event }: StoredRunEvent) => ({ ...event, at: at.toISOString() });
 
-type Question = { text: string; conversationId: string | null; channel: 'text' | 'voice' };
-type Options = { model: Model | null; logger: Logger; dailyTokens: number };
+type Question = {
+  text: string;
+  conversationId: string | null;
+  channel: 'text' | 'voice';
+  /** Visitors have tools, a prompt and an allowance of their own. */
+  audience?: 'organizer' | 'visitor';
+};
+type Options = {
+  model: Model | null;
+  logger: Logger;
+  /** For organisers, and the same again for visitors. */
+  dailyTokens: number;
+  /** Finds articles for visitors. */
+  search?: ArticleSearch;
+};
 
 export type Runner = {
   isConnected: boolean;
@@ -61,21 +82,53 @@ function problemOf(error: unknown): string {
   return 'Something went wrong on our side.';
 }
 
-export function createRunner({ model, logger, dailyTokens }: Options): Runner {
+export function createRunner(options: Options): Runner {
+  const { model, logger, dailyTokens } = options;
+  const visitorTools = createVisitorTools(options.search ?? createArticleSearch(null, logger));
   const bus = new EventEmitter().setMaxListeners(0);
   const active = new Map<string, { controller: AbortController; done: Promise<void> }>();
 
-  async function requireAllowed(organizationId: string): Promise<Model> {
+  async function requireAllowed(
+    organizationId: string,
+    audience: RunDoc['audience'],
+  ): Promise<Model> {
+    try {
+      return await requireModel(organizationId, audience);
+    } catch (error) {
+      // Why it does not work is for the organisers. Visitors need to know what they can do instead.
+      if (audience === 'visitor' && error instanceof AppError) {
+        throw unavailable(
+          'The helpline is not available at the moment. Please ask somebody at the event.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async function requireModel(
+    organizationId: string,
+    audience: RunDoc['audience'],
+  ): Promise<Model> {
     if (!model) {
       throw unavailable('No AI model is connected to this server. You can do everything by hand.');
     }
     await requireNotStopped(organizationId);
-    if ((await runs.tokensToday(organizationId)) >= dailyTokens) {
+    if ((await runs.tokensToday(organizationId, audience)) >= dailyTokens) {
       throw tooMany(
         'Your organisation has used its AI allowance for today. It starts again at midnight UTC.',
       );
     }
     return model;
+  }
+
+  async function systemOf(context: AgentContext, channel: RunDoc['channel']): Promise<string> {
+    const schedule = await loadSchedule(context);
+    if (!context.isPublic) return organizerPrompt(schedule, { channel });
+    const scope = { organizationId: context.org.id, eventId: context.eventId };
+    const helpline = await findHelpline(scope);
+    // It was switched off between the question and this moment
+    if (!helpline?.isOn) throw unavailable('The helpline is closed.');
+    return visitorPrompt(schedule, { channel, about: schedule.event.about ?? '', helpline });
   }
 
   /** What was said before, as words only. The facts may have changed since, so tools are asked again. */
@@ -127,11 +180,19 @@ export function createRunner({ model, logger, dailyTokens }: Options): Runner {
 
     try {
       await save({ type: 'started' });
-      const context: AgentContext = { org, eventId, agent: 'assistant' };
-      const system = organizerPrompt(await loadSchedule(context), { channel: run.channel });
+      const { audience, channel } = run;
+      const isPublic = audience === 'visitor';
+      const context: AgentContext = {
+        org,
+        eventId,
+        agent: isPublic ? 'helpline' : 'assistant',
+        isPublic,
+        sources: [],
+      };
+      const system = await systemOf(context, channel);
       const steps = runAgent({
         model: using,
-        tools: ORGANIZER_TOOLS,
+        tools: isPublic ? visitorTools : ORGANIZER_TOOLS,
         context,
         system,
         history: await historyOf(scope, run),
@@ -141,7 +202,7 @@ export function createRunner({ model, logger, dailyTokens }: Options): Runner {
       });
       let answer: string | null = null;
       for await (const step of steps) {
-        if (step.type === 'usage') await runs.addUsage(org.id, using.name, step);
+        if (step.type === 'usage') await runs.addUsage(org.id, audience, using.name, step);
         else if (step.type === 'delta') bus.emit(id, step);
         else await save(step);
         if (step.type === 'answer') answer = step.text;
@@ -167,15 +228,17 @@ export function createRunner({ model, logger, dailyTokens }: Options): Runner {
   }
 
   async function begin(org: OrgContext, eventId: string, question: Question) {
-    const using = await requireAllowed(org.id);
+    const { audience = 'organizer', ...rest } = question;
+    const using = await requireAllowed(org.id, audience);
     // A 404 now and not in the middle of an answer
-    await loadSchedule({ org, eventId, agent: 'assistant' });
+    await loadSchedule({ org, eventId, isPublic: audience === 'visitor' });
     const run = await runs.insert({
       organizationId: org.id,
       eventId,
       by: org.userId,
-      ...question,
-      promptVersion: PROMPT_VERSION,
+      ...rest,
+      audience,
+      promptVersion: audience === 'visitor' ? VISITOR_PROMPT_VERSION : PROMPT_VERSION,
       model: using.name,
     });
     return { run, using };

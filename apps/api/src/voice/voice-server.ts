@@ -5,6 +5,7 @@ import {
   StartVoiceSchema,
   VOICE_SAMPLE_RATE,
   VoiceInSchema,
+  type Role,
   type StartVoice,
   type VoiceEnd,
   type VoiceOut,
@@ -17,7 +18,9 @@ import { AppError, unavailable } from '../lib/errors.ts';
 import type { Logger } from '../lib/logger.ts';
 import { readLink, signLink } from '../lib/signed-link.ts';
 import type { OrgContext } from '../middleware/require-org.ts';
+import { findHelpline } from '../modules/helpline/helpline.repo.ts';
 import { findRole } from '../modules/organizations/membership.repo.ts';
+import { requirePublicEvent } from '../modules/public/public.service.ts';
 import type { Voice } from './index.ts';
 import { startVoiceSession, type VoiceSession, type VoiceTimes } from './session.ts';
 
@@ -25,6 +28,7 @@ const TICKET_MS = 60_000;
 const PATH = /^\/api\/v1\/voice\/([\w.-]+)$/;
 /** One server can do this many talks at once. */
 const MAX_TALKS = 50;
+const MAX_VISITOR_TALKS = 35;
 /** A browser that cannot keep up gets no more sound than this, in bytes. */
 const MAX_WAITING = 8 * 1024 * 1024;
 
@@ -32,8 +36,12 @@ const TicketSchema = z.strictObject({
   organizationId: z.string(),
   eventId: z.string(),
   userId: z.string(),
+  /** For a visitor: the public address of the event. They have no role that could be read again. */
+  slug: z.string().nullable(),
   start: StartVoiceSchema,
 });
+
+type Ticket = z.output<typeof TicketSchema>;
 
 type Options = {
   voice: Voice | null;
@@ -47,7 +55,7 @@ type Options = {
 export type VoiceServer = {
   isConnected: boolean;
   /** For a browser, which cannot send its sign-in with a WebSocket. */
-  createTicket(org: OrgContext, eventId: string, start: StartVoice): VoiceTicket;
+  createTicket(org: OrgContext, eventId: string, start: StartVoice, slug?: string): VoiceTicket;
   attach(server: Server): void;
   close(): Promise<void>;
 };
@@ -60,7 +68,13 @@ export function createVoiceServer(options: Options): VoiceServer {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 300_000 });
   const talks = new Map<WebSocket, VoiceSession | null>();
 
-  async function talk(socket: WebSocket, org: OrgContext, eventId: string, start: StartVoice) {
+  async function talk(
+    socket: WebSocket,
+    org: OrgContext,
+    eventId: string,
+    start: StartVoice,
+    audience: 'organizer' | 'visitor',
+  ) {
     if (!voice) return;
     talks.set(socket, null);
     const send = (message: VoiceOut) => {
@@ -92,6 +106,7 @@ export function createVoiceServer(options: Options): VoiceServer {
         org,
         eventId,
         start,
+        audience,
         runner,
         ears: voice.ears,
         mouth: voice.mouth,
@@ -112,29 +127,49 @@ export function createVoiceServer(options: Options): VoiceServer {
     }
   }
 
+  /** Read again, because everything may have changed since the ticket. null = the door is closed. */
+  async function roleOf({ organizationId, eventId, userId, slug }: Ticket): Promise<Role | null> {
+    if (slug === null) {
+      const role = await findRole(organizationId, userId);
+      return role && can(role, 'agents:ask') ? role : null;
+    }
+    const event = await requirePublicEvent(slug).catch(() => null);
+    const helpline = event && (await findHelpline({ organizationId, eventId }));
+    return helpline?.isOn && helpline.hasVoice ? 'viewer' : null;
+  }
+
   async function upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
     const [, token] = PATH.exec(req.url ?? '') ?? [];
     if (!token) return void refuse(socket, '404 Not Found');
     if (!isAllowedOrigin(req.headers.origin)) return void refuse(socket, '403 Forbidden');
     const ticket = readLink(secret, token, 'voice', TicketSchema);
     if (!ticket) return void refuse(socket, '403 Forbidden');
-    const { organizationId, eventId, userId, start } = ticket;
-    // Read again, because the person may have been removed a moment ago
-    const role = await findRole(organizationId, userId);
-    if (!role || !can(role, 'agents:ask')) return void refuse(socket, '403 Forbidden');
-    if (talks.size >= MAX_TALKS) return void refuse(socket, '503 Service Unavailable');
+    const { organizationId, eventId, userId, slug, start } = ticket;
+    const role = await roleOf(ticket);
+    if (!role) return void refuse(socket, '403 Forbidden');
+    // Visitors leave room for the people who run the event
+    if (talks.size >= (slug ? MAX_VISITOR_TALKS : MAX_TALKS)) {
+      return void refuse(socket, '503 Service Unavailable');
+    }
     sockets.handleUpgrade(req, socket, head, (accepted) => {
-      void talk(accepted, { id: organizationId, userId, role }, eventId, start);
+      const org = { id: organizationId, userId, role };
+      void talk(accepted, org, eventId, start, slug ? 'visitor' : 'organizer');
     });
   }
 
   return {
     isConnected: voice !== null && runner.isConnected,
-    createTicket(org, eventId, start) {
+    createTicket(org, eventId, start, slug) {
       if (!voice || !runner.isConnected) {
         throw unavailable('No speech service is connected to this server. You can type instead.');
       }
-      const content = { organizationId: org.id, eventId, userId: org.userId, start };
+      const content = {
+        organizationId: org.id,
+        eventId,
+        userId: org.userId,
+        slug: slug ?? null,
+        start,
+      };
       const token = signLink(secret, 'voice', content, Date.now() + TICKET_MS);
       return { path: `/voice/${token}`, sampleRate: VOICE_SAMPLE_RATE };
     },

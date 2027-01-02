@@ -42,6 +42,19 @@ export function scripted(...turns: Script[]): Model & { requests: ModelRequest[]
 const contentOf = (message: Message | undefined) => message?.content ?? '';
 type Line = { id: string; title: string; day: string; start: string; end: string };
 
+/** The helpline of the browser tests: looks everything up, and passes on what it does not find. */
+function visitorTurn(last: Message | undefined): Turn {
+  if (last?.role === 'user') return [['search_articles', { question: last.content }]];
+  const { results } = JSON.parse(contentOf(last)) as {
+    results?: { number: number; text: string }[];
+  };
+  if (!results) return 'I do not know that. The organisers will see your question.';
+  const [found] = results;
+  return found
+    ? `${found.text} [[${found.number}]]`
+    : [['ask_a_person', { question: 'Is there a nursing room?' }]];
+}
+
 /**
  * For the browser tests: follows simple rules instead of understanding anything, but uses the real
  * tools, so everything behind it is real.
@@ -50,6 +63,9 @@ export const ruleModel: Model = {
   name: 'rules',
   stream(request) {
     const last = request.messages.at(-1);
+    if (contentOf(request.messages[0]).startsWith('You are the helpline')) {
+      return play(visitorTurn(last), request);
+    }
     const question = contentOf(request.messages.findLast(({ role }) => role === 'user'));
     const late = /(\w+) is (\d+) minutes late/i.exec(question);
     let turn: Turn;

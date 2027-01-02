@@ -22,15 +22,15 @@ const ENDED: Record<VoiceEnd, string | null> = {
 const LOST = 'The connection broke. Please start again.';
 
 type Options = {
-  orgId: string;
-  eventId: string;
+  /** See useAssistant. */
+  place: string;
   conversationId: string | null;
   /** A question was understood. Its run has everything that follows. */
   onRun: (runId: string) => void;
 };
 
 /** One talk with the assistant over a WebSocket. */
-export function useVoice({ orgId, eventId, conversationId, onRun }: Options) {
+export function useVoice({ place, conversationId, onRun }: Options) {
   const api = useApiClient();
   const [state, setState] = useState<VoiceState>('off');
   const [heard, setHeard] = useState('');
@@ -110,7 +110,7 @@ export function useVoice({ orgId, eventId, conversationId, onRun }: Options) {
       });
       if (!isCurrent()) return sound.stop();
       mine.sound = sound;
-      const ticket = await api.request(`/orgs/${orgId}/events/${eventId}/voice`, {
+      const ticket = await api.request(`${place}/voice`, {
         method: 'POST',
         body: { conversationId, language },
         schema: VoiceTicketSchema,
