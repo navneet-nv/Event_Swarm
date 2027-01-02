@@ -9,7 +9,10 @@ export type EventDoc = Tenant & {
   timezone: string;
   startsAt: Date;
   endsAt: Date;
+  about: string;
   status: Event['status'];
+  /** See address.ts. Kept when the event is a draft again, so that printed links stay good. */
+  slug: string | null;
   version: number;
   /** Counts up with every change to the sessions. See lockSchedule in event.repo.ts. */
   scheduleVersion: number;
@@ -20,7 +23,9 @@ const eventSchema = new Schema<EventDoc>(
     timezone: { type: String, required: true },
     startsAt: { type: Date, required: true },
     endsAt: { type: Date, required: true },
+    about: { type: String, default: '' },
     status: { type: String, enum: EVENT_STATUSES, default: 'draft' },
+    slug: { type: String, default: null },
     version: { type: Number, default: 1 },
     scheduleVersion: { type: Number, default: 0 },
   },

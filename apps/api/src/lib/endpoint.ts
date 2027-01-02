@@ -1,4 +1,4 @@
-import type { Permission } from '@elswarm/shared';
+import { SlugSchema, type Permission } from '@elswarm/shared';
 import type { Request, RequestHandler, Response, Router } from 'express';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth-provider.ts';
@@ -54,18 +54,22 @@ export type RouteInfo = {
   method: Method;
   /** With the part in front that is the same for every route of its kind. */
   path: string;
-  allow: Permission | 'every member' | 'signed in';
+  allow: Permission | 'every member' | 'signed in' | 'anybody';
   spec: Spec<z.ZodType | undefined, z.ZodType | undefined, z.ZodType | undefined>;
 };
 const described = new WeakMap<RequestHandler, RouteInfo>();
 
 const IdSchema = z.string().regex(/^[0-9a-f]{24}$/);
-const NumberSchema = z.coerce.number().int().min(0).max(1_000_000_000);
+/** What a part of an address has to look like. Everything that is not listed is an ID. */
+const OTHERS: Record<string, z.ZodType<string | number>> = {
+  number: z.coerce.number().int().min(0).max(1_000_000_000),
+  slug: SlugSchema,
+};
 
 function readParams(req: Request): Record<string, string | number> {
   return Object.fromEntries(
     Object.entries(req.params).map(([name, value]) => {
-      const parsed = (name === 'number' ? NumberSchema : IdSchema).safeParse(value);
+      const parsed = (OTHERS[name] ?? IdSchema).safeParse(value);
       // Something with a malformed ID does not exist, like something with an unknown one
       if (!parsed.success) throw notFound();
       return [name, parsed.data];
@@ -111,11 +115,13 @@ function endpoints<Context, Extra>(options: {
   router: Router;
   idempotency: Idempotency;
   prefix: string;
+  /** False where nobody is signed in, so nobody has keys of their own. */
+  canRepeat?: boolean;
   context: (req: Request) => Context;
   guards: (spec: Extra) => RequestHandler[];
   allow: (spec: Extra) => RouteInfo['allow'];
 }): Endpoints<Context, Extra> {
-  const { router, idempotency, prefix, context, guards, allow } = options;
+  const { router, idempotency, prefix, canRepeat = true, context, guards, allow } = options;
   const define =
     (method: Method): Define<Context, Extra> =>
     (path, spec, handler) => {
@@ -136,7 +142,7 @@ function endpoints<Context, Extra>(options: {
         res.status(spec.status ?? 200).json(promised(spec.response, result, `${method} ${path}`));
       };
       described.set(run, { method, path: `${prefix}${path}`, allow: allow(spec), spec });
-      const repeatable = method === 'post' && !spec.notRepeatable;
+      const repeatable = canRepeat && method === 'post' && !spec.notRepeatable;
       router[method](path || '/', ...guards(spec), ...(repeatable ? [idempotency()] : []), run);
     };
   const stream: DefineStream<Context, Extra> = (path, spec, handler) => {
@@ -200,6 +206,19 @@ export const userEndpoints = ({ router, idempotency }: Options) =>
     guards: () => [],
     allow: () => 'signed in',
   });
+
+/** Routes for everybody, without signing in. */
+export const publicEndpoints = ({ router, idempotency }: Options) =>
+  endpoints<object, object>({
+    router,
+    idempotency,
+    prefix: '/public',
+    canRepeat: false,
+    context: () => ({}),
+    guards: () => [],
+    allow: () => 'anybody',
+  });
+export type PublicEndpoints = ReturnType<typeof publicEndpoints>;
 
 /** Routes inside /orgs/:orgId. Each one has to say who may use it. */
 export const orgEndpoints = ({ router, idempotency }: Options) =>

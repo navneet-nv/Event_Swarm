@@ -1,4 +1,4 @@
-import type { CreatedFile, Run } from '@elswarm/shared';
+import type { CreatedFile, Event, Run } from '@elswarm/shared';
 import { readFile } from 'node:fs/promises';
 import express from 'express';
 import request from 'supertest';
@@ -117,6 +117,8 @@ describe('junk', () => {
   }
 
   it('never causes a server error, on any route', async () => {
+    await world.call('patch', world.base, { status: 'published', version: 1 });
+    const { slug } = (await world.call('get', world.base)).body as Event;
     const proposal = await makeProposal(world);
     const { file } = await world.make<CreatedFile>(`/orgs/${world.org.id}/files`, {
       name: 'guests.csv',
@@ -137,6 +139,7 @@ describe('junk', () => {
       proposalId: proposal.id,
       fileId: file.id,
       runId: run.id,
+      slug: slug ?? '',
       number: '1',
     };
     const session = good['post /events/:eventId/sessions'];

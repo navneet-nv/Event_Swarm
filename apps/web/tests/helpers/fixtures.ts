@@ -33,7 +33,9 @@ export const event: Event = {
   timezone: 'Asia/Kolkata',
   startsAt: '2027-02-28T18:30:00.000Z',
   endsAt: '2027-03-02T18:29:00.000Z',
+  about: '',
   status: 'draft',
+  slug: null,
   version: 1,
   scheduleVersion: 3,
 };

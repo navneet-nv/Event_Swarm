@@ -17,6 +17,7 @@ import { requestId } from './middleware/request-id.ts';
 import type { FileStorage } from './modules/files/file-storage.ts';
 import { createLinkRouter } from './modules/files/file.routes.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
+import { createPublicRouter } from './modules/public/public.routes.ts';
 import { createApiRouter } from './routes.ts';
 import type { VoiceServer } from './voice/voice-server.ts';
 
@@ -76,6 +77,7 @@ export function createApp(dependencies: AppDependencies): Express {
     rateLimiter.limitPerIp(1200, MINUTE_MS),
     createLinkRouter(dependencies),
     createMcpRouter(dependencies),
+    createPublicRouter(dependencies),
     createApiRouter(dependencies),
   );
   app.use(notFoundHandler);

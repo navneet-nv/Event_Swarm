@@ -11,6 +11,7 @@ export * from './schemas/organization.ts';
 export * from './schemas/people.ts';
 export * from './schemas/person.ts';
 export * from './schemas/proposal.ts';
+export * from './schemas/public.ts';
 export * from './schemas/user.ts';
 export * from './schemas/voice.ts';
 export * from './scrub.ts';

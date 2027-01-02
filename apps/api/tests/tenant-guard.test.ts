@@ -18,6 +18,7 @@ const WITHOUT_GUARD = [
   'AuditSeal', // One hash for the log of all organisations. It says nothing about any of them.
   'Membership',
   'Organization',
+  'PublicAddress', // Asked by visitors, who belong to none. Says where an event is, not what is in it.
   'Stop', // Also has the switch for everybody
   'User',
 ];

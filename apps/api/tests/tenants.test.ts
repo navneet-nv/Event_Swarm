@@ -219,9 +219,15 @@ describe('members', () => {
     }
   });
 
-  it('must be signed in, for every route', async () => {
+  it('must be signed in, for every route that is not for everybody', async () => {
     const { call } = as(app, '');
-    for (const { method, path } of routesOf(app)) {
+    const routes = routesOf(app);
+    // Whoever adds one has to add it here as well
+    const open = routes.filter(({ allow }) => allow === 'anybody');
+    expect(open.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      'get /public/events/:slug',
+    ]);
+    for (const { method, path } of routes.filter((route) => !open.includes(route))) {
       expect((await call(method, fill(path, mine.ids))).status, path).toBe(401);
     }
   });

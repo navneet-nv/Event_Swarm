@@ -43,7 +43,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [ ] S4-T01 · Design system and app frame
 - [ ] S4-T02 · Create an event
 - [ ] S4-T03 · Schedule board, approvals and chat. Inbox and chat work. **Open:** the board
-- [ ] S4-T04 · Public event page and registration
+- [ ] S4-T04 · Public event page and registration. The page with text and schedule works. **Open:** sponsors, share images and everything about registration
 - [ ] S4-T05 · Payments
 - [ ] S4-T06 · QR tickets and check-in without internet
 - [ ] S4-T07 · Email that arrives

@@ -16,6 +16,7 @@ import { MembersPage } from '../../src/features/members/MembersPage';
 import { OrganizationsPage } from '../../src/features/organizations/OrganizationsPage';
 import { PeoplePage } from '../../src/features/people/PeoplePage';
 import { ProposalsPage } from '../../src/features/proposals/ProposalsPage';
+import { PublicEventPage } from '../../src/features/public/PublicEventPage';
 import { createApiClient } from '../../src/lib/api-client';
 import { ApiClientContext } from '../../src/lib/api-client-context';
 import { createQueryClient } from '../../src/lib/query-client';
@@ -29,6 +30,7 @@ export function renderPage(address: string) {
       { path: '/app/orgs/:orgId', Component: EventsPage },
       { path: '/app/orgs/:orgId/members', Component: MembersPage },
       { path: '/invite/:token', Component: InvitePage },
+      { path: '/e/:slug', Component: PublicEventPage },
       { path: '/app/orgs/:orgId/people/import', Component: StartImportPage },
       { path: '/app/orgs/:orgId/events/:eventId/import', Component: StartImportPage },
       { path: '/app/orgs/:orgId/imports/:importId', Component: ImportPage },

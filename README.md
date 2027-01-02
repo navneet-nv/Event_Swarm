@@ -1,35 +1,65 @@
 # EL Swarm
 
-Plan and run an event from one place. This is version 2, built from scratch. The plan is in
-[docs/plan](docs/plan), and [PROGRESS.md](docs/plan/PROGRESS.md) shows how far it is.
+**An AI agent for running events. Talk to it, and decide about every change it prepares.**
 
-## What works today
+Say “the keynote is 30 minutes late”. EL Swarm finds the session, works out the new times, checks that no room and
+no speaker is needed twice, and shows what would change. Nothing happens until a person says yes.
 
-- Sign in, create organisations, and create events in their own time zone
-- Rooms and sessions, as draft, published or cancelled
-- People with a part in a session: speaker, host, judge or mentor
-- Two published sessions can never share a room or a speaker at the same time, even when people save in the same
-  moment
-- Every change to a schedule is a numbered version that can be compared and restored
-- Invite people with a link that works once, for 7 days, and only for the address it was made for
-- Six roles, checked on every request. Nobody can see or even detect another organisation's data
-- An assistant for each event: it reads the schedule, finds clashes and free rooms, and prepares changes. It works
-  with OpenAI, Gemini or any other service with the same API, and every step can be followed live
-- Talk to the assistant in the browser, in English, Hindi or both mixed, and interrupt it at any time. Speech comes
-  from OpenAI, Deepgram, ElevenLabs or Sarvam, with your own keys
-- An MCP server with the same tools, for other AI apps. Each app gets a key for one event that can be taken back
-- Proposals: an action is suggested, a person approves exactly that content, and only then it is carried out
-- A stop switch for each organisation, and one for all: `pnpm --filter api stop-switch on`
-- Import people and schedules from CSV or Excel: match the columns, see what every row would do, then confirm.
-  It can be taken back for a day
-- Files up to 10 MB with their own short-lived addresses. A file can only be used after its real type and its
-  unpacked size were checked, and for viruses too if a ClamAV server is connected
-- Background jobs that survive a crash, and a list for owners of what did not work
-- A server log and error reports without personal data, where one ID leads from a click to the work done for it
-- An audit log entry for every change, and a daily hash that shows if somebody changed the log
+![The assistant heard that the keynote is late and prepared the change, which waits for approval](docs/images/assistant.png)
 
-Messages, tickets and payments are not built yet. How the assistant and its voice work, and what comes next, is in
-[06-agents-and-voice.md](docs/plan/06-agents-and-voice.md).
+## What it does
+
+**An assistant to type or talk to**
+
+- Reads the schedule, finds clashes and free rooms, and prepares changes
+- Voice in the browser in English, Hindi or both mixed. Interrupt it at any time, and it is quiet at once
+- Works with OpenAI, Gemini or any service with the same API, and speaks through OpenAI, Deepgram, ElevenLabs or
+  Sarvam. Every provider is one small file behind an interface
+- Every step can be followed live, also after a broken connection
+- An MCP server with the same tools, so that other AI apps can use an event too
+
+**Running an event**
+
+- Organisations with six roles, invitations, and events in their own time zone
+- A schedule in which no room and no speaker is ever booked twice, not even when two people save at the same moment
+- A history of the schedule: compare any version, and go back to it
+- Import of people and schedules from CSV or Excel, with a check of every row before anything is saved, and an undo
+- A public page for each event
+
+**Safety**
+
+- The agent has two kinds of tools: read, and propose. There is no third kind, so nothing that somebody says or
+  writes can make it act by itself
+- A person approves exactly the content they saw. If one letter changes afterwards, it is not carried out
+- A stop switch ends everything that is running within five seconds
+- An audit log that only grows, with a daily hash that shows if somebody changed it
+- No organisation can see, or even detect, the data of another one
+
+## How it works
+
+```
+browser ── text ──────────────> API ──> agent ──> read tools ─────> facts from the database
+        ── voice (WebSocket) ─>          │
+        <── live steps (SSE) ──          └──────> propose tools ──> proposal
+                                                                      │ a person approves
+                                                                      v
+                                          worker (BullMQ) ──> change + audit entry, in one transaction
+```
+
+- **Code does numbers, the model does language.** The model says “30 minutes later”. Code works out the times in the
+  time zone of the event.
+- **Voice is built for speed.** Hearing, thinking and speaking overlap: the first sentence is spoken while the second
+  is still being written. Who speaks is decided by our own detection, so interrupting works the same with every
+  provider. What was not heard is not remembered as said.
+- **Work survives crashes.** A test kills the worker in the middle of a message to 200 people. Nobody gets it twice.
+
+More about it: [agents and voice](docs/plan/06-agents-and-voice.md) · [the stack and why](docs/plan/00-STACK.md) ·
+[the API](contracts/openapi.json)
+
+## Built with
+
+TypeScript everywhere · React 19, Vite, TanStack Query, Tailwind CSS · Node.js 26, Express 5, Zod · MongoDB, Redis,
+BullMQ · WebSocket, Server-Sent Events, Web Audio · Model Context Protocol · Vitest, Playwright, axe
 
 ## Try it in two minutes
 
@@ -41,13 +71,37 @@ cp apps/api/.env.example apps/api/.env
 pnpm demo
 ```
 
-Open http://localhost:5273 and sign in as `demo@example.test`. An event is ready to play with. With a key of
-OpenAI as `AI_API_KEY` in `apps/api/.env`, the assistant answers and can be talked to.
+Open http://localhost:5273 and sign in as `demo@example.test`. An event is ready to play with. Put a key of OpenAI
+into `apps/api/.env` as `AI_API_KEY`, and the assistant answers and can be talked to. Without a key everything else
+works, and the assistant says that it is not connected.
 
-## Run it on your computer
+## Tests
 
-You need [Node.js](https://nodejs.org/) 26, [pnpm](https://pnpm.io/) 12, Docker, and a free
-[Clerk](https://clerk.com/) application with email sign-in.
+```bash
+pnpm verify              # types, lint, tests and build
+pnpm --filter web e2e    # whole journeys in a real browser (Edge on Windows), also by voice
+```
+
+They need the two databases from Docker (`docker compose up -d --wait`), but no keys and no internet. Accessibility
+is checked in every journey, on a laptop and on a phone.
+
+How good the assistant is, is measured with 120 questions in English, Hindi and both mixed: clear and unclear wishes,
+questions with and without an answer, and attacks. This one needs a key and costs a few cents:
+
+```bash
+pnpm --filter api evals              # add: -- --times 3, to count only what works every time
+```
+
+## Where it stands
+
+Everything above works and is tested. The models and voices are tested with stand-ins that follow the documentation of
+each provider; scores with real ones will be added here. Still to come: a helpline for visitors, messages, tickets and
+payments. [PROGRESS.md](docs/plan/PROGRESS.md) has the details.
+
+<details>
+<summary><strong>Run it with real accounts, and put it online</strong></summary>
+
+Sign-in needs a free [Clerk](https://clerk.com/) application with email sign-in.
 
 ```bash
 docker compose up -d --wait
@@ -56,36 +110,28 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
 ```
 
-Put the two Clerk keys into `apps/api/.env`, and the publishable key into `apps/web/.env` as well. Then:
+Put the two Clerk keys into `apps/api/.env`, and the publishable key into `apps/web/.env` as well. Then start
+`pnpm dev` and open http://localhost:5273.
 
-```bash
-pnpm dev
+Online, `render.yaml` describes the API on Render, and `apps/web/vercel.json` the website on Vercel (choose `apps/web`
+as its root directory). The database is MongoDB Atlas, in the same region as the API. After a deploy that changes a
+model, run `pnpm --filter api db:sync-indexes` with the address of that database.
+
+Background jobs run inside the API while `RUN_WORKER_IN_PROCESS` is `true`. For more load, set it to `false` and start
+`pnpm --filter api start:worker` as a second server. `pnpm --filter api stop-switch on` stops all actions for
+everybody, and `pnpm --filter api check-audit` finds out whether somebody changed the audit log.
+
+After a change to a route, `pnpm --filter api contract` writes the description of the API again. CI refuses a change
+that would break existing clients.
+
+</details>
+
+## Folders
+
 ```
-
-Open http://localhost:5273.
-
-## Checks
-
-```bash
-pnpm verify              # types, lint, tests and build
-pnpm --filter web e2e    # whole journeys in a real browser (Edge on Windows)
+apps/api          the API and its worker: agents/, voice/, mcp/, jobs/, modules/
+apps/web          the website
+packages/shared   schemas, permissions and time zones, used by both
+contracts         the description of the API, made from its routes
+docs/plan         the plan, the decisions and the progress
 ```
-
-They need the two databases from Docker, but no keys and no internet. How good the assistant is, is measured with
-120 questions in English, Hindi and both mixed. This one needs a key and costs a few cents:
-
-```bash
-pnpm --filter api evals              # -- --times 3 to count only what works every time
-```
-
-[contracts/openapi.json](contracts/openapi.json) describes the API. `pnpm --filter api contract` writes it again
-after a change to a route, and CI refuses a change that would break existing clients.
-
-## Put it online
-
-Background jobs run inside the API while `RUN_WORKER_IN_PROCESS` is `true`. For more load, set it to `false` and
-start `pnpm --filter api start:worker` as a second server.
-
-`render.yaml` describes the API on Render, and `apps/web/vercel.json` the website on Vercel (choose `apps/web`
-as its root directory). The database is MongoDB Atlas, in the same region as the API. After a deploy that
-changes a model, run `pnpm --filter api db:sync-indexes` with the address of that database.

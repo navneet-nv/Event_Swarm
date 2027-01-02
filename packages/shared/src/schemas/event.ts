@@ -30,10 +30,12 @@ const eventFields = {
   startsAt: moment,
   endsAt: moment,
 };
+/** For the public page. Plain text with empty lines between its parts. */
+const about = z.string().trim().max(5000);
 export const CreateEventSchema = z.strictObject(eventFields).refine(endsAfterStart, ORDER);
 export type CreateEvent = z.infer<typeof CreateEventSchema>;
 export const UpdateEventSchema = z
-  .strictObject({ ...eventFields, status: z.enum(EVENT_STATUSES) })
+  .strictObject({ ...eventFields, about, status: z.enum(EVENT_STATUSES) })
   .partial()
   .extend({ version })
   .refine(endsAfterStart, ORDER);
@@ -45,7 +47,10 @@ export const EventSchema = z.strictObject({
   timezone: z.string(),
   startsAt: z.iso.datetime(),
   endsAt: z.iso.datetime(),
+  about: z.string(),
   status: z.enum(EVENT_STATUSES),
+  /** The name in its public address, from the first time it was published. */
+  slug: z.string().nullable(),
   version,
   /** Counts up with every change to the sessions. 0 before the first one. */
   scheduleVersion: z.number().int().min(0),

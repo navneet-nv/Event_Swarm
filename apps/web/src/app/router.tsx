@@ -11,6 +11,12 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/', Component: LandingPage },
       {
+        path: '/e/:slug',
+        lazy: async () => ({
+          Component: (await import('@/features/public/PublicEventPage')).PublicEventPage,
+        }),
+      },
+      {
         lazy: async () => ({ Component: (await import('./AccountRoot')).AccountRoot }),
         children: [
           {

@@ -14,6 +14,7 @@ import { readPage } from '../../lib/page.ts';
 import type { OrgContext } from '../../middleware/require-org.ts';
 import * as audit from '../audit/audit.repo.ts';
 import * as sessions from '../schedule/session.repo.ts';
+import { insertAddress, makeSlug, removeAddress } from './address.ts';
 import type { EventDoc, RoomDoc } from './event.models.ts';
 import * as events from './event.repo.ts';
 
@@ -23,7 +24,10 @@ const toEvent = (doc: EventDoc): Event => ({
   timezone: doc.timezone,
   startsAt: doc.startsAt.toISOString(),
   endsAt: doc.endsAt.toISOString(),
+  // Events from before this field have none
+  about: doc.about ?? '',
   status: doc.status,
+  slug: doc.slug ?? null,
   version: doc.version,
   scheduleVersion: doc.scheduleVersion,
 });
@@ -64,6 +68,7 @@ export async function updateEvent(
   const changes: Partial<EventDoc> = {
     ...(input.name !== undefined && { name: input.name }),
     ...(input.timezone !== undefined && { timezone: input.timezone }),
+    ...(input.about !== undefined && { about: input.about }),
     ...(input.status !== undefined && { status: input.status }),
     ...(input.startsAt !== undefined && { startsAt: new Date(input.startsAt) }),
     ...(input.endsAt !== undefined && { endsAt: new Date(input.endsAt) }),
@@ -73,9 +78,15 @@ export async function updateEvent(
     if (!before) throw notFound();
     const { startsAt, endsAt } = { ...before, ...changes };
     if (endsAt <= startsAt) throw badRequest('The end must be after the start.');
+    if (changes.status === 'published' && !before.slug) {
+      changes.slug = makeSlug(changes.name ?? before.name);
+      await insertAddress(changes.slug, org.id, eventId, session);
+    }
     const after = await events.updateEvent(org.id, eventId, input.version, changes, session);
     if (!after) throw changedByOthers();
-    await audit.record(org, 'event.updated', eventId, session, { fields: Object.keys(changes) });
+    await audit.record(org, 'event.updated', eventId, session, {
+      fields: Object.keys(changes).filter((field) => field !== 'slug'),
+    });
     return toEvent(after);
   });
 }
@@ -93,6 +104,7 @@ export async function deleteEvent(org: OrgContext, eventId: string): Promise<voi
     }
     await sessions.removeAll({ organizationId: org.id, eventId }, session);
     await events.deleteEvent(org.id, eventId, session);
+    await removeAddress(eventId, session);
     await audit.record(org, 'event.deleted', eventId, session, { name: event.name });
   });
 }

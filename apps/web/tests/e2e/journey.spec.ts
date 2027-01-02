@@ -328,3 +328,35 @@ test('another AI app reads the event with a key, until the key is taken back', a
   await expect(page.getByText('No app is connected.')).toBeVisible();
   expect((await ask()).status()).toBe(401);
 });
+
+test('a visitor finds the schedule on the public page, without an account', async ({
+  page,
+  browser,
+}, info) => {
+  await makeEvent(page);
+  await page.getByLabel('About this event, for visitors').fill('Two days of robots.');
+  await page.getByRole('button', { name: 'Save text' }).click();
+  await expect(page.getByText('Saved')).toBeVisible();
+  await page.getByRole('button', { name: 'Publish event' }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const address = await page
+    .getByRole('link', { name: 'Open the public page' })
+    .getAttribute('href');
+
+  // Another browser, where nobody is signed in
+  const other = await browser.newContext();
+  const visitor = await other.newPage();
+  const problems: string[] = [];
+  visitor.on('console', (message) => {
+    if (message.type() === 'error') problems.push(message.text());
+  });
+  await visitor.goto(new URL(address ?? '', page.url()).toString());
+  await expect(visitor.getByRole('heading', { name: 'Demo Fest' })).toBeVisible();
+  await expect(visitor.getByText('Two days of robots.')).toBeVisible();
+  await expect(visitor.getByText('09:00–10:00')).toBeVisible();
+  await expect(visitor).toHaveTitle('Demo Fest');
+  await expectNoAccessibilityProblems(visitor);
+  await visitor.screenshot({ path: info.outputPath('public.png'), fullPage: true });
+  expect(problems).toEqual([]);
+  await other.close();
+});

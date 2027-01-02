@@ -3,6 +3,7 @@ import express from 'express';
 import { createAuth } from '../auth/index.ts';
 import { routesOf } from '../lib/endpoint.ts';
 import { breakingChanges, describeApi } from '../lib/openapi.ts';
+import { createPublicRouter } from '../modules/public/public.routes.ts';
 import { createApiRouter } from '../routes.ts';
 import type { AppDependencies } from '../app.ts';
 
@@ -14,18 +15,17 @@ const FILE = new URL('../../../../contracts/openapi.json', import.meta.url);
 const pass = () => (_req: unknown, _res: unknown, next: () => void) => next();
 const env = { NODE_ENV: 'test' } as AppDependencies['env'];
 const app = express();
-app.use(
-  createApiRouter({
-    env,
-    auth: createAuth(env),
-    idempotency: pass,
-    files: {},
-    jobs: {},
-    runner: { isConnected: false },
-    voice: { isConnected: false },
-    rateLimiter: { limitPerIp: pass, limitPerUser: pass, dailyQuota: pass },
-  } as unknown as AppDependencies),
-);
+const dependencies = {
+  env,
+  auth: createAuth(env),
+  idempotency: pass,
+  files: {},
+  jobs: {},
+  runner: { isConnected: false },
+  voice: { isConnected: false },
+  rateLimiter: { limitPerIp: pass, limitPerUser: pass, dailyQuota: pass },
+} as unknown as AppDependencies;
+app.use(createPublicRouter(dependencies), createApiRouter(dependencies));
 const contract = describeApi(routesOf(app));
 
 const old = process.argv[2];

@@ -19,6 +19,7 @@ function operation({ path, allow, spec }: RouteInfo): Json {
   return {
     summary: spec.summary,
     'x-permission': allow,
+    ...(allow === 'anybody' && { security: [] }),
     parameters: [
       ...names.map((name) => ({
         name,
@@ -27,7 +28,7 @@ function operation({ path, allow, spec }: RouteInfo): Json {
         schema:
           name === 'number'
             ? { type: 'integer', minimum: 0 }
-            : { type: 'string', pattern: '^[0-9a-f]{24}$' },
+            : { type: 'string', ...(name !== 'slug' && { pattern: '^[0-9a-f]{24}$' }) },
       })),
       ...Object.entries((query?.['properties'] ?? {}) as Json).map(([name, schema]) => ({
         name,

@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useOrganization } from '@/features/organizations/api';
 import { PART_NAMES } from '@/features/people/PeoplePicker';
+import { AboutForm } from './AboutForm';
 import { AddRoomForm } from './AddRoomForm';
 import { useRemoveEvent, useSchedule, useScheduleChanges } from './api';
 import { byDay, formatTime } from './format';
@@ -124,7 +125,8 @@ function SessionRow({ orgId, event, session, rooms, changes }: RowProps) {
 
 const STATUS_TEXT: Record<Event['status'], string> = {
   draft: 'A draft. Only your organisation can see it.',
-  published: 'Ready. There is no public page for it yet.',
+  published:
+    'Public. Everybody with the link can see the schedule and the names in it, but no drafts.',
   archived: 'Over and put away.',
 };
 
@@ -139,11 +141,24 @@ function EventStatus({ orgId, event, changes }: { orgId: string; event: Event; c
         This event
       </h2>
       <p>{STATUS_TEXT[event.status]}</p>
+      {event.status === 'published' && event.slug && (
+        <p>
+          <a href={`/e/${event.slug}`} target="_blank" rel="noreferrer" className="underline">
+            Open the public page
+          </a>
+        </p>
+      )}
+      <AboutForm key={event.version} event={event} changes={changes} />
       <div className="flex flex-wrap gap-2">
         {event.status !== 'published' && (
-          <Button variant="outline" onClick={() => set('published')}>
+          <ConfirmButton
+            question={`Publish ${event.name}?`}
+            consequence="Everybody with the link will see the schedule with its published sessions and the names of the people in them. Drafts stay hidden."
+            action="Publish"
+            onConfirm={() => set('published')}
+          >
             Publish event
-          </Button>
+          </ConfirmButton>
         )}
         {event.status === 'published' && (
           <>
