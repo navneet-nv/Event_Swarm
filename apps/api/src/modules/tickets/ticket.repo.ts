@@ -256,6 +256,47 @@ export async function list(
     .lean<RegistrationDoc[]>();
 }
 
+/** For the phones at the doors: everybody, or only who has changed since then. */
+export async function listChanged(scope: Scope, since: Date | null): Promise<RegistrationDoc[]> {
+  return RegistrationModel.find({
+    ...scope,
+    ...(since
+      ? { changedAt: mongoose.trusted({ $gte: since }) }
+      : // Who has given up long ago is not known at the door, and refused for that reason
+        { status: among(['confirmed', 'unconfirmed', 'cancelled']) }),
+  })
+    .sort({ _id: 1 })
+    .lean<RegistrationDoc[]>();
+}
+/** How many of each kind of ticket are expected and here. */
+export async function countHere({
+  organizationId,
+  eventId,
+}: Scope): Promise<Map<string, { expected: number; here: number }>> {
+  const id = (text: string) => new mongoose.Types.ObjectId(text);
+  const rows = await RegistrationModel.aggregate<{
+    _id: mongoose.Types.ObjectId;
+    expected: number;
+    here: number;
+  }>([
+    {
+      $match: {
+        organizationId: id(organizationId),
+        eventId: id(eventId),
+        status: 'confirmed',
+      },
+    },
+    {
+      $group: {
+        _id: '$ticketTypeId',
+        expected: { $sum: 1 },
+        here: { $sum: { $cond: [{ $ne: ['$checkedInAt', null] }, 1, 0] } },
+      },
+    },
+  ]);
+  return new Map(rows.map(({ _id, expected, here }) => [_id.toString(), { expected, here }]));
+}
+
 /** For a draft event that is deleted. It can only have tickets that organisers made themselves. */
 export async function removeAll(scope: Scope, session: ClientSession): Promise<void> {
   const found = await RegistrationModel.find({ ...scope }, { code: 1 })

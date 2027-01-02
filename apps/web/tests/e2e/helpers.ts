@@ -15,7 +15,13 @@ export async function signUp(page: Page, email = newEmail()) {
 export async function expectNoAccessibilityProblems(page: Page) {
   // A button that is halfway between two colours has a contrast that nobody ever sees
   await page.evaluate(() =>
-    Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => null))),
+    Promise.all(
+      document
+        .getAnimations()
+        // A dot that pulses for as long as somebody is listened to would never finish
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => null)),
+    ),
   );
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html ?? ''}`)).toEqual([]);

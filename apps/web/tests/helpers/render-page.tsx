@@ -23,6 +23,8 @@ import { PublicEventPage } from '../../src/features/public/PublicEventPage';
 import { UnsubscribePage } from '../../src/features/public/UnsubscribePage';
 import { TicketPage } from '../../src/features/public/TicketPage';
 import { TicketsPage } from '../../src/features/tickets/TicketsPage';
+import { CheckInPage } from '../../src/features/door/CheckInPage';
+import { DoorPage } from '../../src/features/door/DoorPage';
 import { createApiClient } from '../../src/lib/api-client';
 import { ApiClientContext } from '../../src/lib/api-client-context';
 import { createQueryClient } from '../../src/lib/query-client';
@@ -45,6 +47,8 @@ export function renderPage(address: string) {
       { path: '/app/orgs/:orgId/events/:eventId/messages', Component: MessagesPage },
       { path: '/app/orgs/:orgId/events/:eventId/calls', Component: CallsPage },
       { path: '/app/orgs/:orgId/events/:eventId/tickets', Component: TicketsPage },
+      { path: '/app/orgs/:orgId/events/:eventId/check-in', Component: CheckInPage },
+      { path: '/door', Component: DoorPage },
       { path: '/ticket/:code', Component: TicketPage },
       { path: '/unsubscribe/:token', Component: UnsubscribePage },
       { path: '/app/orgs/:orgId/events/:eventId/connect', Component: ConnectPage },

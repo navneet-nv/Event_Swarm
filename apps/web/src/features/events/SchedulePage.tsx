@@ -197,6 +197,7 @@ export function SchedulePage() {
   const schedule = useSchedule(orgId, eventId);
   const changes = useScheduleChanges(orgId, eventId);
   const mayEdit = !!organization.data && can(organization.data.role, 'event:edit');
+  const mayCheckIn = !!organization.data && can(organization.data.role, 'people:check-in');
 
   return (
     <QueryState query={schedule}>
@@ -208,6 +209,11 @@ export function SchedulePage() {
             </Link>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className="display text-3xl">{event.name}</h1>
+              {!mayEdit && mayCheckIn && (
+                <Button asChild variant="outline" size="sm">
+                  <Link to="check-in">Check-in</Link>
+                </Button>
+              )}
               {mayEdit && (
                 <div className="flex flex-wrap gap-2">
                   <Button asChild variant="outline" size="sm">
@@ -215,6 +221,9 @@ export function SchedulePage() {
                   </Button>
                   <Button asChild variant="outline" size="sm">
                     <Link to="tickets">Tickets</Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
+                    <Link to="check-in">Check-in</Link>
                   </Button>
                   <Button asChild variant="outline" size="sm">
                     <Link to="messages">Messages</Link>

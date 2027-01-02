@@ -19,6 +19,7 @@ import type { AppDependencies } from '../../app.ts';
 import { publicEndpoints } from '../../lib/endpoint.ts';
 import { notFound, unavailable } from '../../lib/errors.ts';
 import { readPage } from '../../lib/page.ts';
+import { addPhoneRoutes } from '../doors/door.routes.ts';
 import { createEmailSender } from '../../email/index.ts';
 import {
   confirmTicket,
@@ -106,6 +107,8 @@ export function createPublicRouter(dependencies: AppDependencies): Router {
     { summary: 'Give a ticket back', response: TicketSchema },
     ({ params }) => giveTicketBack(params.code),
   );
+
+  addPhoneRoutes(route);
 
   // The same as for organisers, with the pass instead of a sign-in
   route.get(

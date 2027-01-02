@@ -3,6 +3,7 @@ import {
   ROLES,
   type Article,
   type CreatedAccessKey,
+  type CreatedDoor,
   type CreatedFile,
   type FailedJob,
   type Import,
@@ -123,6 +124,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
     name: 'A guest',
   });
   const unused = await world.make<TicketType>(`${world.base}/ticket-types`, { name: 'Press' });
+  const door = await world.make<CreatedDoor>(`${world.base}/doors`, { name: 'Main gate' });
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
   const [failedJob] = (failed.body as { data: FailedJob[] }).data;
   return {
@@ -153,6 +155,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       callId: call?.id as string,
       ticketTypeId: unused.id,
       registrationId: registration.id,
+      doorId: door.id,
     },
   };
 }
@@ -289,6 +292,8 @@ describe('members', () => {
       'get /public/tickets/:code',
       'post /public/tickets/:code/confirm',
       'post /public/tickets/:code/cancel',
+      'get /public/door',
+      'post /public/door/scans',
       'get /public/events/:slug/runs',
       'post /public/events/:slug/runs',
       'get /public/events/:slug/runs/:runId',

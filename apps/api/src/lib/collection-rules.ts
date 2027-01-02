@@ -4,6 +4,7 @@ import {
   IMPORT_STATUSES,
   MAX_FILE_BYTES,
   REGISTRATION_STATUSES,
+  SCAN_RESULTS,
 } from '@elswarm/shared';
 import mongoose from 'mongoose';
 import { NEEDS_APPROVAL, TRANSITIONS } from '../modules/approvals/proposal.model.ts';
@@ -117,6 +118,18 @@ const RULES: Record<string, Record<string, unknown>> = {
     eventId: { $type: 'objectId' },
     ticketTypeId: { $type: 'objectId' },
     status: { $in: [...REGISTRATION_STATUSES] },
+  },
+  Door: {
+    organizationId: { $type: 'objectId' },
+    eventId: { $type: 'objectId' },
+    // A hash, never the key itself
+    keyHash: { $regex: '^[0-9a-f]{64}$' },
+  },
+  Scan: {
+    organizationId: { $type: 'objectId' },
+    eventId: { $type: 'objectId' },
+    doorId: { $type: 'objectId' },
+    result: { $in: [...SCAN_RESULTS] },
   },
   Suppression: { organizationId: { $type: 'objectId' }, address: { $type: 'string' } },
   AuditSeal: { hash: { $regex: '^[0-9a-f]{64}$' } },

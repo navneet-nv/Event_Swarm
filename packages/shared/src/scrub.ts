@@ -3,7 +3,7 @@ const EMAIL = /[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-
 /** Nine digits or more, with the signs that people write between them, but not a date with a time. */
 const PHONE = /(?<![\w-])(?!\d{4}-\d{2}-\d{2}\b)\+?\(?\d(?:[\s().-]{0,2}\d){8,14}(?![\w-])/g;
 const ADDRESS_WITH_KEY = /\b([a-z][a-z+]*:\/\/)[^\s/@]*:[^\s/@]*@/gi;
-const KEYS = /\b(?:els_[0-9a-f]{24}_[\w-]+|sk-[\w-]{8,}|sk_[\w-]{8,}|Bearer\s+[\w.-]{8,})/g;
+const KEYS = /\b(?:el[sd]_[0-9a-f]{24}_[\w-]+|sk-[\w-]{8,}|sk_[\w-]{8,}|Bearer\s+[\w.-]{8,})/g;
 /** The value in "dup key: { email: "x" }" is what somebody typed. */
 const DUPLICATE = /(dup key: )\{[^}]*\}/g;
 

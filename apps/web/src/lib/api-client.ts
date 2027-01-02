@@ -50,6 +50,8 @@ type ApiClientConfig = {
   getToken?: () => Promise<string | null>;
   /** The pass of a visitor, who has no account. */
   getVisit?: () => string | null;
+  /** The key of a phone at the door. */
+  door?: string;
   timeoutMs?: number;
 };
 
@@ -103,6 +105,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return {
       ...(token && { Authorization: `Bearer ${token}` }),
       ...(visit && { 'X-Visit': visit }),
+      ...(config.door && { 'X-Door': config.door }),
     };
   };
 

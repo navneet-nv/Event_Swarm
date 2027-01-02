@@ -142,6 +142,7 @@ export const bodiesFor = (
   'post /events/:eventId/open-questions/:questionId/answer': { title: 'Stolen', text: 'x' },
   'post /events/:eventId/ticket-types': { name: 'Stolen' },
   'patch /events/:eventId/ticket-types/:ticketTypeId': { name: 'Stolen', version: 1 },
+  'post /events/:eventId/doors': { name: 'Side gate' },
   'patch /events/:eventId/registration-form': { questions: [] },
   'post /files': { name: 'guests.csv', size: 10 },
   'post /imports': { fileId: file.id, kind: 'people', eventId: null },

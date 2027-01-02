@@ -1,0 +1,11 @@
+{
+  "name": "EL Swarm door",
+  "short_name": "Door",
+  "description": "Checks tickets at the door, also without internet",
+  "start_url": "/door",
+  "scope": "/door",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0b6b63",
+  "icons": [{ "src": "/door.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

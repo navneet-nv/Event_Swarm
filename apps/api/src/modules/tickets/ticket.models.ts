@@ -63,6 +63,7 @@ export type RegistrationDoc = Tenant &
     checkedInAt: Date | null;
     searchText: string;
     createdAt: Date;
+    changedAt: Date;
   };
 const registrationSchema = new Schema<RegistrationDoc>(
   {
@@ -80,7 +81,8 @@ const registrationSchema = new Schema<RegistrationDoc>(
     checkedInAt: { type: Date, default: null },
     searchText: { type: String, required: true },
   },
-  { timestamps: { updatedAt: false } },
+  // The phones at the doors ask for what has changed
+  { timestamps: { createdAt: 'createdAt', updatedAt: 'changedAt' } },
 );
 registrationSchema.plugin(tenantGuard);
 // One address has one ticket for an event, whatever the code does
@@ -95,6 +97,7 @@ registrationSchema.index({ organizationId: 1, eventId: 1, createdAt: -1, _id: -1
 registrationSchema.index({ organizationId: 1, ticketTypeId: 1, status: 1, createdAt: 1, _id: 1 });
 registrationSchema.index({ organizationId: 1, status: 1, heldUntil: 1 });
 registrationSchema.index({ organizationId: 1, personId: 1 });
+registrationSchema.index({ organizationId: 1, eventId: 1, changedAt: 1 });
 export const RegistrationModel = model<RegistrationDoc>(
   'Registration',
   registrationSchema,

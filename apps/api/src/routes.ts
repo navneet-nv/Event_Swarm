@@ -9,6 +9,7 @@ import { addAccessKeyRoutes } from './modules/access-keys/access-key.routes.ts';
 import { addProposalRoutes } from './modules/approvals/proposal.routes.ts';
 import { addAuditRoutes } from './modules/audit/audit.routes.ts';
 import { addCallRoutes } from './modules/calls/call.routes.ts';
+import { addDoorRoutes } from './modules/doors/door.routes.ts';
 import { addEventRoutes } from './modules/events/event.routes.ts';
 import { addFileRoutes } from './modules/files/file.routes.ts';
 import { addHelplineRoutes } from './modules/helpline/helpline.routes.ts';
@@ -64,6 +65,7 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addMessageRoutes(org, connected);
   addCallRoutes(org, voice);
   addTicketRoutes(org, jobs, connected.email);
+  addDoorRoutes(org);
   addRunRoutes(org, runner, voice);
   addHelplineRoutes(org, jobs);
   addAccessKeyRoutes(org);

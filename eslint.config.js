@@ -55,6 +55,7 @@ export default tseslint.config(
     },
   },
   { files: ['**/*.worklet.js'], languageOptions: { globals: globals.audioWorklet } },
+  { files: ['**/*-sw.js'], languageOptions: { globals: globals.serviceworker } },
   { files: ['**/*.js'], extends: [tseslint.configs.disableTypeChecked] },
   prettier,
 );

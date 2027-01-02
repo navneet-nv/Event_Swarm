@@ -54,6 +54,10 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
 - A place is held for 30 minutes until the address is confirmed. What nobody confirms goes to the waiting list, in order
 - The ticket is a page with a QR code. Who cannot come gives it back with one click
 - Everybody with a ticket can be written to, and the list can be saved for Excel
+- At the door, any phone becomes a scanner by opening a link. Volunteers need no account
+- It works without internet, also after a restart, and tells everything later. If two phones without internet let in the
+  same ticket, a supervisor sees it
+- A lost phone is locked out with one click. It has names and hashes, no addresses and no codes
 
 **Running an event**
 
@@ -132,7 +136,7 @@ pnpm --filter api evals              # add: -- --times 3, to count only what wor
 ## Where it stands
 
 Everything above works and is tested. The models and voices are tested with stand-ins that follow the documentation of
-each provider; scores with real ones will be added here. Emails go out through [Resend](https://resend.com/) and calls are made by [Twilio](https://www.twilio.com/) when its keys are set. Neither has been tried with a real account yet. Still to come: tickets and payments. [PROGRESS.md](docs/plan/PROGRESS.md) has the details.
+each provider; scores with real ones will be added here. Emails go out through [Resend](https://resend.com/) and calls are made by [Twilio](https://www.twilio.com/) when its keys are set. Neither has been tried with a real account yet. Still to come: payments. [PROGRESS.md](docs/plan/PROGRESS.md) has the details.
 
 <details>
 <summary><strong>Run it with real accounts, and put it online</strong></summary>
