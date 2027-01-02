@@ -30,6 +30,7 @@ export const toRun = (doc: RunDoc): Run => ({
   text: doc.text,
   status: doc.status,
   events: doc.events.map(toEvent),
+  firstMs: doc.firstMs ?? null,
   createdAt: doc.createdAt.toISOString(),
 });
 const scopeOf = (org: { id: string; userId: string }, eventId: string) => ({

@@ -44,6 +44,8 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
 - It knows the public schedule and what the organisers wrote down, and names its sources
 - It finds answers by words and by meaning at once, so a question in Hindi finds an answer in English
 - What it does not know goes on a list. One answer from a person, and the next visitor gets it at once
+- It can have a phone number. Visitors call it from any phone, and talk to the same agent
+- Every talk can be looked at: what was asked, each step, the sources, and how long the first word took
 
 ![A visitor asks where to park, and sees from which article the answer comes](docs/images/helpline.png)
 

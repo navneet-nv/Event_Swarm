@@ -53,6 +53,48 @@ const NEWS: Record<string, CallNews> = {
   completed: { status: 'failed', problem: 'Somebody answered, but the line did not reach us.' },
 };
 
+/**
+ * Connects the sound of a call to us. When our side closes the line there is nothing left to do, and Twilio
+ * hangs up.
+ */
+export const connectTwiml = (lineUrl: string) =>
+  `<Response><Connect><Stream url="${escapeXml(lineUrl)}"/></Connect></Response>`;
+/** Says something with a voice of Twilio, for when ours cannot. */
+export const sayTwiml = (text: string) => `<Response><Say>${escapeXml(text)}</Say></Response>`;
+
+/** The sound of one call. Needs no account, so the number can belong to somebody else. */
+export const openTwilioLine: PhoneService['openLine'] = (socket, { onOpen, onSound, onMark }) => {
+  let streamSid = '';
+  const send = (event: string, more: object = {}) => {
+    if (socket.readyState !== socket.OPEN || !streamSid) return;
+    socket.send(JSON.stringify({ event, streamSid, ...more }));
+  };
+  socket.on('message', (data: Buffer) => {
+    let frame: unknown;
+    try {
+      frame = JSON.parse(data.toString());
+    } catch {
+      frame = null;
+    }
+    const parsed = FrameSchema.safeParse(frame);
+    // They may add messages of new kinds, which are none of our business
+    if (!parsed.success) return;
+    const message = parsed.data;
+    if (message.event === 'start') {
+      streamSid = message.streamSid;
+      onOpen();
+    }
+    if (message.event === 'media') onSound(fromMulaw(Buffer.from(message.media.payload, 'base64')));
+    if (message.event === 'mark') onMark(message.mark.name);
+    if (message.event === 'stop') socket.close(1000);
+  });
+  return {
+    play: (pcm) => send('media', { media: { payload: toMulaw(pcm).toString('base64') } }),
+    mark: (name) => send('mark', { mark: { name } }),
+    clear: () => send('clear'),
+  };
+};
+
 /** Calls through Twilio. The sound comes over a WebSocket that Twilio opens to us. */
 export function createTwilio(options: Options): PhoneService {
   const {
@@ -79,8 +121,7 @@ export function createTwilio(options: Options): PhoneService {
       const response = await post(`${calls}.json`, [
         ['To', to],
         ['From', from],
-        // When our side closes the line there is nothing left to do here, and Twilio hangs up
-        ['Twiml', `<Response><Connect><Stream url="${escapeXml(lineUrl)}"/></Connect></Response>`],
+        ['Twiml', connectTwiml(lineUrl)],
         ['Timeout', String(ringSeconds)],
         ['TimeLimit', String(maxSeconds)],
         ['StatusCallback', statusUrl],
@@ -98,38 +139,7 @@ export function createTwilio(options: Options): PhoneService {
       const response = await post(`${calls}/${providerId}.json`, [['Status', 'completed']]);
       if (!response.ok) throw new Error(`Twilio did not hang up (${response.status})`);
     },
-    openLine(socket, { onOpen, onSound, onMark }) {
-      let streamSid = '';
-      const send = (event: string, more: object = {}) => {
-        if (socket.readyState !== socket.OPEN || !streamSid) return;
-        socket.send(JSON.stringify({ event, streamSid, ...more }));
-      };
-      socket.on('message', (data: Buffer) => {
-        let frame: unknown;
-        try {
-          frame = JSON.parse(data.toString());
-        } catch {
-          frame = null;
-        }
-        const parsed = FrameSchema.safeParse(frame);
-        // They may add messages of new kinds, which are none of our business
-        if (!parsed.success) return;
-        const message = parsed.data;
-        if (message.event === 'start') {
-          streamSid = message.streamSid;
-          onOpen();
-        }
-        if (message.event === 'media')
-          onSound(fromMulaw(Buffer.from(message.media.payload, 'base64')));
-        if (message.event === 'mark') onMark(message.mark.name);
-        if (message.event === 'stop') socket.close(1000);
-      });
-      return {
-        play: (pcm) => send('media', { media: { payload: toMulaw(pcm).toString('base64') } }),
-        mark: (name) => send('mark', { mark: { name } }),
-        clear: () => send('clear'),
-      };
-    },
+    openLine: openTwilioLine,
     readNews(body) {
       const news = NewsSchema.safeParse(body);
       return news.success ? (NEWS[news.data.CallStatus] ?? null) : null;

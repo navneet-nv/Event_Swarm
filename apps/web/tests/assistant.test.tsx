@@ -43,6 +43,7 @@ const run = (changes: Partial<Run> = {}): Run => ({
   text: 'The keynote is late',
   status: 'running',
   events: [],
+  firstMs: null,
   createdAt: at,
   ...changes,
 });

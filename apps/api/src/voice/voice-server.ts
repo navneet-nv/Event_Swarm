@@ -21,7 +21,7 @@ import { readLink, signLink } from '../lib/signed-link.ts';
 import type { OrgContext } from '../middleware/require-org.ts';
 import { createCallTask, type CallTask } from '../agents/call-task.ts';
 import { getProposal } from '../modules/approvals/proposal.service.ts';
-import { readCallLink } from '../modules/calls/call-links.ts';
+import { readCaller, readCallLink } from '../modules/calls/call-links.ts';
 import * as calls from '../modules/calls/call.repo.ts';
 import { briefFor } from '../modules/calls/call.service.ts';
 import { findHelpline } from '../modules/helpline/helpline.repo.ts';
@@ -30,7 +30,7 @@ import { findMany } from '../modules/people/person.repo.ts';
 import { requirePublicEvent } from '../modules/public/public.service.ts';
 import type { PhoneService } from '../phone/phone.ts';
 import type { Voice } from './index.ts';
-import { talkOnPhone } from './phone-talk.ts';
+import { talkToCallee, talkToCaller, type PhoneTools } from './phone-talk.ts';
 import { startVoiceSession, type VoiceSession, type VoiceTimes } from './session.ts';
 
 const TICKET_MS = 60_000;
@@ -128,7 +128,7 @@ export function createVoiceServer(options: Options): VoiceServer {
         eventId,
         start,
         audience,
-        ...(call && { call }),
+        ...(call && { call, opening: call.brief.opening }),
         runner,
         ears: voice.ears,
         mouth: voice.mouth,
@@ -169,24 +169,30 @@ export function createVoiceServer(options: Options): VoiceServer {
     });
   }
 
-  /** Somebody has answered the phone, and the service connects the sound to us. */
+  /** A phone service connects the sound of a call to us: of one that we made, or of a visitor. */
   async function answerPhone(req: IncomingMessage, socket: Duplex, head: Buffer, token: string) {
-    const link = phone && voice ? readCallLink(secret, token) : null;
-    if (!link || !phone || !voice) return void refuse(socket, '403 Forbidden');
-    if (talks.size >= MAX_TALKS) return void refuse(socket, '503 Service Unavailable');
+    if (!voice) return void refuse(socket, '403 Forbidden');
+    const caller = readCaller(secret, token);
+    const link = phone && !caller ? readCallLink(secret, token) : null;
+    if (!caller && !link) return void refuse(socket, '403 Forbidden');
+    if (talks.size >= (caller ? MAX_VISITOR_TALKS : MAX_TALKS)) {
+      return void refuse(socket, '503 Service Unavailable');
+    }
+    const open = (begin: (tools: PhoneTools) => Promise<VoiceSession | null>) =>
+      sockets.handleUpgrade(req, socket, head, (accepted) => {
+        talks.set(accepted, null);
+        accepted.on('close', () => talks.delete(accepted));
+        void begin({ socket: accepted, voice, runner, logger, times }).then((session) => {
+          if (session && talks.has(accepted)) talks.set(accepted, session);
+        });
+      });
+    if (caller) return open((tools) => talkToCaller({ ...tools, caller }));
+    if (!link || !phone) return;
     // Only once: a second line for the same call finds no call that rings
     const answered = { status: 'talking', answeredAt: new Date() } as const;
     const call = await calls.move(link, ['dialing', 'ringing'], answered);
     if (!call) return void refuse(socket, '403 Forbidden');
-    sockets.handleUpgrade(req, socket, head, (accepted) => {
-      talks.set(accepted, null);
-      accepted.on('close', () => talks.delete(accepted));
-      void talkOnPhone({ socket: accepted, call, phone, voice, runner, logger, times }).then(
-        (session) => {
-          if (session && talks.has(accepted)) talks.set(accepted, session);
-        },
-      );
-    });
+    open((tools) => talkToCallee({ ...tools, call, phone }));
   }
 
   /** Read again, because everything may have changed since the ticket. null = the door is closed. */

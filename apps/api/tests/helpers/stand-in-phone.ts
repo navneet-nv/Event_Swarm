@@ -40,8 +40,8 @@ export async function startStandInPhone({ onCall = () => 'answer', plays = true 
   const hungUp: string[] = [];
   const problems: string[] = [];
 
-  function answer(callee: Callee, sid: string) {
-    const url = /<Stream url="([^"]+)"\/>/.exec(callee.asked['Twiml'] ?? '')?.[1];
+  function answer(callee: Callee, sid: string, twiml = callee.asked['Twiml'] ?? '') {
+    const url = /<Stream url="([^"]+)"\/>/.exec(twiml)?.[1];
     if (!url) return void problems.push('there is no stream in the answer');
     const streamSid = `MZ${sid}`;
     const socket = new WebSocket(url.replaceAll('&amp;', '&'));
@@ -87,6 +87,37 @@ export async function startStandInPhone({ onCall = () => 'answer', plays = true 
     });
   }
 
+  function makeCallee(asked: Record<string, string>, id: string): Callee {
+    const callee: Callee = {
+      to: asked['To'] ?? '',
+      asked,
+      socket: null,
+      heardMs: 0,
+      clears: 0,
+      isEnded: false,
+      speak(ms) {
+        // First the words and then silence, in pieces of 20 ms as on a real line
+        for (const isLoud of [true, false]) {
+          for (let at = 0; at < (isLoud ? ms : 800); at += 20) {
+            const payload = toMulaw(sound(20, RATE, isLoud)).toString('base64');
+            const media = { track: 'inbound', chunk: '1', timestamp: '5', payload };
+            callee.socket?.send(JSON.stringify({ event: 'media', streamSid: `MZ${id}`, media }));
+          }
+        }
+      },
+      async report(status) {
+        const body = new URLSearchParams({ CallSid: id, CallStatus: status });
+        const response = await fetch(asked['StatusCallback'] ?? '', {
+          method: 'POST',
+          body,
+        }).catch(() => null);
+        return response?.status ?? 0;
+      },
+      hangUp: () => callee.socket?.close(),
+    };
+    return callee;
+  }
+
   const server = createServer((req, res) => {
     let text = '';
     req.on('data', (part: Buffer) => (text += part.toString()));
@@ -103,33 +134,7 @@ export async function startStandInPhone({ onCall = () => 'answer', plays = true 
         return void reply(200, { sid, status: 'completed' });
       }
       const id = `CA${callees.length}`;
-      const callee: Callee = {
-        to: asked['To'] ?? '',
-        asked,
-        socket: null,
-        heardMs: 0,
-        clears: 0,
-        isEnded: false,
-        speak(ms) {
-          // First the words and then silence, in pieces of 20 ms as on a real line
-          for (const isLoud of [true, false]) {
-            for (let at = 0; at < (isLoud ? ms : 800); at += 20) {
-              const payload = toMulaw(sound(20, RATE, isLoud)).toString('base64');
-              const media = { track: 'inbound', chunk: '1', timestamp: '5', payload };
-              callee.socket?.send(JSON.stringify({ event: 'media', streamSid: `MZ${id}`, media }));
-            }
-          }
-        },
-        async report(status) {
-          const body = new URLSearchParams({ CallSid: id, CallStatus: status });
-          const response = await fetch(asked['StatusCallback'] ?? '', {
-            method: 'POST',
-            body,
-          }).catch(() => null);
-          return response?.status ?? 0;
-        },
-        hangUp: () => callee.socket?.close(),
-      };
+      const callee = makeCallee(asked, id);
       callees.push(callee);
       const next = onCall(callee);
       if (next === 'break') return void req.socket.destroy();
@@ -146,6 +151,16 @@ export async function startStandInPhone({ onCall = () => 'answer', plays = true 
     callees,
     hungUp,
     problems,
+    /** Somebody calls a number whose settings have this address. Returns what the service was told. */
+    async callIn(address: string) {
+      const body = new URLSearchParams({ From: '+919876543210', To: '+14155550123' });
+      const response = await fetch(address, { method: 'POST', body });
+      const twiml = await response.text();
+      const caller = makeCallee({}, `CA${callees.length}`);
+      callees.push(caller);
+      if (twiml.includes('<Stream')) answer(caller, `CA${callees.length - 1}`, twiml);
+      return { status: response.status, twiml, caller };
+    },
     close() {
       for (const { socket } of callees) socket?.terminate();
       server.closeAllConnections();

@@ -38,14 +38,16 @@ export type VoiceTimes = {
   greetingMs?: number;
 };
 
-type Options = {
+export type VoiceOptions = {
   org: OrgContext;
   eventId: string;
   start: StartVoice;
   audience: 'organizer' | 'visitor';
-  /** For a phone call, in which we speak first and which has an end. */
+  /** What is said first, to somebody who sees no screen. It is always said to its end. */
+  opening?: string;
+  /** For a phone call that has a task. It ends when the task is done. */
   call?: CallTask;
-  runner: Pick<Runner, 'answer' | 'setHeard'>;
+  runner: Pick<Runner, 'answer' | 'setHeard' | 'noteFirstSound'>;
   ears: SpeechToText;
   mouth: TextToSpeech;
   send: (message: VoiceOut) => void;
@@ -79,12 +81,13 @@ type Turn = {
  * while the model still writes the second one. Whenever the person speaks, everything that belongs to
  * the current answer ends at once.
  */
-export async function startVoiceSession(options: Options): Promise<VoiceSession> {
+export async function startVoiceSession(options: VoiceOptions): Promise<VoiceSession> {
   const {
     org,
     eventId,
     start,
     audience,
+    opening,
     call,
     runner,
     ears,
@@ -104,7 +107,7 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
   let expected = 0;
   let interruptions = 0;
   /** False until we have begun to speak on the phone. */
-  let hasBegun = !call;
+  let hasBegun = opening === undefined;
   /** After this answer there is nothing more to say. */
   let isLast = false;
   let last = Promise.resolve();
@@ -218,6 +221,9 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
     const asked = endedAt || heardAt;
     endedAt = 0;
     let isSounding = false;
+    const noteSound = () => {
+      if (now.run) void runner.noteFirstSound(now.run, Date.now() - asked);
+    };
     send({ type: 'state', state: 'thinking' });
 
     const forBrowser = createResampler(mouth.sampleRate, VOICE_SAMPLE_RATE);
@@ -238,6 +244,7 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
           const since = (moment: number) => Math.max(0, moment - asked);
           // The first words on the phone are no answer to anything
           if (now.firstWordAt > 0) {
+            noteSound();
             send({
               type: 'latency',
               turn: number,
@@ -269,7 +276,7 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
         if (!isOurs) logger.error({ err: error, eventId }, 'an answer could not be spoken');
         const problem = isOurs ? error.detail : 'I could not answer that. Please try again.';
         send({ type: 'problem', text: problem });
-        if (call) {
+        if (opening !== undefined) {
           // Somebody on the phone sees no text, and silence would be worse than a short excuse
           isLast = true;
           await say(SORRY[start.language === 'hi' ? 'hi' : 'en']);
@@ -319,9 +326,8 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
   /** The first words on the phone: as they were approved, and not by the model. */
   const begin = () => {
     clearTimeout(waitForGreeting);
-    if (hasBegun || isOver || !call) return;
+    if (hasBegun || isOver || opening === undefined) return;
     hasBegun = true;
-    const { opening } = call.brief;
     inOrder(() =>
       takeTurn(true, (_now, enqueue) => {
         const sentences = createSentences();
@@ -415,7 +421,7 @@ export async function startVoiceSession(options: Options): Promise<VoiceSession>
   }
   send({ type: 'ready', conversationId });
   listen();
-  if (call) waitForGreeting = setTimeout(begin, times.greetingMs ?? GREETING_MS);
+  if (!hasBegun) waitForGreeting = setTimeout(begin, times.greetingMs ?? GREETING_MS);
 
   return {
     end,

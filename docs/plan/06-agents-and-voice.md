@@ -63,6 +63,9 @@ stand-ins that follow the documentation of each provider.
 - **Limits.** Only between 9:00 and 21:00 at the event, five minutes at most, twenty seconds of silence, three calls
   at once. The stop switch hangs up. "No more calls" is kept for ever. What was said is deleted after 30 days.
 - **Another service** is one file in `apps/api/src/phone`.
+- **Calls to the helpline.** An organiser puts one signed address into the settings of their own number. We answer with
+  the address of a line that is good for two minutes, and then it is the same talk as in the browser, except that we
+  speak first. The number of the caller is never read, so it cannot be kept.
 
 ## The helpline for visitors
 

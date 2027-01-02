@@ -21,6 +21,7 @@ import { PeoplePage } from '../../src/features/people/PeoplePage';
 import { ProposalsPage } from '../../src/features/proposals/ProposalsPage';
 import { PublicEventPage } from '../../src/features/public/PublicEventPage';
 import { UnsubscribePage } from '../../src/features/public/UnsubscribePage';
+import { TalksPage } from '../../src/features/talks/TalksPage';
 import { TicketPage } from '../../src/features/public/TicketPage';
 import { TicketsPage } from '../../src/features/tickets/TicketsPage';
 import { CheckInPage } from '../../src/features/door/CheckInPage';
@@ -48,6 +49,7 @@ export function renderPage(address: string) {
       { path: '/app/orgs/:orgId/events/:eventId/calls', Component: CallsPage },
       { path: '/app/orgs/:orgId/events/:eventId/tickets', Component: TicketsPage },
       { path: '/app/orgs/:orgId/events/:eventId/check-in', Component: CheckInPage },
+      { path: '/app/orgs/:orgId/events/:eventId/talks', Component: TalksPage },
       { path: '/door', Component: DoorPage },
       { path: '/ticket/:code', Component: TicketPage },
       { path: '/unsubscribe/:token', Component: UnsubscribePage },

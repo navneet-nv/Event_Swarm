@@ -25,6 +25,7 @@ import { ImportModel } from '../src/modules/imports/import.models.ts';
 import { noteFailedJob } from '../src/modules/jobs/failed-job.service.ts';
 import { CallListModel, CallModel } from '../src/modules/calls/call.models.ts';
 import { CampaignModel } from '../src/modules/messages/campaign.models.ts';
+import { RunModel } from '../src/modules/runs/run.models.ts';
 import { MembershipModel } from '../src/modules/organizations/organization.model.ts';
 import {
   as,
@@ -124,6 +125,18 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
     name: 'A guest',
   });
   const unused = await world.make<TicketType>(`${world.base}/ticket-types`, { name: 'Press' });
+  const talk = await RunModel.create({
+    ...scope,
+    audience: 'visitor',
+    conversationId: new Types.ObjectId(),
+    by: new Types.ObjectId(),
+    channel: 'text',
+    text: 'Where can I park?',
+    status: 'done',
+    promptVersion: 'x',
+    model: 'x',
+    touchedAt: new Date(),
+  });
   const door = await world.make<CreatedDoor>(`${world.base}/doors`, { name: 'Main gate' });
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
   const [failedJob] = (failed.body as { data: FailedJob[] }).data;
@@ -156,6 +169,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       ticketTypeId: unused.id,
       registrationId: registration.id,
       doorId: door.id,
+      conversationId: talk.conversationId.toString(),
     },
   };
 }

@@ -80,6 +80,13 @@ export async function setHeard(run: Key, answer: string): Promise<void> {
   );
 }
 
+export async function setFirst(run: Key, firstMs: number): Promise<void> {
+  await RunModel.updateOne(
+    { _id: run._id, organizationId: run.organizationId, firstMs: null },
+    { $set: { firstMs } },
+  );
+}
+
 /** Runs whose process died in the middle. */
 export async function listSilent(organizationId: string, since: Date): Promise<RunDoc[]> {
   const touchedAt = mongoose.trusted({ $lt: since });

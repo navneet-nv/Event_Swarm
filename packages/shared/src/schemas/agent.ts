@@ -60,6 +60,8 @@ export const RunSchema = z.strictObject({
   text: z.string(),
   status: z.enum(RUN_STATUSES),
   events: z.array(RunEventSchema),
+  /** Milliseconds from the question to the first word or sound of the answer. */
+  firstMs: z.number().int().min(0).nullable(),
   createdAt: z.iso.datetime(),
 });
 export type Run = z.infer<typeof RunSchema>;

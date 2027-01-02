@@ -1,6 +1,7 @@
 import {
   ArticleListSchema,
   ArticleSchema,
+  HelplinePhoneSchema,
   HelplineSchema,
   OpenQuestionPageSchema,
   type Article,
@@ -107,4 +108,20 @@ export function useArticleChanges(orgId: string, eventId: string) {
       onSettled,
     }),
   };
+}
+
+/** Where a phone service has to ask, for organisers with a number of their own. */
+export function useHelplinePhone(orgId: string, eventId: string, enabled: boolean) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: ['orgs', orgId, 'helpline-phone', eventId],
+    queryFn: ({ signal }) =>
+      api.request(`/orgs/${orgId}/events/${eventId}/helpline/phone`, {
+        schema: HelplinePhoneSchema,
+        signal,
+      }),
+    enabled,
+    // It has a signature with a time in it, so a new one would look different for no reason
+    staleTime: Infinity,
+  });
 }

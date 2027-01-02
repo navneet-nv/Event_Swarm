@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { Check } from '@/components/Check';
 import { ConfirmButton } from '@/components/ConfirmButton';
+import { CopyField } from '@/components/CopyField';
 import { QueryState } from '@/components/QueryState';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
@@ -15,6 +16,7 @@ import {
   useArticleChanges,
   useArticles,
   useHelpline,
+  useHelplinePhone,
   useOpenQuestions,
   useSaveHelpline,
 } from './api';
@@ -270,6 +272,51 @@ function Knowledge({ orgId, eventId }: Ids) {
   );
 }
 
+/** For visitors without a smartphone, and for everybody who would rather call. */
+function PhoneNumber({ orgId, eventId }: Ids) {
+  const [isOpen, setOpen] = useState(false);
+  const phone = useHelplinePhone(orgId, eventId, isOpen);
+  return (
+    <section aria-labelledby="phone" className="space-y-3">
+      <h2 id="phone" className="display text-xl">
+        A phone number for it
+      </h2>
+      <p className="text-muted-foreground">
+        Visitors can call the helpline and talk to it, also from an old phone. You need a number at
+        Twilio.
+      </p>
+      {!isOpen ? (
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          Connect a number
+        </Button>
+      ) : (
+        <QueryState query={phone}>
+          {({ address }) =>
+            address ? (
+              <ol className="list-decimal space-y-3 pl-5">
+                <li>Buy a number at Twilio that can take voice calls, or use one that you have.</li>
+                <li>
+                  Open the settings of the number. Under “A call comes in”, choose “Webhook”, and
+                  put this address there:
+                  <div className="mt-2">
+                    <CopyField label="Address for the phone number" value={address} />
+                  </div>
+                </li>
+                <li>
+                  Call the number. The helpline has to be switched on, with talking, and the event
+                  has to be published. We do not keep the numbers of those who call.
+                </li>
+              </ol>
+            ) : (
+              <p>No voice is connected to this server, so nobody could be talked to.</p>
+            )
+          }
+        </QueryState>
+      )}
+    </section>
+  );
+}
+
 /** Where organisers give the helpline a name and teach it what visitors ask. */
 export function HelplinePage() {
   const { orgId = '', eventId = '' } = useParams();
@@ -292,6 +339,11 @@ export function HelplinePage() {
             <p className="text-muted-foreground">
               Answers visitors on the public page, in writing and aloud, day and night. It reads
               what is public and cannot change anything.
+            </p>
+            <p>
+              <Link to="../talks" relative="path" className="underline">
+                See what visitors ask
+              </Link>
             </p>
             {event.status !== 'published' && (
               <p role="status">It opens when the event is published.</p>
@@ -316,6 +368,7 @@ export function HelplinePage() {
                       />
                     )}
                   </QueryState>
+                  <PhoneNumber orgId={orgId} eventId={eventId} />
                   <Knowledge orgId={orgId} eventId={eventId} />
                 </>
               ) : (

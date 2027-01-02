@@ -25,6 +25,7 @@ const run: Run = {
     { type: 'answer', n: 1, at, text: 'At nine.' },
     { type: 'finished', n: 2, at, status: 'done', problem: null },
   ],
+  firstMs: null,
   createdAt: at,
 };
 

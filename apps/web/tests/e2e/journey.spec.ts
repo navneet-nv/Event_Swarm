@@ -616,4 +616,12 @@ test('a visitor asks the helpline, and a person teaches it what it does not know
   await ask('And where is the nursing room?');
   await expect(visitor.getByText('Yes, next to the library.')).toBeVisible();
   await other.close();
+
+  // The organisers see what was asked, and how it was answered
+  await page.getByRole('link', { name: 'See what visitors ask' }).click();
+  await expect(page.getByText('3', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Read: Where can I park?' }).click();
+  await expect(page.getByText(/^Looks it up\. From: Parking\./)).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('talks.png'), fullPage: true });
 });

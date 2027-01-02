@@ -69,7 +69,7 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addTicketRoutes(org, jobs, connected.email);
   addDoorRoutes(org);
   addRunRoutes(org, runner, voice);
-  addHelplineRoutes(org, jobs);
+  addHelplineRoutes(org, dependencies);
   addAccessKeyRoutes(org);
   addStopRoutes(org);
   addFileRoutes(org, dependencies);

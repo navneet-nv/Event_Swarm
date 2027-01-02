@@ -63,3 +63,39 @@ export type PublicHelpline = z.infer<typeof PublicHelplineSchema>;
 /** A pass for one visit, so that somebody without an account can read their own answers. */
 export const VisitSchema = z.strictObject({ visit: z.string(), expiresAt: z.iso.datetime() });
 export type Visit = z.infer<typeof VisitSchema>;
+
+/** For organisers with a phone number of their own: where their phone service asks what to do. */
+export const HelplinePhoneSchema = z.strictObject({
+  /** null when this server has no voice. */
+  address: z.string().nullable(),
+});
+export type HelplinePhone = z.infer<typeof HelplinePhoneSchema>;
+
+// Looking at the talks ----------------------------------------------------------------------------
+
+/** One conversation of a visitor with the helpline. We do not know whose it was. */
+export const TalkSchema = z.strictObject({
+  id: z.string(),
+  channel: z.enum(['text', 'voice']),
+  firstQuestion: z.string(),
+  questions: z.number().int(),
+  /** Questions that were passed on to the organisers. */
+  unanswered: z.number().int(),
+  startedAt: z.iso.datetime(),
+});
+export type Talk = z.infer<typeof TalkSchema>;
+export const TalkPageSchema = PaginatedSchema(TalkSchema);
+
+/** The last 30 days, which is as long as talks are kept. */
+export const TalkNumbersSchema = z.strictObject({
+  talks: z.number().int(),
+  questions: z.number().int(),
+  spoken: z.number().int(),
+  unanswered: z.number().int(),
+  failed: z.number().int(),
+  /** Half of the answers began faster than this, in milliseconds. null without any. */
+  typicalFirstMs: z.number().int().nullable(),
+  /** Nineteen out of twenty began faster than this. */
+  slowFirstMs: z.number().int().nullable(),
+});
+export type TalkNumbers = z.infer<typeof TalkNumbersSchema>;

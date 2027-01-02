@@ -22,6 +22,8 @@ export type RunDoc = Pick<Run, 'channel' | 'text' | 'status'> & {
   events: StoredRunEvent[];
   /** What the person really heard or read. Shorter than the answer when they interrupted it. */
   answer: string | null;
+  /** Milliseconds from the question to the first word, or to the first sound when it was spoken. */
+  firstMs: number | null;
   promptVersion: string;
   model: string;
   /** For finding runs whose process died. */
@@ -51,6 +53,7 @@ const runSchema = new Schema<RunDoc>(
     status: { type: String, enum: RUN_STATUSES, default: 'running' },
     events: { type: [Schema.Types.Mixed], default: [] } as never,
     answer: { type: String, default: null },
+    firstMs: { type: Number, default: null },
     promptVersion: { type: String, required: true, immutable: true },
     model: { type: String, required: true, immutable: true },
     touchedAt: { type: Date, required: true },
@@ -60,6 +63,7 @@ const runSchema = new Schema<RunDoc>(
 runSchema.plugin(tenantGuard);
 runSchema.index({ organizationId: 1, eventId: 1, by: 1, createdAt: -1, _id: -1 });
 runSchema.index({ organizationId: 1, conversationId: 1, createdAt: -1, _id: -1 });
+runSchema.index({ organizationId: 1, eventId: 1, audience: 1, createdAt: -1 });
 runSchema.index({ organizationId: 1, status: 1, touchedAt: 1 });
 // What visitors write and people say on the phone can be anything, so it is not kept for longer than needed
 runSchema.index(

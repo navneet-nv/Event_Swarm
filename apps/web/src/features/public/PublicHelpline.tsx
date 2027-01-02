@@ -48,8 +48,8 @@ export function PublicHelpline({ slug, helpline }: { slug: string; helpline: Hel
           {helpline.name}
         </h2>
         <p className="text-sm text-muted-foreground">
-          An AI that knows this event. It can make mistakes. Your questions are deleted after{' '}
-          {VISITOR_RUN_DAYS} days. Do not write anything private.
+          An AI that knows this event. It can make mistakes. The organisers can read the questions,
+          and they are deleted after {VISITOR_RUN_DAYS} days. Do not write anything private.
         </p>
       </div>
       {isOpen ? (

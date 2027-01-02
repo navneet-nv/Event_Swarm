@@ -74,6 +74,8 @@ export type Runner = {
   cancel(scope: RunScope, runId: string): Promise<void>;
   /** After an interruption: what the person heard of the answer. */
   setHeard(run: RunDoc, text: string): Promise<void>;
+  /** How long somebody waited for the first sound of an answer. */
+  noteFirstSound(run: RunDoc, ms: number): Promise<void>;
   /** Ends all runs of this process, for a shutdown. */
   close(): Promise<void>;
 };
@@ -177,6 +179,8 @@ export function createRunner(options: Options): Runner {
       requireNotStopped(org.id).catch((error: unknown) => controller.abort(error));
     }, CHECK_MS);
 
+    const began = Date.now();
+    let hasWord = false;
     let n = 0;
     const save = async (event: NewRunEvent): Promise<void> => {
       const stored = { ...event, n: (n += 1), at: new Date() };
@@ -218,8 +222,12 @@ export function createRunner(options: Options): Runner {
       let answer: string | null = null;
       for await (const step of steps) {
         if (step.type === 'usage') await runs.addUsage(org.id, audience, using.name, step);
-        else if (step.type === 'delta') bus.emit(id, step);
-        else await save(step);
+        else if (step.type === 'delta') {
+          bus.emit(id, step);
+          // When it is spoken, the first sound counts, and that comes later
+          if (!hasWord && channel === 'text') await runs.setFirst(run, Date.now() - began);
+          hasWord = true;
+        } else await save(step);
         if (step.type === 'answer') answer = step.text;
         yield step;
       }
@@ -343,6 +351,12 @@ export function createRunner(options: Options): Runner {
     },
 
     setHeard: (run, text) => runs.setHeard(run, text),
+
+    noteFirstSound: (run, ms) =>
+      // A number for the statistics. Without it, nothing else is wrong.
+      runs.setFirst(run, ms).catch((error: unknown) => {
+        logger.warn({ err: error }, 'the time of an answer was not saved');
+      }),
 
     async close() {
       const reason = unavailable('The server is being updated. Please ask again in a minute.');

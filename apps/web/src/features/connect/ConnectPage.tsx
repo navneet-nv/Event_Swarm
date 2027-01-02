@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmButton } from '@/components/ConfirmButton';
+import { CopyField } from '@/components/CopyField';
 import { QueryState } from '@/components/QueryState';
 import { TextField } from '@/components/TextField';
 import { Button } from '@/components/ui/button';
@@ -10,31 +11,6 @@ import { useApiClient } from '@/lib/api-client-context';
 import { useAccessKeyChanges, useAccessKeys } from './api';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString();
-
-function CopyField({ label, value }: { label: string; value: string }) {
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.success('Copied');
-    } catch {
-      toast.error('The browser did not allow it. Please select the text and copy it.');
-    }
-  };
-  return (
-    <div className="flex items-end gap-2">
-      <TextField
-        label={label}
-        className="flex-1"
-        readOnly
-        value={value}
-        onFocus={(event) => event.target.select()}
-      />
-      <Button variant="outline" aria-label={`Copy: ${label}`} onClick={() => void copy()}>
-        Copy
-      </Button>
-    </div>
-  );
-}
 
 function NewKey({ created, address }: { created: CreatedAccessKey; address: string }) {
   return (

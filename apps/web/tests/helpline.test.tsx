@@ -131,6 +131,7 @@ it('a visitor asks with a pass, and sees where the answer comes from', async () 
     text: 'Where can I park?',
     status: 'running',
     events: [],
+    firstMs: null,
     createdAt: at,
   };
   const events: RunEvent[] = [

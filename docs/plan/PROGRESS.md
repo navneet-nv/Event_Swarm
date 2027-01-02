@@ -23,7 +23,7 @@ Update this at the end of each task, including anything left open.
 Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assistant first, then voice.
 
 - [x] S3-T01 · One place for models · done for any service with an OpenAI-compatible API, with a second one as a backup and a limit of tokens per day. **Open:** limits in money with a warning at 80%, the weekly look at shutdown lists
-- [ ] S3-T02 · See every step
+- [ ] S3-T02 · See every step. Organisers can look at each talk with the helpline: steps, sources, the time to the first word, and how many questions it answers by itself. Every run keeps its model and the version of its prompt. **Open:** traces in Langfuse, costs in money
 - [ ] S3-T03 · Tests for AI quality. 132 cases with a score for each group (`pnpm --filter api evals`). **Open:** the first scores with a real model, a comparison of two, and a run in CI, which needs a key there
 - [x] S3-T04 · Tools · done for the schedule, for messages and for calls. Tools for budget and documents come with those parts
 - [ ] S3-T05 · The planner. One agent with tools and limits instead of a fixed plan; runs, conversations and cancelling work. **Open:** the scores, which need S3-T03
@@ -40,7 +40,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 
 ## Stage 4: Product
 
-- [x] A6 · Phone calls (see [06-agents-and-voice.md](06-agents-and-voice.md)) · done with Twilio, tested with a stand-in that speaks its protocol over real connections. **Open:** a real account, other providers for India such as Exotel or Plivo, people who call the helpline
+- [x] A6 · Phone calls (see [06-agents-and-voice.md](06-agents-and-voice.md)) · done with Twilio, tested with a stand-in that speaks its protocol over real connections. Visitors can also call the helpline, on a number that the organisers bring. **Open:** a real account, other providers for India such as Exotel or Plivo
 - [ ] S4-T01 · Design system and app frame
 - [ ] S4-T02 · Create an event
 - [ ] S4-T03 · Schedule board, approvals and chat. Inbox and chat work. **Open:** the board
