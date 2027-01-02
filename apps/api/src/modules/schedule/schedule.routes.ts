@@ -1,6 +1,8 @@
 import {
   CreateSessionSchema,
   PageQuerySchema,
+  PublishDraftsSchema,
+  PublishedDraftsSchema,
   RestoreScheduleSchema,
   ScheduleDiffSchema,
   ScheduleVersionPageSchema,
@@ -59,6 +61,16 @@ export function addScheduleRoutes(route: OrgEndpoints): void {
     ({ org, params }) => service.deleteSession(org, params.eventId, params.sessionId),
   );
 
+  route.post(
+    '/events/:eventId/schedule/publish',
+    {
+      summary: 'Publish all drafts at once',
+      allow: edit,
+      body: PublishDraftsSchema,
+      response: PublishedDraftsSchema,
+    },
+    ({ org, params, body }) => service.publishDrafts(org, params.eventId, body.scheduleVersion),
+  );
   route.get(
     versions,
     {

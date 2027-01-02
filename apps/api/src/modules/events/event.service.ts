@@ -1,4 +1,5 @@
 import type {
+  CopyEvent,
   CreateEvent,
   CreateRoom,
   Event,
@@ -7,17 +8,21 @@ import type {
   UpdateEvent,
   UpdateRoom,
 } from '@elswarm/shared';
+import type { JobSender } from '../../jobs/job-sender.ts';
 import { inTransaction } from '../../lib/db.ts';
 import { badRequest, changedByOthers, conflict, notFound } from '../../lib/errors.ts';
 import { isDuplicateKey } from '../../lib/mongo-errors.ts';
 import { readPage } from '../../lib/page.ts';
 import type { OrgContext } from '../../middleware/require-org.ts';
 import * as audit from '../audit/audit.repo.ts';
+import { addSessions } from '../schedule/schedule.service.ts';
 import * as sessions from '../schedule/session.repo.ts';
 import { insertAddress, makeSlug } from './address.ts';
+import { copyEvent as copy } from './copy-event.ts';
 import type { EventDoc, RoomDoc } from './event.models.ts';
 import * as events from './event.repo.ts';
 import { removeEvent, requireRemovable } from './remove-event.ts';
+import { PLANS, planSessions } from './templates.ts';
 
 const toEvent = (doc: EventDoc): Event => ({
   id: doc._id.toString(),
@@ -38,12 +43,40 @@ const toRoom = (doc: RoomDoc): Room => ({
   capacity: doc.capacity,
 });
 
-export async function createEvent(org: OrgContext, input: CreateEvent): Promise<Event> {
+export async function createEvent(
+  org: OrgContext,
+  { template, ...input }: CreateEvent,
+): Promise<Event> {
   return inTransaction(async (session) => {
     const created = await events.insertEvent(org.id, input, session);
-    await audit.record(org, 'event.created', created._id, session);
-    return toEvent(created);
+    const eventId = created._id.toString();
+    await audit.record(org, 'event.created', eventId, session, template && { template });
+    if (!template) return toEvent(created);
+    const roomIds: string[] = [];
+    for (const name of PLANS[template].rooms) {
+      const room = await events.insertRoom(org.id, eventId, { name, capacity: null }, session);
+      roomIds.push(room._id.toString());
+    }
+    const plan = planSessions(template, created, roomIds);
+    if (plan.length > 0) await addSessions(org, eventId, plan, session);
+    return toEvent((await events.findEvent(org.id, eventId, session)) ?? created);
   });
+}
+
+export async function copyEvent(
+  org: OrgContext,
+  eventId: string,
+  input: CopyEvent,
+  jobs: JobSender,
+): Promise<Event> {
+  const copied = await copy(org, eventId, input);
+  const newId = copied._id.toString();
+  await jobs.addOrLater('articles.embed', {
+    organizationId: org.id,
+    eventId: newId,
+    at: Date.now(),
+  });
+  return toEvent(copied);
 }
 
 export async function listEvents(org: OrgContext, query: PageQuery) {

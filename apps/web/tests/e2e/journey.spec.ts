@@ -58,6 +58,40 @@ test('from a new account to a schedule without a double booking', async ({ page 
   expect(problems).toEqual([]);
 });
 
+test('an event begins with a plan, says what is left to do, and is used again next year', async ({
+  page,
+}, info) => {
+  await signUp(page);
+  await page.getByLabel('Name of the organisation').fill('Robotics Club');
+  await page.getByRole('button', { name: 'Create organisation' }).click();
+  await page.getByLabel('Name of the event').fill('Hack 2035');
+  await page.getByLabel('Time zone').fill('Asia/Kolkata');
+  await page.getByLabel('First day').fill('2035-03-01');
+  await page.getByLabel('Last day').fill('2035-03-02');
+  await page.getByRole('radio', { name: /A hackathon/ }).check();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('new-event.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Create event' }).click();
+  await expect(page.getByText('Opening and rules')).toBeVisible();
+  await expect(page.getByText('3 of 9 done')).toBeVisible();
+  await expect(page.getByText('Publish 10 drafts')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('checklist.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Publish: Opening and rules' }).click();
+  await expect(page.getByText('Publish 9 drafts')).toBeVisible();
+  await page.getByRole('button', { name: 'Publish all 9 drafts' }).click();
+  await page.getByRole('button', { name: 'Publish them' }).click();
+  await expect(page.getByText('4 of 9 done')).toBeVisible();
+
+  await page.getByText('Use it again for another event').click();
+  await page.getByLabel('Name of the new event').fill('Hack 2036');
+  await page.getByLabel('Its first day').fill('2036-02-28');
+  await page.getByRole('button', { name: 'Make the new event' }).click();
+  await expect(page.getByRole('heading', { name: 'Hack 2036' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Friday 29 February' })).toBeVisible();
+  await expect(page.getByText('Publish 10 drafts')).toBeVisible();
+});
+
 test('somebody else cannot open my event, and a signed-out visitor is sent to sign in', async ({
   page,
 }) => {

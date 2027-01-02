@@ -1,12 +1,14 @@
 import {
   EventPageSchema,
   EventSchema,
+  PublishedDraftsSchema,
   RoomListSchema,
   RoomSchema,
   ScheduleDiffSchema,
   ScheduleVersionPageSchema,
   SessionPageSchema,
   SessionSchema,
+  type CopyEvent,
   type CreateEvent,
   type CreateRoom,
   type CreateSession,
@@ -60,6 +62,21 @@ export function useCreateEvent(orgId: string) {
   return useMutation({
     mutationFn: (body: CreateEvent) =>
       api.request(`/orgs/${orgId}/events`, {
+        method: 'POST',
+        body,
+        schema: EventSchema,
+        idempotencyKey: crypto.randomUUID(),
+      }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['orgs', orgId, 'events'] }),
+  });
+}
+
+export function useCopyEvent(orgId: string, eventId: string) {
+  const api = useApiClient();
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CopyEvent) =>
+      api.request(`${eventPath(orgId, eventId)}/copy`, {
         method: 'POST',
         body,
         schema: EventSchema,
@@ -129,6 +146,15 @@ export function useScheduleChanges(orgId: string, eventId: string) {
     }),
     removeSession: useMutation({
       mutationFn: (id: string) => remove(`${path}/sessions/${id}`),
+      onSettled,
+    }),
+    publishDrafts: useMutation({
+      mutationFn: (scheduleVersion: number) =>
+        api.request(`${path}/schedule/publish`, {
+          ...post,
+          body: { scheduleVersion },
+          schema: PublishedDraftsSchema,
+        }),
       onSettled,
     }),
     updateEvent: useMutation({

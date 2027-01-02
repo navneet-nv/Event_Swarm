@@ -32,7 +32,12 @@ const eventFields = {
 };
 /** For the public page. Plain text with empty lines between its parts. */
 const about = z.string().trim().max(5000);
-export const CreateEventSchema = z.strictObject(eventFields).refine(endsAfterStart, ORDER);
+/** What a new event can begin with: rooms, and a first schedule of drafts. */
+export const TEMPLATES = ['hackathon', 'conference', 'fest', 'workshop'] as const;
+export type Template = (typeof TEMPLATES)[number];
+export const CreateEventSchema = z
+  .strictObject({ ...eventFields, template: z.enum(TEMPLATES).optional() })
+  .refine(endsAfterStart, ORDER);
 export type CreateEvent = z.infer<typeof CreateEventSchema>;
 export const UpdateEventSchema = z
   .strictObject({ ...eventFields, about, status: z.enum(EVENT_STATUSES) })
@@ -57,6 +62,35 @@ export const EventSchema = z.strictObject({
 });
 export type Event = z.infer<typeof EventSchema>;
 export const EventPageSchema = PaginatedSchema(EventSchema);
+
+/** Everything of an event except for its people, on other days. */
+export const CopyEventSchema = z.strictObject({ name: name(200), firstDay: z.iso.date() });
+export type CopyEvent = z.infer<typeof CopyEventSchema>;
+
+/** What is usually left to do, in this order. */
+export const CHECKS = [
+  'rooms',
+  'sessions',
+  'places',
+  'drafts',
+  'about',
+  'public',
+  'tickets',
+  'helpline',
+  'doors',
+] as const;
+export type Check = (typeof CHECKS)[number];
+export const ChecklistSchema = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      check: z.enum(CHECKS),
+      isDone: z.boolean(),
+      /** How many sessions have no room, or are drafts. */
+      left: z.number().int().min(0),
+    }),
+  ),
+});
+export type Checklist = z.infer<typeof ChecklistSchema>;
 
 // Rooms -------------------------------------------------------------------------------------------
 
@@ -159,3 +193,7 @@ export const RestoreScheduleSchema = z.strictObject({
   /** The version on the screen of the person who restores. */
   scheduleVersion: z.number().int().min(0),
 });
+
+/** All drafts of an event, as somebody saw them in this version of the schedule. */
+export const PublishDraftsSchema = RestoreScheduleSchema;
+export const PublishedDraftsSchema = z.strictObject({ published: z.number().int().min(0) });

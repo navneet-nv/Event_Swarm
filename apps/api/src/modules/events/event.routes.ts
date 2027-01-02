@@ -1,4 +1,6 @@
 import {
+  ChecklistSchema,
+  CopyEventSchema,
   CreateEventSchema,
   CreateRoomSchema,
   EventPageSchema,
@@ -9,13 +11,15 @@ import {
   UpdateEventSchema,
   UpdateRoomSchema,
 } from '@elswarm/shared';
+import type { JobSender } from '../../jobs/job-sender.ts';
 import type { OrgEndpoints } from '../../lib/endpoint.ts';
+import { readChecklist } from './checklist.ts';
 import * as service from './event.service.ts';
 
 const view = 'event:view';
 const edit = 'event:edit';
 
-export function addEventRoutes(route: OrgEndpoints): void {
+export function addEventRoutes(route: OrgEndpoints, jobs: JobSender): void {
   route.get(
     '/events',
     {
@@ -51,6 +55,22 @@ export function addEventRoutes(route: OrgEndpoints): void {
     '/events/:eventId',
     { summary: 'Delete a draft event with everything in it', allow: edit },
     ({ org, params }) => service.deleteEvent(org, params.eventId),
+  );
+  route.post(
+    '/events/:eventId/copy',
+    {
+      summary: 'Make a new event like this one, without its people',
+      allow: edit,
+      body: CopyEventSchema,
+      response: EventSchema,
+      status: 201,
+    },
+    ({ org, params, body }) => service.copyEvent(org, params.eventId, body, jobs),
+  );
+  route.get(
+    '/events/:eventId/checklist',
+    { summary: 'What is usually left to do', allow: edit, response: ChecklistSchema },
+    ({ org, params }) => readChecklist(org, params.eventId),
   );
 
   const rooms = '/events/:eventId/rooms';

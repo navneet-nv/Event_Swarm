@@ -1,4 +1,12 @@
-import { can, fromLocal, isTimezone, localTimezone, timezones } from '@elswarm/shared';
+import {
+  can,
+  fromLocal,
+  isTimezone,
+  localTimezone,
+  TEMPLATES,
+  timezones,
+  type Template,
+} from '@elswarm/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -13,6 +21,13 @@ import { useCreateEvent, useEvents } from './api';
 import { formatDay } from './format';
 
 const ZONES = timezones();
+const PLANS: [Template | '', string, string][] = [
+  ['', 'Nothing yet', 'You add rooms and sessions yourself'],
+  ['hackathon', 'A hackathon', 'Opening, work, mentors, presentations, prizes'],
+  ['conference', 'A conference', 'Two halls with keynotes, talks and workshops'],
+  ['fest', 'A college fest', 'Stage and ground, competitions, shows'],
+  ['workshop', 'A workshop', 'One room, two parts a day'],
+];
 
 const FormSchema = z
   .object({
@@ -20,6 +35,7 @@ const FormSchema = z
     timezone: z.string().refine(isTimezone, 'Choose a time zone from the list'),
     firstDay: z.iso.date('Choose the first day'),
     lastDay: z.iso.date('Choose the last day'),
+    template: z.enum(['', ...TEMPLATES]),
   })
   .refine(({ firstDay, lastDay }) => lastDay >= firstDay, {
     path: ['lastDay'],
@@ -31,17 +47,23 @@ function CreateEventForm({ orgId }: { orgId: string }) {
   const navigate = useNavigate();
   const { register, handleSubmit, formState } = useForm({
     resolver: zodResolver(FormSchema),
-    defaultValues: { name: '', timezone: localTimezone(), firstDay: '', lastDay: '' },
+    defaultValues: {
+      name: '',
+      timezone: localTimezone(),
+      firstDay: '',
+      lastDay: '',
+      template: '' as Template | '',
+    },
   });
   const { errors } = formState;
 
-  const submit = handleSubmit(({ name, timezone, firstDay, lastDay }) => {
+  const submit = handleSubmit(({ name, timezone, firstDay, lastDay, template }) => {
     // The event opens at the first minute of its first day and closes at the last of its last day
     const startsAt = fromLocal(`${firstDay}T00:00`, timezone);
     const endsAt = fromLocal(`${lastDay}T23:59`, timezone);
     if (!startsAt || !endsAt) return;
     create.mutate(
-      { name, timezone, startsAt, endsAt },
+      { name, timezone, startsAt, endsAt, ...(template && { template }) },
       { onSuccess: ({ id }) => void navigate(`/app/orgs/${orgId}/events/${id}`) },
     );
   });
@@ -72,6 +94,32 @@ function CreateEventForm({ orgId }: { orgId: string }) {
         error={errors.lastDay?.message}
         {...register('lastDay')}
       />
+      <fieldset className="sm:col-span-2">
+        <legend className="mb-1.5 text-sm font-medium">What should be in it already?</legend>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {PLANS.map(([value, title, text]) => (
+            <label
+              key={title}
+              className="flex cursor-pointer items-start gap-2 rounded-lg border p-3 has-checked:border-primary has-checked:bg-accent"
+            >
+              <input
+                type="radio"
+                value={value}
+                className="mt-1 accent-primary"
+                {...register('template')}
+              />
+              <span>
+                <span className="block font-medium">{title}</span>
+                <span className="block text-sm text-muted-foreground">{text}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Rooms and sessions come as drafts that only your team can see. Change or delete what does
+          not fit.
+        </p>
+      </fieldset>
       <div className="sm:col-span-2">
         <Button type="submit" disabled={create.isPending}>
           {create.isPending ? 'Creating…' : 'Create event'}

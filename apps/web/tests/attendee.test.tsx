@@ -1,7 +1,7 @@
 import type { Certificate, MyDay, PublicSession, Ticket } from '@elswarm/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_URL, event, org, problem } from './helpers/fixtures';
 import { renderPage } from './helpers/render-page';
@@ -79,6 +79,32 @@ describe('the day of somebody with a ticket', () => {
     await waitFor(() => expect(sent).toHaveLength(3));
     expect(screen.getAllByText(/At the same time/)).toHaveLength(2);
     expect(screen.getByLabelText('Address of my calendar')).toHaveValue(day.calendar);
+  });
+
+  it('counts each click at once, however slow the internet is', async () => {
+    server.use(
+      http.post(`${TICKET}/saved`, async ({ request }) => {
+        const { sessionIds } = (await request.json()) as { sessionIds: string[] };
+        // The first one takes longest, so that it would arrive last
+        await delay(sessionIds.length === 1 ? 300 : 10);
+        sent.push(['saved', sessionIds.length]);
+        day = { ...day, saved: sessionIds };
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderPage(`/ticket/${CODE}`);
+    const first = await screen.findByRole('checkbox', { name: /Opening keynote/ });
+    fireEvent.click(first);
+    expect(first).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose more' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Lunch/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Robot workshop/ }));
+    const ticked = () => screen.getAllByRole('checkbox').filter((box) => (box as HTMLInputElement).checked); // prettier-ignore
+    expect(ticked()).toHaveLength(3);
+    await waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent.map(([, count]) => count)).toEqual([1, 2, 3]);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(ticked()).toHaveLength(3);
   });
 
   it('goes back to what the server knows when a choice was not saved', async () => {

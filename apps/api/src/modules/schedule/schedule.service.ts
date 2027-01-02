@@ -285,6 +285,32 @@ async function takeSteps(
   return done;
 }
 
+/** All of them or none: when two drafts are in one room at the same time, the message says which. */
+export async function publishDrafts(
+  org: OrgContext,
+  eventId: string,
+  scheduleVersion: number,
+): Promise<{ published: number }> {
+  return changeSchedule(
+    org,
+    eventId,
+    async (tx) => {
+      const all = await sessions.listAll(tx.scope, tx.session);
+      const drafts = all.filter(({ status }) => status === 'draft');
+      if (drafts.length === 0) throw conflict('no-drafts', 'There are no drafts to publish.');
+      const done = await takeSteps(
+        drafts.map((before) => ({ before, after: { ...before, status: 'published' as const } })),
+        tx,
+      );
+      for (const { after } of done) {
+        if (after) await audit.record(org, 'session.updated', after._id, tx.session);
+      }
+      return { published: done.length };
+    },
+    { expected: scheduleVersion },
+  );
+}
+
 /** What an approved proposal does. It is one version of the schedule, so one click undoes it. */
 export async function applyChanges(
   org: OrgContext,

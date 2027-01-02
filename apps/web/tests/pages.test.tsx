@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -19,6 +19,7 @@ function serveSchedule({ role = 'owner' as const, sessions = [session()] } = {})
     http.get(EVENT, () => HttpResponse.json(event)),
     http.get(`${EVENT}/rooms`, () => HttpResponse.json({ data: [room] })),
     http.get(`${EVENT}/sessions`, () => page(sessions)),
+    http.get(`${EVENT}/checklist`, () => HttpResponse.json({ items: [] })),
   );
 }
 
@@ -52,7 +53,95 @@ describe('organisations', () => {
   });
 });
 
+describe('a new event', () => {
+  const form = () => {
+    const sent: [string, unknown][] = [];
+    const answer = async ({ request }: { request: Request }) => {
+      sent.push([new URL(request.url).pathname.split('/').at(-1) ?? '', await request.json()]);
+      return HttpResponse.json(event, { status: 201 });
+    };
+    serveSchedule();
+    server.use(
+      http.get(`${ORG}/events`, () => page([])),
+      http.post(`${ORG}/events`, answer),
+      http.post(`${EVENT}/copy`, answer),
+    );
+    return sent;
+  };
+  const day = (name: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(name), { target: { value } });
+
+  it('begins with nothing, or with the plan that was chosen', async () => {
+    const sent = form();
+    const { path } = renderPage(`/app/orgs/${org().id}`);
+    await userEvent.type(await screen.findByLabelText('Name of the event'), 'Hack');
+    await userEvent.clear(screen.getByLabelText('Time zone'));
+    await userEvent.type(screen.getByLabelText('Time zone'), 'Asia/Kolkata');
+    day('First day', '2027-03-01');
+    day('Last day', '2027-03-02');
+    expect(screen.getByRole('radio', { name: /Nothing yet/ })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: /A hackathon/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create event' }));
+    await waitFor(() => expect(path()).toBe(schedulePage));
+    expect(sent).toEqual([
+      ['events', { name: 'Hack', timezone: 'Asia/Kolkata', startsAt: event.startsAt, endsAt: event.endsAt, template: 'hackathon' }],
+    ]); // prettier-ignore
+  });
+
+  it('can be made from an old one', async () => {
+    const sent = form();
+    renderPage(schedulePage);
+    await userEvent.click(await screen.findByText('Use it again for another event'));
+    const make = screen.getByRole('button', { name: 'Make the new event' });
+    expect(make).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Name of the new event'), 'Next year');
+    day('Its first day', '2028-03-01');
+    await userEvent.click(make);
+    await waitFor(() =>
+      expect(sent).toEqual([['copy', { name: 'Next year', firstDay: '2028-03-01' }]]),
+    );
+  });
+
+  it('says what is left to do, and nothing when all is done', async () => {
+    serveSchedule();
+    const items = (isDone: boolean) => [
+      { check: 'rooms', isDone: true, left: 0 },
+      { check: 'places', isDone, left: isDone ? 0 : 3 },
+      { check: 'tickets', isDone, left: 0 },
+    ];
+    let isDone = false;
+    server.use(http.get(`${EVENT}/checklist`, () => HttpResponse.json({ items: items(isDone) })));
+    renderPage(schedulePage);
+    expect(await screen.findByText('1 of 3 done')).toBeVisible();
+    expect(screen.getByText('Give 3 sessions a room')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open the registration' })).toHaveAttribute('href', `${schedulePage}/tickets`); // prettier-ignore
+    cleanup();
+    isDone = true;
+    renderPage(schedulePage);
+    await screen.findByText('Opening keynote');
+    expect(screen.queryByText(/What is left to do/)).toBeNull();
+  });
+});
+
 describe('the schedule', () => {
+  it('publishes all drafts of the version that was shown, and says why when it cannot', async () => {
+    const draft = (letter: string) => session({ id: letter.repeat(24), status: 'draft', title: letter }); // prettier-ignore
+    serveSchedule({ sessions: [session(), draft('a'), draft('b')] });
+    let sent: unknown;
+    server.use(
+      http.post(`${EVENT}/schedule/publish`, async ({ request }) => {
+        sent = await request.json();
+        return refuse(409, 'Hall A is taken at that time by “a”.');
+      }),
+    );
+    renderPage(schedulePage);
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish all 2 drafts' }));
+    expect(sent).toBeUndefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Publish them' }));
+    expect(await screen.findByText(/^None was published\. Hall A is taken/)).toBeVisible();
+    expect(sent).toEqual({ scheduleVersion: event.scheduleVersion });
+  });
+
   it('shows times of the event, not of this computer, under the right day', async () => {
     // 20:00 UTC is already the next day in India
     const late = session({

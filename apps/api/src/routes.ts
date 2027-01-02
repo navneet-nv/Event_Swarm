@@ -64,7 +64,7 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addOwnOrganizationRoutes(org);
   addMemberRoutes(org);
   addPersonRoutes(org);
-  addEventRoutes(org);
+  addEventRoutes(org, jobs);
   addScheduleRoutes(org);
   addProposalRoutes(org, jobs, connected);
   addMessageRoutes(org, connected);

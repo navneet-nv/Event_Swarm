@@ -195,6 +195,8 @@ const inside = routesOf(app)
 const OTHERWISE: Record<string, number> = {
   // Somebody has paid for this event, so it has to stay (tests/delete-event.test.ts)
   'delete /events/:eventId': 409,
+  // The requests before this one have changed the schedule (tests/new-event.test.ts)
+  'post /events/:eventId/schedule/publish': 409,
   'post /proposals/:proposalId/practice': 400, // It is for calls, and this proposal is about the schedule
   'post /registrations/:registrationId/send': 503, // No email service is connected
   // Nobody has handed in or judged anything

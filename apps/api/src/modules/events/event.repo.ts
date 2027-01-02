@@ -5,7 +5,7 @@ import { EventModel, RoomModel, type EventDoc, type RoomDoc } from './event.mode
 
 export async function insertEvent(
   organizationId: string,
-  input: CreateEvent,
+  input: Omit<CreateEvent, 'template'> & { about?: string },
   session: ClientSession,
 ): Promise<EventDoc> {
   const [created] = await EventModel.create([{ ...input, organizationId }], { session });

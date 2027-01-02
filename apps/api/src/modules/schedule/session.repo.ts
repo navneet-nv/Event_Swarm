@@ -184,8 +184,11 @@ export async function revisionsAfter(
 }
 
 /** Every session of an event. An import compares its rows with them. */
-export async function listAll({ organizationId, eventId }: Scope): Promise<SessionDoc[]> {
-  return SessionModel.find({ organizationId, eventId }).lean<SessionDoc[]>();
+export async function listAll(
+  { organizationId, eventId }: Scope,
+  session: ClientSession | null = null,
+): Promise<SessionDoc[]> {
+  return SessionModel.find({ organizationId, eventId }).session(session).lean<SessionDoc[]>();
 }
 
 /** Which of these people are in a session, as IDs. */

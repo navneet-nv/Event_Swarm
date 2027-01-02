@@ -1,6 +1,6 @@
 import { MyDaySchema, type MyDay as Day, type PublicSession } from '@elswarm/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -25,11 +25,10 @@ function useMyDay(code: string) {
       refetchInterval: 60_000,
     }),
     choose: useMutation({
+      mutationKey: [...queryKey, 'saved'],
+      // One after the other, so that the last click is also the last that arrives
+      scope: { id: `saved ${code}` },
       mutationFn: (sessionIds: string[]) => post('/saved', { sessionIds }),
-      onMutate: async (saved) => {
-        await cache.cancelQueries({ queryKey });
-        cache.setQueryData(queryKey, (now: Day | undefined) => now && { ...now, saved });
-      },
       onError: (error) => toast.error(error.message),
       onSettled: () => cache.invalidateQueries({ queryKey }),
     }),
@@ -52,13 +51,24 @@ const clashesOf = (session: PublicSession, chosen: PublicSession[]) =>
 
 type ScheduleProps = { day: Day; timezone: string; choose: Actions['choose'] };
 function MySchedule({ day, timezone, choose }: ScheduleProps) {
-  const { sessions, saved, calendar } = day;
+  const { sessions, calendar } = day;
   const [isOpen, setOpen] = useState(false);
+  // What was clicked counts at once. Afterwards it is what the server has kept.
+  const [clicked, setClicked] = useState<string[] | null>(null);
+  const saved = clicked ?? day.saved;
+  const last = useRef<string[] | null>(null);
   const chosen = sessions.filter(({ id }) => saved.includes(id));
   const shown = isOpen || chosen.length === 0 ? sessions : chosen;
   const days = Map.groupBy(shown, ({ startsAt }) => formatDay(startsAt, timezone));
-  const toggle = (id: string) =>
-    choose.mutate(saved.includes(id) ? saved.filter((one) => one !== id) : [...saved, id]);
+  const toggle = (id: string) => {
+    const next = saved.includes(id) ? saved.filter((one) => one !== id) : [...saved, id];
+    setClicked(next);
+    last.current = next;
+    void choose
+      .mutateAsync(next)
+      .catch(() => undefined) // onError has said it already
+      .finally(() => last.current === next && setClicked(null));
+  };
   return (
     <section aria-labelledby="my-schedule" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">

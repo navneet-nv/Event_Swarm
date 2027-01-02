@@ -10,6 +10,8 @@ import { useOrganization } from '@/features/organizations/api';
 import { PART_NAMES } from '@/features/people/PeoplePicker';
 import { AboutForm } from './AboutForm';
 import { AddRoomForm } from './AddRoomForm';
+import { Checklist } from './Checklist';
+import { CopyEventForm } from './CopyEventForm';
 import { useRemoveEvent, useSchedule, useScheduleChanges } from './api';
 import { byDay, formatTime } from './format';
 import { SessionForm } from './SessionForm';
@@ -123,6 +125,37 @@ function SessionRow({ orgId, event, session, rooms, changes }: RowProps) {
   );
 }
 
+type DraftsProps = { event: Event; sessions: Session[]; changes: Changes };
+/** For a plan that was imported, copied or made from a template. One draft has its own button. */
+function PublishDrafts({ event, sessions, changes }: DraftsProps) {
+  const count = sessions.filter(({ status }) => status === 'draft').length;
+  const { mutate, isPending, error } = changes.publishDrafts;
+  if (count < 2) return null;
+  return (
+    <div className="space-y-2">
+      <ConfirmButton
+        variant="outline"
+        disabled={isPending}
+        question={`Publish all ${count} drafts?`}
+        consequence={
+          event.status === 'published'
+            ? 'Everybody with the link to the event sees them at once. One click in the history takes it back.'
+            : 'They count as fixed from then on. Visitors see them when the event is public. One click in the history takes it back.'
+        }
+        action="Publish them"
+        onConfirm={() => mutate(event.scheduleVersion)}
+      >
+        Publish all {count} drafts
+      </ConfirmButton>
+      {error && (
+        <p role="alert" className="text-destructive">
+          None was published. {error.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
 const STATUS_TEXT: Record<Event['status'], string> = {
   draft: 'A draft. Only your organisation can see it.',
   published:
@@ -149,6 +182,7 @@ function EventStatus({ orgId, event, changes }: { orgId: string; event: Event; c
         </p>
       )}
       <AboutForm key={event.version} event={event} changes={changes} />
+      <CopyEventForm orgId={orgId} event={event} />
       <div className="flex flex-wrap gap-2">
         {event.status !== 'published' && (
           <ConfirmButton
@@ -207,6 +241,8 @@ export function SchedulePage() {
             <p className="text-muted-foreground">All times are in {event.timezone}.</p>
           </div>
 
+          {mayEdit && event.status !== 'archived' && <Checklist orgId={orgId} eventId={eventId} />}
+          {mayEdit && <PublishDrafts event={event} sessions={sessions} changes={changes} />}
           {sessions.length === 0 && <p>No sessions yet.</p>}
           {byDay(sessions, event.timezone).map(([day, list]) => (
             <section key={day} aria-label={day} className="space-y-2">

@@ -93,6 +93,9 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
 **Running an event**
 
 - Organisations with six roles, invitations, and events in their own time zone
+- A new event can begin with the plan of a hackathon, a conference, a college fest or a workshop, or as a copy of last
+  year’s without its people
+- A list of what is left to do, which looks at what is there instead of being ticked off
 - A schedule in which no room and no speaker is ever booked twice, not even when two people save at the same moment
 - A history of the schedule: compare any version, and go back to it
 - Import of people and schedules from CSV or Excel, with a check of every row before anything is saved, and an undo
