@@ -14,6 +14,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { z } from 'zod';
 import type { ApiClient } from '@/lib/api-client';
 import { useApiClient } from '@/lib/api-client-context';
+import { FROM_OTHERS } from '@/lib/from-others';
 
 const pathOf = (orgId: string, eventId: string) => `/orgs/${orgId}/events/${eventId}`;
 const keyOf = (orgId: string, eventId: string) => ['orgs', orgId, 'tickets', eventId];
@@ -29,6 +30,7 @@ export function useTicketTypes(orgId: string, eventId: string) {
           signal,
         })
       ).data,
+    ...FROM_OTHERS,
   });
 }
 
@@ -121,6 +123,7 @@ export function useRegistrations(orgId: string, eventId: string, filter: Filter)
       readPage(api, pathOf(orgId, eventId), filter, pageParam, 50, signal),
     initialPageParam: null as string | null,
     getNextPageParam: ({ nextCursor }) => nextCursor,
+    ...FROM_OTHERS,
   });
 }
 /** The people with a ticket, for a message to all of them. */

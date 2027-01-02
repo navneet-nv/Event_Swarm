@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { useSchedule } from '@/features/events/api';
 import { useOrganization } from '@/features/organizations/api';
 import { useApiClient } from '@/lib/api-client-context';
+import { FROM_OTHERS } from '@/lib/from-others';
 
 type Ids = { orgId: string; eventId: string };
 const keyOf = ({ orgId, eventId }: Ids) => ['orgs', orgId, 'talks', eventId];
@@ -38,6 +39,7 @@ function useTalks(ids: Ids) {
     },
     initialPageParam: null as string | null,
     getNextPageParam: ({ nextCursor }) => nextCursor,
+    ...FROM_OTHERS,
   });
 }
 function useTalk(ids: Ids, id: string) {
@@ -54,6 +56,7 @@ function useNumbers(ids: Ids) {
     queryKey: [...keyOf(ids), 'numbers'],
     queryFn: ({ signal }) =>
       api.request(`${pathOf(ids)}/talk-numbers`, { schema: TalkNumbersSchema, signal }),
+    ...FROM_OTHERS,
   });
 }
 

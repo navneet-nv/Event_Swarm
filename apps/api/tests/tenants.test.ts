@@ -5,6 +5,7 @@ import {
   type CreatedAccessKey,
   type CreatedDoor,
   type CreatedFile,
+  type CreatedJudge,
   type FailedJob,
   type Import,
   type Issue,
@@ -139,6 +140,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
     touchedAt: new Date(),
   });
   const issue = await world.make<Issue>(`${world.base}/issues`, { title: 'No light' });
+  const judge = await world.make<CreatedJudge>(`${world.base}/judges`, { name: 'Ravi' });
   const door = await world.make<CreatedDoor>(`${world.base}/doors`, { name: 'Main gate' });
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
   const [failedJob] = (failed.body as { data: FailedJob[] }).data;
@@ -171,6 +173,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       ticketTypeId: unused.id,
       registrationId: registration.id,
       doorId: door.id,
+      judgeId: judge.id,
       issueId: issue.id,
       conversationId: talk.conversationId.toString(),
     },
@@ -192,6 +195,10 @@ const inside = routesOf(app)
 const OTHERWISE: Record<string, number> = {
   'post /proposals/:proposalId/practice': 400, // It is for calls, and this proposal is about the schedule
   'post /registrations/:registrationId/send': 503, // No email service is connected
+  // Nobody has handed in or judged anything
+  'post /events/:eventId/contest/assign': 400,
+  'post /events/:eventId/contest/confirm': 400,
+  'post /events/:eventId/contest/publish': 409,
 };
 
 /** Parameters that are not IDs, so there is nothing of somebody else to name. */
@@ -313,6 +320,14 @@ describe('members', () => {
       'post /public/tickets/:code/cancel',
       'get /public/door',
       'post /public/door/scans',
+      'get /public/events/:slug/results',
+      'get /public/tickets/:code/team',
+      'post /public/tickets/:code/team',
+      'post /public/tickets/:code/team/join',
+      'post /public/tickets/:code/team/leave',
+      'post /public/tickets/:code/team/project',
+      'get /public/judge',
+      'post /public/judge/teams/:teamId/score',
       'get /public/events/:slug/runs',
       'post /public/events/:slug/runs',
       'get /public/events/:slug/runs/:runId',

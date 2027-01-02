@@ -145,6 +145,14 @@ export async function find(
     .session(session)
     .lean<RegistrationDoc>();
 }
+export async function findManyById(
+  organizationId: string,
+  ids: string[],
+): Promise<RegistrationDoc[]> {
+  if (ids.length === 0) return [];
+  const _id = mongoose.trusted({ $in: ids });
+  return RegistrationModel.find({ organizationId, _id }).lean<RegistrationDoc[]>();
+}
 /** The only way in without an organisation: whoever has the code. */
 export async function findByCode(
   code: string,

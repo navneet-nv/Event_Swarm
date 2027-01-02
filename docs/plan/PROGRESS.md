@@ -50,7 +50,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [ ] S4-T07 · Email that arrives. Sending with Resend instead of SES, one click to leave, news about bounces and complaints, and a stop when more than 4% fail. **Open:** a real account with a domain (SPF, DKIM, DMARC), invitations by email, a second approval for large lists, emails with pictures
 - [ ] S4-T08 · WhatsApp
 - [ ] S4-T09 · Social publishing
-- [ ] S4-T10 · Hackathon: teams, projects, judging
+- [x] S4-T10 · Hackathon: teams, projects, judging · done. Projects are shared out by a small algorithm of our own instead of OR-Tools. **Open:** a board for people who look for a team, files with a project, a summary by the AI for judges
 - [ ] S4-T11 · Sponsors, vendors and spending
 - [ ] S4-T12 · The event day. The board and reporting problems work. **Open:** shifts of volunteers, a page for each speaker, the emergency message, a summary of the day, a rehearsal with real people
 - [ ] S4-T13 · The attendee’s side. Visitors can ask the helpline. **Open:** everything that belongs to a ticket

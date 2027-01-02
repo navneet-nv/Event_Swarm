@@ -14,6 +14,7 @@ import {
   RadioIcon,
   ScanLineIcon,
   TicketIcon,
+  TrophyIcon,
   UploadIcon,
   UserCogIcon,
   UsersIcon,
@@ -59,6 +60,7 @@ const EVENT: Group[] = [
     items: [
       { text: 'Tickets', to: '/tickets', icon: TicketIcon, allow: 'event:edit' },
       { text: 'Check-in', to: '/check-in', icon: ScanLineIcon, allow: 'people:check-in' },
+      { text: 'Contest', to: '/contest', icon: TrophyIcon, allow: 'event:edit' },
       { text: 'Helpline', to: '/helpline', icon: LifeBuoyIcon, allow: 'event:edit' },
       { text: 'Talks', to: '/talks', icon: MessagesSquareIcon, allow: 'event:edit' },
     ],

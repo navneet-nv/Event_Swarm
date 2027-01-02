@@ -11,6 +11,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { useApiClient } from '@/lib/api-client-context';
+import { FROM_OTHERS } from '@/lib/from-others';
 
 const pathOf = (orgId: string, eventId: string) => `/orgs/${orgId}/events/${eventId}`;
 const keyOf = (orgId: string, eventId: string, what: string) => ['orgs', orgId, what, eventId];
@@ -64,6 +65,7 @@ export function useOpenQuestions(orgId: string, eventId: string) {
           signal,
         })
       ).data,
+    ...FROM_OTHERS,
   });
 }
 

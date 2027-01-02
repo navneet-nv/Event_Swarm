@@ -568,6 +568,70 @@ test('on the day of the event, a report shows up on the board and somebody takes
   await expect(page.getByText(/Done by asha/)).toBeVisible();
 });
 
+test('a team hands in its project, and a judge scores it on the phone', async ({
+  browser,
+  page,
+}, info) => {
+  await makeEvent(page);
+  await goTo(page, 'Contest');
+  await page.getByLabel(/^People with a ticket can make teams/).check();
+  await page.getByRole('button', { name: 'Begin with four common ones' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await goTo(page, 'Tickets');
+  await page.getByLabel('Name of the ticket').fill('Hacker');
+  await page.getByRole('button', { name: 'Add ticket' }).click();
+  await page.getByLabel('Name of the guest').fill('Ben Thomas');
+  const added = page.waitForResponse(
+    (res) => res.url().endsWith('/registrations') && res.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Give a ticket' }).click();
+  const { code } = (await (await added).json()) as { code: string };
+
+  const others = await browser.newContext();
+  const hacker = await others.newPage();
+  await hacker.goto(`/ticket/${code}`);
+  await hacker.getByLabel('Make a team').fill('Robots');
+  await hacker.getByRole('button', { name: 'Make it' }).click();
+  await hacker.getByLabel('Title of your project').fill('Robot arm');
+  await hacker.getByLabel('What it does, and for whom').fill('It waves at people.');
+  await hacker.getByLabel(/^Link to the code/).fill('https://example.test/robot');
+  await expectNoAccessibilityProblems(hacker);
+  await hacker.getByRole('button', { name: 'Hand in' }).click();
+  await expect(hacker.getByText(/^Handed in at/)).toBeVisible();
+  await hacker.screenshot({ path: info.outputPath('team.png'), fullPage: true });
+
+  await goTo(page, 'Contest');
+  await expect(page.getByText('Robot arm')).toBeVisible();
+  await page.getByLabel('Name of the judge').fill('Ravi');
+  await page.getByRole('button', { name: 'Add judge' }).click();
+  const link = await page.getByLabel('Link for Ravi', { exact: true }).inputValue();
+  await page.getByRole('button', { name: 'Share the projects out' }).click();
+  await expect(page.getByText('1 projects for 1 judges: each has 1.')).toBeVisible();
+
+  const judge = await others.newPage();
+  await judge.goto(link);
+  await judge.getByRole('button', { name: 'Score: Robot arm' }).click();
+  for (const name of ['Idea: 9', 'Use: 7', 'Work: 8', 'Presentation: 10']) {
+    await judge.getByRole('radio', { name }).check({ force: true });
+  }
+  await expectNoAccessibilityProblems(judge);
+  await judge.screenshot({ path: info.outputPath('judge.png'), fullPage: true });
+  await judge.getByRole('button', { name: 'Save my score' }).click();
+  await expect(judge.getByText(/^You have scored everything/)).toBeVisible();
+  await others.close();
+
+  await page.reload();
+  const results = page.getByRole('table', { name: 'Results' });
+  await expect(results.getByText('82.0')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm the results' }).click();
+  await page.getByRole('button', { name: 'Yes, they are right' }).click();
+  await expect(page.getByText(/has confirmed\. One more person has to\./)).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('contest.png'), fullPage: true });
+});
+
 test('a visitor finds the schedule on the public page, without an account', async ({
   page,
   browser,

@@ -145,6 +145,27 @@ const RULES: Record<string, Record<string, unknown>> = {
     doorId: { $type: 'objectId' },
     result: { $in: [...SCAN_RESULTS] },
   },
+  Contest: {
+    $and: [
+      { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
+      // Two different people, so an array without doubles
+      {
+        $expr: { $eq: [{ $size: '$confirmedBy' }, { $size: { $setUnion: ['$confirmedBy', []] } }] },
+      },
+    ],
+  },
+  Team: { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
+  Judge: {
+    organizationId: { $type: 'objectId' },
+    eventId: { $type: 'objectId' },
+    // A hash, never the key itself
+    keyHash: { $regex: '^[0-9a-f]{64}$' },
+  },
+  Score: {
+    organizationId: { $type: 'objectId' },
+    judgeId: { $type: 'objectId' },
+    teamId: { $type: 'objectId' },
+  },
   Issue: { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
   SeenProblem: { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
   Suppression: { organizationId: { $type: 'objectId' }, address: { $type: 'string' } },

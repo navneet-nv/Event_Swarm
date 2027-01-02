@@ -3,6 +3,7 @@ export * from './schemas/access-key.ts';
 export * from './schemas/agent.ts';
 export * from './schemas/api.ts';
 export * from './schemas/call.ts';
+export * from './schemas/contest.ts';
 export * from './schemas/door.ts';
 export * from './schemas/event.ts';
 export * from './schemas/file.ts';

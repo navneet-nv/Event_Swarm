@@ -23,6 +23,12 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        path: '/judge',
+        lazy: async () => ({
+          Component: (await import('@/features/contest/JudgePage')).JudgePage,
+        }),
+      },
+      {
         path: '/ticket/:code',
         lazy: async () => ({
           Component: (await import('@/features/public/TicketPage')).TicketPage,
@@ -158,6 +164,12 @@ export const routes: RouteObject[] = [
                         path: '/app/orgs/:orgId/events/:eventId/live',
                         lazy: async () => ({
                           Component: (await import('@/features/live/LivePage')).LivePage,
+                        }),
+                      },
+                      {
+                        path: '/app/orgs/:orgId/events/:eventId/contest',
+                        lazy: async () => ({
+                          Component: (await import('@/features/contest/ContestPage')).ContestPage,
                         }),
                       },
                       {

@@ -5,6 +5,7 @@ import { ConfirmButton } from '@/components/ConfirmButton';
 import { QrCode } from '@/components/QrCode';
 import { QueryState } from '@/components/QueryState';
 import { Button } from '@/components/ui/button';
+import { MyTeam } from '@/features/contest/MyTeam';
 import { formatDay, formatTime } from '@/features/events/format';
 import { useApiClient } from '@/lib/api-client-context';
 import { Pay } from './Pay';
@@ -133,6 +134,7 @@ function TicketView({ code }: { code: string }) {
               </p>
             </header>
             <Content ticket={data} act={act} />
+            {data.status === 'confirmed' && <MyTeam code={code} timezone={timezone} />}
             {act.error && (
               <p role="alert" className="text-destructive">
                 {act.error.message}

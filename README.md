@@ -66,6 +66,14 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
 
 ![A phone for the main gate is added by scanning a code](docs/images/check-in.png)
 
+**Hackathons and contests**
+
+- Teams form with their ticket and a code of six letters, and hand in until a deadline by our clock
+- Judges get a link and no account. What they choose stays on the phone until it is saved
+- Projects are shared out so that nobody judges a team they know, and nobody has more than one project more than another
+- Strict and generous judges are evened out, with the plain average beside it and an explanation in words
+- Two people lock the results. A score after that is refused, and written down
+
 **The day of the event**
 
 - A board with what is on, what is next and who is here, large enough to read from across the hall
