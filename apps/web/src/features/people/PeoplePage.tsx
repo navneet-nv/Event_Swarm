@@ -126,12 +126,9 @@ export function PeoplePage() {
   const organization = useOrganization(orgId);
   return (
     <QueryState query={organization}>
-      {({ name, role }) => (
+      {({ role }) => (
         <div className="space-y-8">
           <div>
-            <Link to={`/app/orgs/${orgId}`} className="text-sm text-muted-foreground underline">
-              {name}
-            </Link>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className="display text-3xl">People</h1>
               {can(role, 'event:edit') && (

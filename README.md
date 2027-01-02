@@ -64,6 +64,8 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
   same ticket, a supervisor sees it
 - A lost phone is locked out with one click. It has names and hashes, no addresses and no codes
 
+![A phone for the main gate is added by scanning a code](docs/images/check-in.png)
+
 **Running an event**
 
 - Organisations with six roles, invitations, and events in their own time zone

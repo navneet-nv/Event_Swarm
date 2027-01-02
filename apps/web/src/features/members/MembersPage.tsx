@@ -1,5 +1,5 @@
 import { can, mayGrant, type Invitation, type Member, type Role } from '@elswarm/shared';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { QueryState } from '@/components/QueryState';
@@ -140,12 +140,9 @@ export function MembersPage() {
   const organization = useOrganization(orgId);
   return (
     <QueryState query={organization}>
-      {({ name, role }) => (
+      {({ role }) => (
         <div className="space-y-8">
           <div>
-            <Link to={`/app/orgs/${orgId}`} className="text-sm text-muted-foreground underline">
-              {name}
-            </Link>
             <h1 className="display text-3xl">Members</h1>
           </div>
           {can(role, 'members:manage') ? (

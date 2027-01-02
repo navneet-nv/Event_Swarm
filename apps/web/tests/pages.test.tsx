@@ -126,10 +126,18 @@ describe('the schedule', () => {
 
   it('gives a viewer nothing to change', async () => {
     serveSchedule();
-    server.use(http.get(ORG, () => HttpResponse.json(org({ role: 'viewer' }))));
+    let wasAsked = false;
+    server.use(
+      http.get(ORG, () => {
+        wasAsked = true;
+        return HttpResponse.json(org({ role: 'viewer' }));
+      }),
+    );
     renderPage(schedulePage);
     await screen.findByText('Opening keynote');
-    await screen.findByText('Robotics Club');
+    // The role is known by now, so a button would be there
+    await waitFor(() => expect(wasAsked).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.queryByRole('button')).toBeNull();
   });
 });

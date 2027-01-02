@@ -10,7 +10,7 @@ import {
 } from '@elswarm/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { ConfirmButton } from '@/components/ConfirmButton';
@@ -163,12 +163,6 @@ export function CheckInPage() {
       {({ event }) => (
         <div className="space-y-8">
           <div>
-            <Link
-              to={`/app/orgs/${orgId}/events/${eventId}`}
-              className="text-sm text-muted-foreground underline"
-            >
-              {event.name}
-            </Link>
             <h1 className="display text-3xl">Check-in</h1>
             <p className="text-muted-foreground">
               Any phone can scan tickets. It goes on without internet and tells us everything later.

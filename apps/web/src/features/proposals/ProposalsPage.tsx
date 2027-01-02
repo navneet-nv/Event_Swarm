@@ -1,6 +1,6 @@
 import { can, type Role } from '@elswarm/shared';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { QueryState } from '@/components/QueryState';
 import { Button } from '@/components/ui/button';
 import { useOrganization } from '@/features/organizations/api';
@@ -60,12 +60,9 @@ export function ProposalsPage() {
   const organization = useOrganization(orgId);
   return (
     <QueryState query={organization}>
-      {({ name, role }) => (
+      {({ role }) => (
         <div className="space-y-6">
           <div>
-            <Link to={`/app/orgs/${orgId}`} className="text-sm text-muted-foreground underline">
-              {name}
-            </Link>
             <h1 className="display text-3xl">Approvals</h1>
             <p className="text-muted-foreground">
               Nothing that the assistant suggests happens before somebody says yes here.

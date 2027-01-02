@@ -7,7 +7,7 @@ import {
   type Session,
 } from '@elswarm/shared';
 import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { QueryState } from '@/components/QueryState';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
@@ -126,12 +126,6 @@ export function MessagesPage() {
       {({ event, sessions }) => (
         <div className="space-y-10">
           <div>
-            <Link
-              to={`/app/orgs/${orgId}/events/${eventId}`}
-              className="text-sm text-muted-foreground underline"
-            >
-              {event.name}
-            </Link>
             <h1 className="display text-3xl">Messages</h1>
             <p className="text-muted-foreground">
               Emails to the people of this event. Each one shows who gets it and how it will look,

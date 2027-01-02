@@ -329,12 +329,6 @@ export function HelplinePage() {
       {({ event }) => (
         <div className="space-y-10">
           <div>
-            <Link
-              to={`/app/orgs/${orgId}/events/${eventId}`}
-              className="text-sm text-muted-foreground underline"
-            >
-              {event.name}
-            </Link>
             <h1 className="display text-3xl">Helpline</h1>
             <p className="text-muted-foreground">
               Answers visitors on the public page, in writing and aloud, day and night. It reads

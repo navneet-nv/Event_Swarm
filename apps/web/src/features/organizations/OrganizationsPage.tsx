@@ -45,7 +45,7 @@ function CreateOrganizationForm() {
 export function OrganizationsPage() {
   const organizations = useOrganizations();
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-3xl space-y-8">
       <h1 className="display text-3xl">Your organisations</h1>
       <QueryState query={organizations}>
         {(list) =>

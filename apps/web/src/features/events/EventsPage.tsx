@@ -95,34 +95,9 @@ export function EventsPage() {
       {({ name, role }) => (
         <div className="space-y-8">
           <div>
-            <Link to="/app" className="text-sm text-muted-foreground underline">
-              All organisations
-            </Link>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className="display text-3xl">{name}</h1>
-              <div className="flex flex-wrap gap-2">
-                {can(role, 'event:edit') && (
-                  <Button asChild variant="outline" size="sm">
-                    <Link to={`/app/orgs/${orgId}/people`}>People</Link>
-                  </Button>
-                )}
-                {can(role, 'members:manage') && (
-                  <Button asChild variant="outline" size="sm">
-                    <Link to={`/app/orgs/${orgId}/members`}>Members</Link>
-                  </Button>
-                )}
-                {can(role, 'agents:ask') && (
-                  <Button asChild variant="outline" size="sm">
-                    <Link to={`/app/orgs/${orgId}/actions`}>Actions</Link>
-                  </Button>
-                )}
-                {can(role, 'agents:ask') && (
-                  <Button asChild variant="outline" size="sm">
-                    <Link to={`/app/orgs/${orgId}/proposals`}>Approvals</Link>
-                  </Button>
-                )}
-                <LeaveButton orgId={orgId} name={name} />
-              </div>
+              <LeaveButton orgId={orgId} name={name} />
             </div>
           </div>
           <QueryState query={events}>

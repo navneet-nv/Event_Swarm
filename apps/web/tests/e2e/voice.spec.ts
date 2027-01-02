@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { addSpeaker, expectNoAccessibilityProblems, makeEvent } from './helpers';
+import { addSpeaker, expectNoAccessibilityProblems, goTo, makeEvent } from './helpers';
 
 const RATE = 48_000;
 /** What the browser takes for the microphone: silence, a tone that counts as speech, and silence. */
@@ -52,7 +52,7 @@ test('a talk: speak, be understood, see the change, and hear the answer', async 
     if (message.type() === 'error') problems.push(message.text());
   });
   await makeEvent(page);
-  await page.getByRole('link', { name: 'Assistant' }).click();
+  await goTo(page, 'Assistant');
   await page.getByRole('button', { name: 'Talk' }).click();
   const status = page.getByRole('region', { name: 'Talk to the assistant' }).getByRole('status');
   await expect(status).toHaveText('Listening. Just speak.');
@@ -77,7 +77,7 @@ test('a talk: speak, be understood, see the change, and hear the answer', async 
 test('a call is practised in the browser before anybody is called', async ({ page }, info) => {
   await makeEvent(page);
   await addSpeaker(page, { name: 'Maya Patel', phone: '+91 98765 43210' });
-  await page.getByRole('link', { name: 'Calls' }).click();
+  await goTo(page, 'Calls');
   await page.getByLabel('09:00 Opening keynote (1)').check();
   await page.getByLabel('What should they know?').fill('We start later.');
   await page.getByRole('button', { name: 'Look at it before anybody is called' }).click();

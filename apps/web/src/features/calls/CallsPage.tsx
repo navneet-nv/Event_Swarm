@@ -7,7 +7,7 @@ import {
   type VoiceLanguage,
 } from '@elswarm/shared';
 import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { QueryState } from '@/components/QueryState';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
@@ -111,12 +111,6 @@ export function CallsPage() {
       {({ event, sessions }) => (
         <div className="space-y-10">
           <div>
-            <Link
-              to={`/app/orgs/${orgId}/events/${eventId}`}
-              className="text-sm text-muted-foreground underline"
-            >
-              {event.name}
-            </Link>
             <h1 className="display text-3xl">Calls</h1>
             <p className="text-muted-foreground">
               An AI voice calls people, tells them what you wrote, asks your question and writes

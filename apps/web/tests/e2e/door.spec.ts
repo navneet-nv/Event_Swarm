@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
 import encodeQR from 'qr';
-import { expectNoAccessibilityProblems, makeEvent } from './helpers';
+import { expectNoAccessibilityProblems, goTo, makeEvent } from './helpers';
 
 const [WIDTH, HEIGHT, SQUARE] = [640, 480, 8];
 
@@ -36,7 +36,7 @@ test('a phone without an account scans tickets, also without internet', async ({
   // Two browsers, a film and the patience of a phone that looks every few seconds
   test.slow();
   await makeEvent(page);
-  await page.getByRole('link', { name: 'Tickets' }).click();
+  await goTo(page, 'Tickets');
   await page.getByLabel('Name of the ticket').fill('Visitor');
   await page.getByRole('button', { name: 'Add ticket' }).click();
   for (const name of ['Ben Thomas', 'Asha Verma']) {

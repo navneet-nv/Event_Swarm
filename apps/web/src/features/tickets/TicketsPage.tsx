@@ -1,5 +1,5 @@
 import { can } from '@elswarm/shared';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { QueryState } from '@/components/QueryState';
 import { useSchedule } from '@/features/events/api';
 import { useMessageStatus } from '@/features/messages/api';
@@ -20,12 +20,6 @@ export function TicketsPage() {
       {({ event }) => (
         <div className="space-y-10">
           <div>
-            <Link
-              to={`/app/orgs/${orgId}/events/${eventId}`}
-              className="text-sm text-muted-foreground underline"
-            >
-              {event.name}
-            </Link>
             <h1 className="display text-3xl">Tickets</h1>
             <p className="text-muted-foreground">
               People register on the public page and get a ticket with a QR code.

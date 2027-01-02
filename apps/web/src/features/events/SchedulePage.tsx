@@ -1,6 +1,6 @@
 import { can, type Event, type Room, type Session } from '@elswarm/shared';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { QueryState } from '@/components/QueryState';
@@ -197,52 +197,13 @@ export function SchedulePage() {
   const schedule = useSchedule(orgId, eventId);
   const changes = useScheduleChanges(orgId, eventId);
   const mayEdit = !!organization.data && can(organization.data.role, 'event:edit');
-  const mayCheckIn = !!organization.data && can(organization.data.role, 'people:check-in');
 
   return (
     <QueryState query={schedule}>
       {({ event, rooms, sessions }) => (
         <div className="space-y-8">
           <div>
-            <Link to={`/app/orgs/${orgId}`} className="text-sm text-muted-foreground underline">
-              {organization.data?.name ?? 'All events'}
-            </Link>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h1 className="display text-3xl">{event.name}</h1>
-              {!mayEdit && mayCheckIn && (
-                <Button asChild variant="outline" size="sm">
-                  <Link to="check-in">Check-in</Link>
-                </Button>
-              )}
-              {mayEdit && (
-                <div className="flex flex-wrap gap-2">
-                  <Button asChild variant="outline" size="sm">
-                    <Link to="assistant">Assistant</Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link to="tickets">Tickets</Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link to="check-in">Check-in</Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link to="messages">Messages</Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link to="calls">Calls</Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link to="helpline">Helpline</Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link to="import">Import</Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link to="history">History</Link>
-                  </Button>
-                </div>
-              )}
-            </div>
+            <h1 className="display text-3xl">{event.name}</h1>
             <p className="text-muted-foreground">All times are in {event.timezone}.</p>
           </div>
 

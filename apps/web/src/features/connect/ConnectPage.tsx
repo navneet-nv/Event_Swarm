@@ -1,6 +1,6 @@
 import type { AccessKey, CreatedAccessKey } from '@elswarm/shared';
 import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { CopyField } from '@/components/CopyField';
@@ -69,9 +69,6 @@ export function ConnectPage() {
   return (
     <div className="space-y-8">
       <div>
-        <Link to="../assistant" relative="path" className="text-sm text-muted-foreground underline">
-          Assistant
-        </Link>
         <h1 className="display text-3xl">Connect another AI app</h1>
         <p className="text-muted-foreground">
           An app that can use MCP servers gets the same tools as our assistant: it reads this event

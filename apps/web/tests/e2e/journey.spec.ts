@@ -3,6 +3,7 @@ import {
   addSession,
   addSpeaker,
   expectNoAccessibilityProblems,
+  goTo,
   inbox,
   makeEvent,
   newEmail,
@@ -83,7 +84,7 @@ test('an invited person joins, nobody else can, and a removed one is out at once
   await signUp(page);
   await page.getByLabel('Name of the organisation').fill('Robotics Club');
   await page.getByRole('button', { name: 'Create organisation' }).click();
-  await page.getByRole('link', { name: 'Members' }).click();
+  await goTo(page, 'Members');
   await page.getByLabel('Email address').fill(ben);
   await page.getByLabel('Role', { exact: true }).selectOption('Organiser');
   await page.getByRole('button', { name: 'Create invitation' }).click();
@@ -131,7 +132,7 @@ test('an invited person joins, nobody else can, and a removed one is out at once
   await expect(benPage.getByRole('alert')).toContainText('you are not a member');
 
   // The last owner cannot leave
-  await page.getByRole('link', { name: 'Robotics Club' }).click();
+  await goTo(page, 'Robotics Club');
   await page.getByRole('button', { name: 'Leave organisation' }).click();
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
   await expect(page.getByText(/always needs an owner/)).toBeVisible();
@@ -146,7 +147,7 @@ test('everybody in a session is written to after an approval, and can leave with
   await makeEvent(page);
   await addSpeaker(page, { name: 'Dr. Maya Patel', email: maya });
 
-  await page.getByRole('link', { name: 'Messages' }).click();
+  await goTo(page, 'Messages');
   await page.getByLabel('Subject').fill('See you at {{event}}');
   await page.getByLabel('Text', { exact: true }).fill('Hello {{name}},\nwe are looking forward to you.');
   await expectNoAccessibilityProblems(page);
@@ -186,7 +187,7 @@ test('a speaker is called after an approval, and the answer is there to read', a
 }, info) => {
   await makeEvent(page, zoneWhereItIsNoon());
   await addSpeaker(page, { name: 'Maya Patel', phone: '+91 98765 43210' });
-  await page.getByRole('link', { name: 'Calls' }).click();
+  await goTo(page, 'Calls');
   await page.getByLabel('09:00 Opening keynote (1)').check();
   await page.getByLabel('What should they know?').fill('The keynote begins at half past nine.');
   await page.getByLabel(/^What should they answer/).fill('Can you be there?');
@@ -257,7 +258,7 @@ test('a speaker is never in two places, and the schedule can go back in time', a
   await expect(day.getByText('Opening keynote')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('speakers.png'), fullPage: true });
 
-  await page.getByRole('link', { name: 'History' }).click();
+  await goTo(page, 'History');
   await expect(page.getByText('“Git workshop” renamed from “Workshop”, moved')).toBeVisible();
   await page.getByRole('button', { name: 'Compare with now: version 2' }).click();
   await expect(page.getByText(/^Now: Not there/)).toBeVisible();
@@ -266,12 +267,12 @@ test('a speaker is never in two places, and the schedule can go back in time', a
   await page.getByRole('button', { name: 'Go back to version 2' }).click();
   await page.getByRole('button', { name: 'Go back to it' }).click();
   await expect(page.getByRole('heading', { name: 'Version 5: back to version 2' })).toBeVisible();
-  await page.getByRole('link', { name: 'Demo Fest' }).click();
+  await goTo(page, 'Demo Fest');
   await expect(day.getByText('Opening keynote')).toBeVisible();
   await expect(day.getByText('11:00–12:00')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Robotics Club' }).click();
-  await page.getByRole('link', { name: 'People' }).click();
+  await goTo(page, 'Robotics Club');
+  await goTo(page, 'People');
   await page.getByLabel('Search by name or address').fill('patel');
   await page.getByRole('button', { name: 'Edit Maya Patel' }).click();
   const row = page.getByRole('listitem');
@@ -290,7 +291,7 @@ test('everything can be stopped with one button', async ({ page }) => {
   await signUp(page);
   await page.getByLabel('Name of the organisation').fill('Robotics Club');
   await page.getByRole('button', { name: 'Create organisation' }).click();
-  await page.getByRole('link', { name: 'Actions' }).click();
+  await goTo(page, 'Actions');
   await expect(page.getByText('Nothing has failed.')).toBeVisible();
   await expectNoAccessibilityProblems(page);
   await page.getByRole('button', { name: 'Stop all actions' }).click();
@@ -308,7 +309,7 @@ test('a guest list becomes people, and can be taken back', async ({ page }) => {
   await signUp(page);
   await page.getByLabel('Name of the organisation').fill('Robotics Club');
   await page.getByRole('button', { name: 'Create organisation' }).click();
-  await page.getByRole('link', { name: 'People' }).click();
+  await goTo(page, 'People');
   await page.getByRole('link', { name: 'Import' }).click();
   await expectNoAccessibilityProblems(page);
 
@@ -347,7 +348,7 @@ test('a late keynote: say it, see the change, approve it, and find it in the sch
   page,
 }, info) => {
   await makeEvent(page);
-  await page.getByRole('link', { name: 'Assistant' }).click();
+  await goTo(page, 'Assistant');
   await expectNoAccessibilityProblems(page);
 
   await page.getByLabel('Message').fill('The keynote is 30 minutes late');
@@ -364,7 +365,7 @@ test('a late keynote: say it, see the change, approve it, and find it in the sch
   await expect(card.getByText('Waiting for you')).toBeVisible();
   await card.getByRole('button', { name: 'Approve' }).click();
   await expect(card.getByText('Done', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Demo Fest' }).click();
+  await goTo(page, 'Demo Fest');
   await expect(page.getByText('09:30–10:30')).toBeVisible();
 });
 
@@ -373,7 +374,7 @@ test('another AI app reads the event with a key, until the key is taken back', a
   request,
 }) => {
   await makeEvent(page);
-  await page.getByRole('link', { name: 'Assistant' }).click();
+  await goTo(page, 'Assistant');
   await page.getByRole('link', { name: 'connect another AI app' }).click();
   await page.getByLabel('Which app is the key for?').fill('Desk helper');
   await page.getByRole('button', { name: 'Make a key' }).click();
@@ -417,7 +418,7 @@ test('a visitor registers, confirms, and has a ticket; the next one waits for a 
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   const publicPage = page.getByRole('link', { name: 'Open the public page' });
   const address = (await publicPage.getAttribute('href')) ?? '';
-  await page.getByRole('link', { name: 'Tickets' }).click();
+  await goTo(page, 'Tickets');
   await page.getByLabel('Name of the ticket').fill('Visitor');
   await page.getByLabel('Places').fill('1');
   await page.getByRole('button', { name: 'Add ticket' }).click();
@@ -483,7 +484,7 @@ test('a visitor pays for a ticket, and gets the money back after an approval', a
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   const publicPage = page.getByRole('link', { name: 'Open the public page' });
   const address = (await publicPage.getAttribute('href')) ?? '';
-  await page.getByRole('link', { name: 'Tickets' }).click();
+  await goTo(page, 'Tickets');
   await page.getByLabel('Name of the ticket').fill('Visitor');
   await page.getByLabel('Price in ₹').fill('299');
   await page.getByRole('button', { name: 'Add ticket' }).click();
@@ -580,7 +581,7 @@ test('a visitor asks the helpline, and a person teaches it what it does not know
   const link = page.getByRole('link', { name: 'Open the public page' });
   const address = new URL((await link.getAttribute('href')) ?? '', page.url()).toString();
 
-  await page.getByRole('link', { name: 'Helpline' }).click();
+  await goTo(page, 'Helpline');
   await page.getByLabel('Visitors can ask the helpline').check();
   await page.getByLabel('Its name').fill('Robo');
   await page.getByRole('button', { name: 'Save', exact: true }).click();

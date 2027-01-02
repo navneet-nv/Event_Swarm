@@ -41,7 +41,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 ## Stage 4: Product
 
 - [x] A6 · Phone calls (see [06-agents-and-voice.md](06-agents-and-voice.md)) · done with Twilio, tested with a stand-in that speaks its protocol over real connections. Visitors can also call the helpline, on a number that the organisers bring. **Open:** a real account, other providers for India such as Exotel or Plivo
-- [ ] S4-T01 · Design system and app frame
+- [ ] S4-T01 · Design system and app frame. Done: colours for light and dark, a menu beside each page that shows only what a role can use and how many suggestions wait, a front page, shared states for loading and errors, checks with axe in every journey. **Open:** search over everything, Hindi for the texts of the site
 - [ ] S4-T02 · Create an event
 - [ ] S4-T03 · Schedule board, approvals and chat. Inbox and chat work. **Open:** the board
 - [ ] S4-T04 · Public event page and registration. The page with text and schedule works. Registration has kinds of tickets with limits, a form that is built without code, places that are held until an address is confirmed, a waiting list in order, and a ticket with a QR code. **Open:** sponsors, share images, teams, promo codes, conditions in the form, a question for the age, and a check against bots (Turnstile needs a key)

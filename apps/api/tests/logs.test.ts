@@ -137,12 +137,13 @@ describe('the log', () => {
       await workers.close();
     }
     const found = lines().filter((line) => line['requestId'] === requestId);
-    expect(found.map(({ msg }) => msg)).toEqual([
-      'request completed',
-      'job started',
+    // A worker can be quicker than the rest of the answer, so the first two come in any order
+    expect(found.map(({ msg }) => msg).toSorted()).toEqual([
       'job finished',
+      'job started',
+      'request completed',
     ]);
-    expect(found[0]).toMatchObject({
+    expect(found.find(({ msg }) => msg === 'request completed')).toMatchObject({
       organizationId: world.org.id,
       userId: world.userId,
       responseTime: expect.any(Number) as number,

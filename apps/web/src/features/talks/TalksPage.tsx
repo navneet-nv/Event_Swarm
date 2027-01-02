@@ -11,7 +11,7 @@ import {
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { MessageCircleIcon, MicIcon } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { z } from 'zod';
 import { QueryState } from '@/components/QueryState';
 import { Badge } from '@/components/ui/badge';
@@ -199,12 +199,6 @@ export function TalksPage() {
       {() => (
         <div className="space-y-8">
           <div>
-            <Link
-              to={`/app/orgs/${orgId}/events/${eventId}/helpline`}
-              className="text-sm text-muted-foreground underline"
-            >
-              Helpline
-            </Link>
             <h1 className="display text-3xl">What visitors ask</h1>
             <p className="text-muted-foreground">
               Every talk of the last {VISITOR_RUN_DAYS} days, with what the helpline did for each

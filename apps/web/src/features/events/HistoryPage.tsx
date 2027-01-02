@@ -1,6 +1,6 @@
 import type { Event, Room, ScheduleVersion } from '@elswarm/shared';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { QueryState } from '@/components/QueryState';
@@ -107,12 +107,6 @@ export function HistoryPage() {
       {({ event, rooms }) => (
         <div className="space-y-8">
           <div>
-            <Link
-              to={`/app/orgs/${orgId}/events/${eventId}`}
-              className="text-sm text-muted-foreground underline"
-            >
-              {event.name}
-            </Link>
             <h1 className="display text-3xl">History of the schedule</h1>
           </div>
           <QueryState query={versions}>

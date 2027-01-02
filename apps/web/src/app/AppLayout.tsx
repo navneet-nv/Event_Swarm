@@ -18,7 +18,11 @@ export function AppLayout() {
         <UserButton />
       </header>
       <OfflineBanner />
-      <main id="content" tabIndex={-1} className="mx-auto max-w-4xl px-4 py-8 outline-none md:px-6">
+      <main
+        id="content"
+        tabIndex={-1}
+        className="mx-auto max-w-6xl px-4 py-6 outline-none md:px-6 md:py-8"
+      >
         <Outlet />
       </main>
       <ScrollRestoration />

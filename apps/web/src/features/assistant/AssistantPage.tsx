@@ -27,15 +27,9 @@ export function AssistantPage() {
   );
   return (
     <QueryState query={schedule}>
-      {({ event }) => (
+      {() => (
         <div className="space-y-6">
           <div>
-            <Link
-              to={`/app/orgs/${orgId}/events/${eventId}`}
-              className="text-sm text-muted-foreground underline"
-            >
-              {event.name}
-            </Link>
             <h1 className="display text-3xl">Assistant</h1>
             <p className="text-muted-foreground">
               It reads the schedule and prepares changes. You decide about each of them. AI can make

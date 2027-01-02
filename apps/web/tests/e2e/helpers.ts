@@ -41,6 +41,15 @@ export async function addSession(
   await page.getByRole('button', { name: 'Add session' }).click();
 }
 
+/** Through the menu, which is behind a button on a phone. */
+export async function goTo(page: Page, name: string) {
+  const menu = page.getByRole('navigation', { name: 'Menu' });
+  const button = page.getByRole('button', { name: 'Menu' });
+  await expect(menu.or(button).first()).toBeVisible();
+  if (await button.isVisible()) await button.click();
+  await menu.getByRole('link', { name, exact: true }).first().click();
+}
+
 /** Somebody with a phone number speaks in the keynote. Ends on the page of the event. */
 export async function addSpeaker(
   page: Page,
