@@ -24,7 +24,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 
 - [x] S3-T01 · One place for models · done for any service with an OpenAI-compatible API, with a second one as a backup and a limit of tokens per day. **Open:** limits in money with a warning at 80%, the weekly look at shutdown lists
 - [ ] S3-T02 · See every step
-- [ ] S3-T03 · Tests for AI quality
+- [ ] S3-T03 · Tests for AI quality. 120 cases with a score for each group (`pnpm --filter api evals`). **Open:** the first scores with a real model, a comparison of two, and a run in CI, which needs a key there
 - [x] S3-T04 · Tools · done for the schedule. Tools for budget, messages and documents come with those parts
 - [ ] S3-T05 · The planner. One agent with tools and limits instead of a fixed plan; runs, conversations and cancelling work. **Open:** the scores, which need S3-T03
 - [ ] S3-T06 · Scheduling with a solver

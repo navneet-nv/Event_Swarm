@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import { makeEvent } from '../../evals/fixture.ts';
+import { createModel } from '../../src/agents/index.ts';
 import { createRunner } from '../../src/agents/runner.ts';
 import { createApp } from '../../src/app.ts';
 import type { AuthProvider } from '../../src/auth/auth-provider.ts';
@@ -14,9 +16,12 @@ import { createLogger } from '../../src/lib/logger.ts';
 import { connectRedis, createWorkerRedis } from '../../src/lib/redis.ts';
 import { noteFailedJob } from '../../src/modules/jobs/failed-job.service.ts';
 import { createOriginCheck } from '../../src/middleware/cors.ts';
+import { listOrganizations } from '../../src/modules/organizations/organization.service.ts';
+import { upsertByClerkUserId } from '../../src/modules/users/user.repo.ts';
 import { createIdempotency } from '../../src/middleware/idempotency.ts';
 import { createRateLimiter } from '../../src/middleware/rate-limit.ts';
 import '../../src/scripts/models.ts';
+import { createVoice } from '../../src/voice/index.ts';
 import { createVoiceServer } from '../../src/voice/voice-server.ts';
 import { ruleModel } from '../helpers/fake-model.ts';
 import { fakeEars, fakeMouth } from '../helpers/fake-voice.ts';
@@ -25,17 +30,26 @@ import { validEnv } from '../helpers/test-app.ts';
 // What the browser tests of apps/web talk to: the real API, with its own database and Redis keys.
 // Only sign-in is replaced. It believes "Bearer e2e:somebody@example.test", which the real one does
 // not.
+/** `pnpm demo`: the real model and voice from .env, an event to play with, and nothing is deleted. */
+const isDemo = process.argv[2] === 'demo';
+const given = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) =>
+    /^(AI|VOICE|DEEPGRAM|ELEVENLABS|SARVAM)_/.test(name),
+  ),
+);
 const env = parseEnv({
   ...validEnv,
+  ...(isDemo && given),
   LOG_LEVEL: 'error',
   MONGODB_URI: process.env['TEST_MONGODB_URI'] ?? 'mongodb://localhost:27018',
   REDIS_URL: process.env['TEST_REDIS_URL'] ?? 'redis://localhost:6380/15',
 });
 const logger = createLogger(env);
 const uri = new URL(env.MONGODB_URI);
-uri.pathname = '/elswarm-e2e';
+const prefix = isDemo ? 'elswarm-demo' : 'elswarm-e2e';
+uri.pathname = `/${prefix}`;
 await connectDb(uri.toString(), { autoIndex: true });
-await mongoose.connection.dropDatabase();
+if (!isDemo) await mongoose.connection.dropDatabase();
 await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
 await applyCollectionRules();
 const redis = await connectRedis(env.REDIS_URL, logger);
@@ -48,7 +62,6 @@ const auth: AuthProvider = {
   fetchVerifiedEmails: (email) => Promise.resolve([email.toLowerCase()]),
   deleteUser: () => Promise.resolve(),
 };
-const prefix = 'elswarm-e2e';
 const jobs = createJobSender({ connection: redis, logger, prefix: `${prefix}-jobs` });
 startWorkers({
   connection: createWorkerRedis(env.REDIS_URL, logger),
@@ -63,10 +76,16 @@ startWorkers({
   }),
   onFailed: noteFailedJob,
 });
-const runner = createRunner({ model: ruleModel, logger, dailyTokens: env.AI_DAILY_TOKENS });
+const runner = createRunner({
+  model: isDemo ? createModel(env, logger) : ruleModel,
+  logger,
+  dailyTokens: env.AI_DAILY_TOKENS,
+});
 // The browser sends a tone instead of a voice, and this is what is understood
 const voice = createVoiceServer({
-  voice: { ears: fakeEars('The keynote is 30 minutes late').ears, mouth: fakeMouth().mouth },
+  voice: isDemo
+    ? createVoice(env)
+    : { ears: fakeEars('The keynote is 30 minutes late').ears, mouth: fakeMouth().mouth },
   runner,
   logger,
   secret: env.LINK_SECRET,
@@ -86,4 +105,16 @@ const app = createApp({
 });
 const server = createHttpServer(app);
 voice.attach(server);
-server.listen(4100);
+// Only this computer: here anybody is believed who they say they are
+server.listen(4100, '127.0.0.1');
+
+if (isDemo) {
+  const email = 'demo@example.test';
+  const demo = await upsertByClerkUserId(email, { email, name: 'demo' });
+  if ((await listOrganizations(demo.id)).length === 0) await makeEvent('Robotics Club', { email });
+  const say = (what: string, isThere: boolean) =>
+    `${what}: ${isThere ? 'connected' : 'no key in apps/api/.env'}`;
+  process.stdout.write(
+    `\nDemo at http://localhost:5273, sign in as ${email}\n${say('Assistant', runner.isConnected)}\n${say('Voice', voice.isConnected)}\n\n`,
+  );
+}

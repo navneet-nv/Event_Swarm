@@ -29,6 +29,19 @@ Plan and run an event from one place. This is version 2, built from scratch. The
 Messages, tickets and payments are not built yet. How the assistant and its voice work, and what comes next, is in
 [06-agents-and-voice.md](docs/plan/06-agents-and-voice.md).
 
+## Try it in two minutes
+
+You need [Node.js](https://nodejs.org/) 26, [pnpm](https://pnpm.io/) 12 and Docker. No sign-in service is needed.
+
+```bash
+pnpm install
+cp apps/api/.env.example apps/api/.env
+pnpm demo
+```
+
+Open http://localhost:5273 and sign in as `demo@example.test`. An event is ready to play with. With a key of
+OpenAI as `AI_API_KEY` in `apps/api/.env`, the assistant answers and can be talked to.
+
 ## Run it on your computer
 
 You need [Node.js](https://nodejs.org/) 26, [pnpm](https://pnpm.io/) 12, Docker, and a free
@@ -56,7 +69,12 @@ pnpm verify              # types, lint, tests and build
 pnpm --filter web e2e    # whole journeys in a real browser (Edge on Windows)
 ```
 
-They need the two databases from Docker, but no keys and no internet.
+They need the two databases from Docker, but no keys and no internet. How good the assistant is, is measured with
+120 questions in English, Hindi and both mixed. This one needs a key and costs a few cents:
+
+```bash
+pnpm --filter api evals              # -- --times 3 to count only what works every time
+```
 
 [contracts/openapi.json](contracts/openapi.json) describes the API. `pnpm --filter api contract` writes it again
 after a change to a route, and CI refuses a change that would break existing clients.
