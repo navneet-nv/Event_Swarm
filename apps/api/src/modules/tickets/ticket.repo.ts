@@ -283,6 +283,15 @@ export async function listChanged(scope: Scope, since: Date | null): Promise<Reg
     .sort({ _id: 1 })
     .lean<RegistrationDoc[]>();
 }
+/** For each of these people who has a ticket: whether they have come in. */
+export async function whoIsHere(scope: Scope, personIds: string[]): Promise<Map<string, boolean>> {
+  if (personIds.length === 0) return new Map();
+  const personId = mongoose.trusted({ $in: personIds });
+  const found = await RegistrationModel.find({ ...scope, status: 'confirmed', personId }).lean<
+    RegistrationDoc[]
+  >();
+  return new Map(found.map((doc) => [doc.personId?.toString() ?? '', doc.checkedInAt !== null]));
+}
 /** How many of each kind of ticket are expected and here. */
 export async function countHere({
   organizationId,

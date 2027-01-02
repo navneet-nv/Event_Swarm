@@ -35,7 +35,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [ ] S3-T11 · Safety
 - [x] S3-T12 · Open it to other AI apps · done for the version of 2026-07-28 and for older clients. People make a key for each app and can take it back. **Open:** sign-in with OAuth instead of a key, which Clerk offers
 - [x] S3-T13 · Live progress · done
-- [ ] S3-T14 · The watch officer
+- [ ] S3-T14 · The watch officer. Twelve kinds of problems found by rules in code, each told once, with who looks after it and a sentence for the assistant. **Open:** writing to the next person when nobody reacts, rules for equipment, shifts and the budget, which do not exist yet
 - [ ] Gate 3
 
 ## Stage 4: Product
@@ -52,7 +52,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [ ] S4-T09 · Social publishing
 - [ ] S4-T10 · Hackathon: teams, projects, judging
 - [ ] S4-T11 · Sponsors, vendors and spending
-- [ ] S4-T12 · The event day
+- [ ] S4-T12 · The event day. The board and reporting problems work. **Open:** shifts of volunteers, a page for each speaker, the emergency message, a summary of the day, a rehearsal with real people
 - [ ] S4-T13 · The attendee’s side. Visitors can ask the helpline. **Open:** everything that belongs to a ticket
 - [ ] S4-T14 · Retire v1. Does not apply: see 00-STACK.md
 - [ ] Gate 4

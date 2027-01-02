@@ -73,18 +73,21 @@ type ChatProps = {
   intro: string;
   examples: string[];
   onDone?: (() => void) | undefined;
+  /** Written in the field at first. Somebody still has to send it. */
+  draft?: string;
 } & Pick<TurnProps, 'renderProposal'>;
 
 /** A conversation by typing and talking. The same for organisers and for visitors. */
-export function Chat({ place, hasVoice, intro, examples, onDone, renderProposal }: ChatProps) {
+export function Chat(props: ChatProps) {
+  const { place, hasVoice, intro, examples, onDone, renderProposal, draft = '' } = props;
   const assistant = useAssistant(place, onDone);
-  const { runs, draft, error, isBusy, ask } = assistant;
-  const [text, setText] = useState('');
+  const { runs, draft: answer, error, isBusy, ask } = assistant;
+  const [text, setText] = useState(draft);
   const end = useRef<HTMLDivElement>(null);
   const lastEvents = runs.at(-1)?.events.length;
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' });
-  }, [runs.length, lastEvents, draft]);
+  }, [runs.length, lastEvents, answer]);
 
   const send = async (words: string) => {
     if (!words.trim() || isBusy) return;
@@ -123,7 +126,7 @@ export function Chat({ place, hasVoice, intro, examples, onDone, renderProposal 
               key={run.id}
               run={run}
               renderProposal={renderProposal}
-              draft={at === runs.length - 1 ? draft : ''}
+              draft={at === runs.length - 1 ? answer : ''}
             />
           ))}
         </ol>

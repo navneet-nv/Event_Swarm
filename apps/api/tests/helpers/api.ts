@@ -12,16 +12,41 @@ import type {
   Session,
   StoredFile,
 } from '@elswarm/shared';
+import { Agent } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { Express } from 'express';
 import request from 'supertest';
 import { expect } from 'vitest';
 
 type Method = 'get' | 'post' | 'patch' | 'delete' | 'put';
 
+const connections = new Agent({ keepAlive: true });
+const addresses = new WeakMap<Express, string>();
+/**
+ * One server for each app, for as long as the test runs. supertest would start a new one for every request,
+ * and Windows has only 16,000 ports, each of which rests for two minutes after it was used.
+ */
+export function addressOf(app: Express): string {
+  let address = addresses.get(app);
+  if (!address) {
+    // Without a host name, because only then the port is known at once
+    const server = app.listen(0);
+    // Connections are used again. If the server closed one first, a request could get lost in it.
+    server.keepAliveTimeout = 0;
+    server.unref();
+    address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    addresses.set(app, address);
+  }
+  return address;
+}
+
 /** The API as one signed-in person sees it. */
 export function as(app: Express, user: string) {
   const call = (method: Method, path: string, body?: object) => {
-    const req = request(app)[method](`/api/v1${path}`).set('x-test-user', user);
+    const req = request(addressOf(app))
+      [method](`/api/v1${path}`)
+      .agent(connections)
+      .set('x-test-user', user);
     return body ? req.send(body) : req;
   };
   const make = async <T>(path: string, body: object): Promise<T> => {
@@ -142,6 +167,9 @@ export const bodiesFor = (
   'post /events/:eventId/open-questions/:questionId/answer': { title: 'Stolen', text: 'x' },
   'post /events/:eventId/ticket-types': { name: 'Stolen' },
   'patch /events/:eventId/ticket-types/:ticketTypeId': { name: 'Stolen', version: 1 },
+  'post /events/:eventId/live/seen': { key: 'room:1' },
+  'post /events/:eventId/issues': { title: 'Stolen' },
+  'patch /issues/:issueId': { isDone: true },
   'post /events/:eventId/doors': { name: 'Side gate' },
   'patch /events/:eventId/registration-form': { questions: [] },
   'post /files': { name: 'guests.csv', size: 10 },

@@ -26,6 +26,7 @@ import { addRunRoutes } from './modules/runs/run.routes.ts';
 import { addScheduleRoutes } from './modules/schedule/schedule.routes.ts';
 import { addStopRoutes } from './modules/stop-switch/stop-switch.routes.ts';
 import { addTicketRoutes } from './modules/tickets/ticket.routes.ts';
+import { addWatchRoutes } from './modules/watch/watch.routes.ts';
 import { getMe } from './modules/users/user.service.ts';
 
 const MINUTE_MS = 60_000;
@@ -68,6 +69,7 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addCallRoutes(org, voice);
   addTicketRoutes(org, jobs, connected.email);
   addDoorRoutes(org);
+  addWatchRoutes(org);
   addRunRoutes(org, runner, voice);
   addHelplineRoutes(org, dependencies);
   addAccessKeyRoutes(org);

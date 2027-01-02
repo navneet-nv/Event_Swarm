@@ -66,6 +66,14 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
 
 ![A phone for the main gate is added by scanning a code](docs/images/check-in.png)
 
+**The day of the event**
+
+- A board with what is on, what is next and who is here, large enough to read from across the hall
+- A watch officer finds problems before anybody asks: a session without a room, a speaker who is not here yet, a “no”
+  on the phone, a door that went silent. These are rules in code, so the same day always gives the same list
+- Volunteers report what is broken in a few seconds. Who takes a problem is shown to everybody
+- “How is it going?” The assistant knows the same list
+
 **Running an event**
 
 - Organisations with six roles, invitations, and events in their own time zone

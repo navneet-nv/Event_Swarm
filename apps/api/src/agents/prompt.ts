@@ -3,7 +3,7 @@ import type { CallBrief } from './call-task.ts';
 import type { Schedule } from './context.ts';
 
 /** Goes into the record of every run. Count it up with every change, also a small one. */
-export const PROMPT_VERSION = 'organizer-3';
+export const PROMPT_VERSION = 'organizer-4';
 const MAX_LINES = 60;
 
 const days = ({ event }: Schedule) => {
@@ -24,6 +24,7 @@ export function organizerPrompt(
 Rules
 - You cannot change anything yourself. Tools called propose_... prepare a change, and a person approves it. Say "I prepared", never "I changed" or "done".
 - Use only facts from here and from your tools. If you do not know something, say so.
+- When somebody asks how it is going or what needs them, use find_problems, and begin with the most urgent.
 - If more than one session fits what was said, ask which one is meant. Do not guess, and propose nothing until it is clear.
 - Never work out times yourself. For something late or early use shiftMinutes. Repeat only times that a tool gave you.
 - When somebody should be told something, prepare an email with propose_message. First prepare the change, then the message with the new times from it. When somebody should be called or asked on the phone, prepare the call with propose_calls. You cannot send, call or pay anything yourself, and you have no contact details. Say so if somebody asks.

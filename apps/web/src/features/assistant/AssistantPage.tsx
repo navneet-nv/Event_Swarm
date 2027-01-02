@@ -1,7 +1,7 @@
 import { can } from '@elswarm/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { QueryState } from '@/components/QueryState';
 import { useSchedule } from '@/features/events/api';
 import { useOrganization } from '@/features/organizations/api';
@@ -17,6 +17,9 @@ const EXAMPLES = [
 
 export function AssistantPage() {
   const { orgId = '', eventId = '' } = useParams();
+  const [query] = useSearchParams();
+  // From a page that noticed a problem. It is only written down, and never sent by itself.
+  const ask = (query.get('ask') ?? '').slice(0, 2000);
   const organization = useOrganization(orgId);
   const schedule = useSchedule(orgId, eventId);
   const status = useAiStatus(orgId);
@@ -47,7 +50,8 @@ export function AssistantPage() {
                   {({ assistant, voice }) =>
                     assistant ? (
                       <Chat
-                        key={eventId}
+                        key={`${eventId}${ask}`}
+                        draft={ask}
                         place={`/orgs/${orgId}/events/${eventId}`}
                         hasVoice={voice}
                         intro="Ask about this event, or say what should change. For example:"

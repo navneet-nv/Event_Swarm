@@ -539,6 +539,35 @@ test('a visitor pays for a ticket, and gets the money back after an approval', a
   await other.close();
 });
 
+test('on the day of the event, a report shows up on the board and somebody takes it', async ({
+  page,
+}, info) => {
+  await signUp(page);
+  await page.getByLabel('Name of the organisation').fill('Robotics Club');
+  await page.getByRole('button', { name: 'Create organisation' }).click();
+  await page.getByLabel('Name of the event').fill('Demo Fest');
+  await page.getByLabel('Time zone').fill('UTC');
+  const today = new Date().toISOString().slice(0, 10);
+  await page.getByLabel('First day').fill(today);
+  await page.getByLabel('Last day').fill(today);
+  await page.getByRole('button', { name: 'Create event' }).click();
+  await goTo(page, 'Live');
+  await expect(page.getByText('Nothing that we can see.')).toBeVisible();
+  await page.getByLabel('What is wrong?').fill('No light');
+  await page.getByLabel(/^Where/).fill('Hall A');
+  await page.getByLabel('Somebody has to come at once').check();
+  await page.getByRole('button', { name: 'Report', exact: true }).click();
+  const problems = page.getByRole('list', { name: 'Problems' });
+  await expect(problems.getByText('No light (Hall A)')).toBeVisible();
+  await problems.getByRole('button', { name: /^I look after it/ }).click();
+  await expect(problems.getByText(/looks after it\.$/)).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('live.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Done: No light' }).click();
+  await expect(page.getByText('Nothing that we can see.')).toBeVisible();
+  await expect(page.getByText(/Done by asha/)).toBeVisible();
+});
+
 test('a visitor finds the schedule on the public page, without an account', async ({
   page,
   browser,

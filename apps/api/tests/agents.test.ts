@@ -210,6 +210,7 @@ describe('the tools', () => {
     ['find_sessions', { text: null, day: null, room: null, person: null }],
     ['find_free_rooms', { day: '2035-03-01', start: '09:00', end: '09:30' }],
     ['find_clashes', {}],
+    ['find_problems', {}],
   ];
 
   it('that read change nothing and give no contact details', async () => {

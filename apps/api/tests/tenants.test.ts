@@ -7,6 +7,7 @@ import {
   type CreatedFile,
   type FailedJob,
   type Import,
+  type Issue,
   type OpenQuestion,
   type Permission,
   type Person,
@@ -137,6 +138,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
     model: 'x',
     touchedAt: new Date(),
   });
+  const issue = await world.make<Issue>(`${world.base}/issues`, { title: 'No light' });
   const door = await world.make<CreatedDoor>(`${world.base}/doors`, { name: 'Main gate' });
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
   const [failedJob] = (failed.body as { data: FailedJob[] }).data;
@@ -169,6 +171,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       ticketTypeId: unused.id,
       registrationId: registration.id,
       doorId: door.id,
+      issueId: issue.id,
       conversationId: talk.conversationId.toString(),
     },
   };

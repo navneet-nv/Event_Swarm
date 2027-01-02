@@ -77,6 +77,7 @@ describe('another AI app', () => {
       ['find_sessions', true],
       ['find_free_rooms', true],
       ['find_clashes', true],
+      ['find_problems', true],
       ['propose_schedule_changes', false],
       ['propose_new_session', false],
       ['propose_message', false],

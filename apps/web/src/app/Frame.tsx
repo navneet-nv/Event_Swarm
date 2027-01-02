@@ -11,6 +11,7 @@ import {
   MenuIcon,
   MessagesSquareIcon,
   PhoneIcon,
+  RadioIcon,
   ScanLineIcon,
   TicketIcon,
   UploadIcon,
@@ -41,6 +42,7 @@ const EVENT: Group[] = [
     items: [
       { text: 'Schedule', to: '', icon: CalendarDaysIcon, allow: 'event:view' },
       { text: 'Assistant', to: '/assistant', icon: BotIcon, allow: 'agents:ask' },
+      { text: 'Live', to: '/live', icon: RadioIcon, allow: 'people:check-in' },
       { text: 'Import', to: '/import', icon: UploadIcon, allow: 'event:edit' },
       { text: 'History', to: '/history', icon: HistoryIcon, allow: 'event:edit' },
     ],

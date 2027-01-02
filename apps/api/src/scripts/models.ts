@@ -22,3 +22,4 @@ import '../modules/schedule/schedule.models.ts';
 import '../modules/stop-switch/stop-switch.model.ts';
 import '../modules/tickets/ticket.models.ts';
 import '../modules/users/user.model.ts';
+import '../modules/watch/watch.models.ts';

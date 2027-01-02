@@ -145,6 +145,8 @@ const RULES: Record<string, Record<string, unknown>> = {
     doorId: { $type: 'objectId' },
     result: { $in: [...SCAN_RESULTS] },
   },
+  Issue: { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
+  SeenProblem: { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
   Suppression: { organizationId: { $type: 'objectId' }, address: { $type: 'string' } },
   AuditSeal: { hash: { $regex: '^[0-9a-f]{64}$' } },
   AuditEntry: { organizationId: { $type: 'objectId' }, actor: { $type: 'string' } },

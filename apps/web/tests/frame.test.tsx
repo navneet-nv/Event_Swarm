@@ -78,7 +78,7 @@ it('shows each role what it can use, and how many suggestions wait', async () =>
   await screen.findByText('Demo Fest');
   expect(await links()).toEqual([
     'Waiting for a decision2',
-    ...['Demo Fest', 'Schedule', 'Assistant', 'Import', 'History', 'Messages', 'Calls'],
+    ...['Demo Fest', 'Schedule', 'Assistant', 'Live', 'Import', 'History', 'Messages', 'Calls'],
     ...['Tickets', 'Check-in', 'Helpline', 'Talks'],
     ...['Robotics Club', 'Events', 'Approvals', 'People', 'Actions', 'All organisations'],
   ]);
@@ -87,7 +87,7 @@ it('shows each role what it can use, and how many suggestions wait', async () =>
 it('is short for somebody who works at the door, and for somebody who only looks', async () => {
   open(`${base}/events/${event.id}`, 'checkin');
   await screen.findByText('Demo Fest');
-  expect(await links()).toEqual(['Demo Fest', 'Schedule', 'Check-in', 'Robotics Club', 'Events', 'All organisations']); // prettier-ignore
+  expect(await links()).toEqual(['Demo Fest', 'Schedule', 'Live', 'Check-in', 'Robotics Club', 'Events', 'All organisations']); // prettier-ignore
 });
 
 it('marks where somebody is, and closes on a phone when they have chosen', async () => {

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { badRequest, notFound } from '../lib/errors.ts';
 import { listProposals, propose } from '../modules/approvals/proposal.service.ts';
 import * as people from '../modules/people/person.repo.ts';
+import { readLive } from '../modules/watch/watch.service.ts';
 import type { SessionDoc } from '../modules/schedule/schedule.models.ts';
 import {
   loadSchedule,
@@ -143,6 +144,29 @@ const findClashes = tool({
       }),
     );
     return { result: { count: clashes.length, clashes: clashes.slice(0, 10) } };
+  },
+});
+
+const findProblemsNow = tool({
+  name: 'find_problems',
+  kind: 'read',
+  label: 'Looks for problems',
+  description:
+    'Lists what needs somebody at this moment: sessions without a room, people who are not here yet, calls that were answered with no, reported issues and so on. It works from one day before the event until its end. Use it when somebody asks how things are going or what to look after.',
+  allow: 'event:edit',
+  input: z.strictObject({}),
+  async run({ org, eventId }) {
+    const { problems, now, next } = await readLive(org, eventId);
+    return {
+      result: {
+        onNow: now.map(({ title }) => title),
+        next: next.map(({ title }) => title),
+        count: problems.length,
+        problems: problems
+          .slice(0, 15)
+          .map(({ text, urgency, seenBy }) => ({ urgency, text, looksAfterIt: seenBy })),
+      },
+    };
   },
 });
 
@@ -422,6 +446,7 @@ export const ORGANIZER_TOOLS: readonly Tool[] = [
   findSessions,
   freeRooms,
   findClashes,
+  findProblemsNow,
   proposeScheduleChanges,
   proposeNewSession,
   proposeMessage,

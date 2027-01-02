@@ -20,6 +20,7 @@ export * from './schemas/public.ts';
 export * from './schemas/ticket.ts';
 export * from './schemas/user.ts';
 export * from './schemas/voice.ts';
+export * from './schemas/watch.ts';
 export * from './scrub.ts';
 export * from './server-events.ts';
 export * from './zoned.ts';
