@@ -10,6 +10,8 @@ type LinkEnv = Pick<Env, 'WEB_ORIGIN' | 'API_ORIGIN' | 'RENDER_EXTERNAL_URL' | '
 export type MailLinks = {
   /** The public page of an event. */
   event(slug: string | null): string;
+  /** The ticket with this code. */
+  ticket(code: string): string;
   /** One for people, which asks once more, and one for the button of mail programs. */
   unsubscribe(organizationId: string, address: string): { page: string; button: string };
 };
@@ -21,6 +23,7 @@ export function createMailLinks(env: LinkEnv): MailLinks {
   const api = withoutSlash(env.API_ORIGIN ?? env.RENDER_EXTERNAL_URL ?? 'http://localhost:4100');
   return {
     event: (slug) => (slug ? `${web}/e/${slug}` : web),
+    ticket: (code) => `${web}/ticket/${code}`,
     unsubscribe(organizationId, address) {
       const until = Date.now() + UNSUBSCRIBE_MS;
       const token = signLink(env.LINK_SECRET, 'unsubscribe', { organizationId, address }, until);

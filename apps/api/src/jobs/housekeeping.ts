@@ -6,6 +6,7 @@ import * as files from '../modules/files/file.repo.ts';
 import * as imports from '../modules/imports/import.repo.ts';
 import * as campaigns from '../modules/messages/campaign.repo.ts';
 import * as organizations from '../modules/organizations/organization.repo.ts';
+import { lookAfterPlaces } from '../modules/tickets/register.ts';
 import type { JobSender } from './job-sender.ts';
 
 const MINUTE_MS = 60_000;
@@ -15,7 +16,10 @@ const ago = (ms: number) => new Date(Date.now() - ms);
  * The database knows what has to be done; the queue only makes it quick. This brings back what the
  * queue lost, and closes proposals whose time is over.
  */
-export async function keepHouse(jobs: Pick<JobSender, 'add'>): Promise<void> {
+export async function keepHouse(
+  jobs: Pick<JobSender, 'add' | 'addOrLater'>,
+  hasEmail: boolean,
+): Promise<void> {
   for (const organizationId of await organizations.listIds()) {
     for (const doc of await proposals.listOpen(organizationId, 'pending', new Date())) {
       if (await isOver(doc)) await close(doc);
@@ -28,6 +32,7 @@ export async function keepHouse(jobs: Pick<JobSender, 'add'>): Promise<void> {
       await jobs.add('file.check', { organizationId, fileId: doc._id.toString() });
     }
     await closeSilentRuns(organizationId);
+    await lookAfterPlaces(organizationId, { jobs, hasEmail });
     // Its address is not good any more, so the content will never come
     await files.removeWaiting(organizationId, ago(10 * MINUTE_MS));
     for (const doc of await imports.listSilent(organizationId, ago(MINUTE_MS))) {

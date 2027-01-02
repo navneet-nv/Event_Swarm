@@ -1,5 +1,8 @@
 import {
   PublicEventSchema,
+  PublicRegistrationSchema,
+  RegisteredSchema,
+  RegisterSchema,
   RunPageSchema,
   RunQuerySchema,
   RunSchema,
@@ -7,6 +10,7 @@ import {
   StartRunSchema,
   StartVoiceSchema,
   StreamQuerySchema,
+  TicketSchema,
   VisitSchema,
   VoiceTicketSchema,
 } from '@elswarm/shared';
@@ -15,6 +19,14 @@ import type { AppDependencies } from '../../app.ts';
 import { publicEndpoints } from '../../lib/endpoint.ts';
 import { notFound, unavailable } from '../../lib/errors.ts';
 import { readPage } from '../../lib/page.ts';
+import { createEmailSender } from '../../email/index.ts';
+import {
+  confirmTicket,
+  giveTicketBack,
+  readPublicRegistration,
+  readTicket,
+  register,
+} from '../tickets/register.ts';
 import type { RunDoc } from '../runs/run.models.ts';
 import * as runs from '../runs/run.repo.ts';
 import { toRun } from '../runs/run.routes.ts';
@@ -40,7 +52,7 @@ const scopeOf = ({ org, eventId }: Visitor) => ({
 
 /** For everybody, without signing in. Nothing here may show more than a visitor should know. */
 export function createPublicRouter(dependencies: AppDependencies): Router {
-  const { env, idempotency, rateLimiter, runner, voice } = dependencies;
+  const { env, idempotency, jobs, rateLimiter, runner, voice } = dependencies;
   const router = Router();
   const inside = Router();
   router.use('/public', express.json({ limit: '20kb' }), inside);
@@ -48,6 +60,10 @@ export function createPublicRouter(dependencies: AppDependencies): Router {
   inside.use(`${event}/visits`, forPosts(rateLimiter.limitPerIp(60, 10 * MINUTE_MS)));
   inside.use(all, forPosts(rateLimiter.limitPerIp(40, MINUTE_MS)));
   inside.use(`${event}/voice`, forPosts(rateLimiter.limitPerIp(15, MINUTE_MS)));
+
+  // A class that registers together has one address as well, and a program gets nowhere
+  inside.use(`${event}/registration`, forPosts(rateLimiter.limitPerIp(200, 10 * MINUTE_MS)));
+  inside.use('/tickets', rateLimiter.limitPerIp(600, 10 * MINUTE_MS));
 
   const route = publicEndpoints({ router: inside, idempotency });
   const visitorOf = (slug: string, req: Request) =>
@@ -62,6 +78,33 @@ export function createPublicRouter(dependencies: AppDependencies): Router {
     `${event}/visits`,
     { summary: 'Get a pass for asking the helpline', response: VisitSchema, status: 201 },
     ({ params }) => startVisit(params.slug, env.LINK_SECRET),
+  );
+
+  // Registering. Needs no pass: a ticket is found again by its code.
+  const using = { jobs, hasEmail: createEmailSender(env) !== null };
+  route.get(
+    `${event}/registration`,
+    { summary: 'See which tickets there are', response: PublicRegistrationSchema },
+    ({ params }) => readPublicRegistration(params.slug, using.hasEmail),
+  );
+  route.post(
+    `${event}/registration`,
+    { summary: 'Register for an event', body: RegisterSchema, response: RegisteredSchema },
+    ({ params, body }) => register(params.slug, body, using),
+  );
+  const ticket = '/tickets/:code';
+  route.get(ticket, { summary: 'Read a ticket', response: TicketSchema }, ({ params }) =>
+    readTicket(params.code),
+  );
+  route.post(
+    `${ticket}/confirm`,
+    { summary: 'Confirm a place that is held', response: TicketSchema },
+    ({ params }) => confirmTicket(params.code),
+  );
+  route.post(
+    `${ticket}/cancel`,
+    { summary: 'Give a ticket back', response: TicketSchema },
+    ({ params }) => giveTicketBack(params.code),
   );
 
   // The same as for organisers, with the pass instead of a sign-in

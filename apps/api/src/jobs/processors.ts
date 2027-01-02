@@ -13,6 +13,7 @@ import { createEmbedJob } from '../modules/helpline/helpline.service.ts';
 import { createImportJob } from '../modules/imports/run-import.ts';
 import type { MailLinks } from '../modules/messages/mail-links.ts';
 import { createCampaignJob } from '../modules/messages/send-campaign.ts';
+import { createTicketJob } from '../modules/tickets/send-ticket.ts';
 import { keepHouse } from './housekeeping.ts';
 import type { JobSender } from './job-sender.ts';
 import type { Processors } from './workers.ts';
@@ -47,10 +48,11 @@ export function createProcessors({
       carryOut(organizationId, proposalId, jobs),
     'campaign.send': createCampaignJob({ jobs, email, links }),
     'calls.dial': createDialJob({ jobs, phone, links: callLinks, logger }),
+    'ticket.send': createTicketJob({ email, links }),
     'file.check': createFileCheck({ storage: files, scan }),
     'import.step': createImportJob({ storage: files }),
     'articles.embed': ({ organizationId, eventId }) => embedArticles({ organizationId, eventId }),
-    housekeeping: () => keepHouse(jobs),
+    housekeeping: () => keepHouse(jobs, email !== null),
     'audit.seal': () => sealAuditLog(logger),
   };
 }

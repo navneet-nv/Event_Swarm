@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 export const newEmail = () => `asha-${randomUUID()}@example.test`;
 
@@ -56,6 +56,14 @@ export async function addSpeaker(
   await form.getByRole('button', { name: new RegExp(`^${name}`) }).click();
   await form.getByRole('button', { name: 'Save session' }).click();
   await expect(page.getByText(name)).toBeVisible();
+}
+
+/** What would have been sent to this address. No email leaves the computer in these tests. */
+export async function inbox(request: APIRequestContext, address: string) {
+  const res = await request.get(
+    `http://127.0.0.1:4100/test/emails?to=${encodeURIComponent(address)}`,
+  );
+  return (await res.json()) as { subject: string; text: string }[];
 }
 
 /** A time zone in which it is noon now. Nobody is called at night, and tests run at any hour. */

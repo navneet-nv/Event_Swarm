@@ -3,6 +3,7 @@ import {
   addSession,
   addSpeaker,
   expectNoAccessibilityProblems,
+  inbox,
   makeEvent,
   newEmail,
   signUp,
@@ -153,15 +154,11 @@ test('everybody in a session is written to after an approval, and can leave with
   await expect(page.getByText('Hello Dr. Maya Patel,')).toBeVisible();
   await expectNoAccessibilityProblems(page);
   await page.screenshot({ path: info.outputPath('message.png'), fullPage: true });
-  const inbox = async () =>
-    (await (
-      await request.get(`http://127.0.0.1:4100/test/emails?to=${encodeURIComponent(maya)}`)
-    ).json()) as { subject: string; text: string }[];
-  expect(await inbox()).toEqual([]);
+  expect(await inbox(request, maya)).toEqual([]);
 
   await page.getByRole('button', { name: 'Send to 1 person' }).click();
   await expect(page.getByText('Sent to 1 of 1')).toBeVisible();
-  const [email] = await inbox();
+  const [email] = await inbox(request, maya);
   expect(email?.subject).toBe('See you at Demo Fest');
   await page.getByRole('button', { name: /^Who got it/ }).click();
   await expect(page.getByRole('list', { name: /^Who got/ })).toContainText('Dr. Maya PatelSent');
@@ -181,7 +178,7 @@ test('everybody in a session is written to after an approval, and can leave with
   await page.getByLabel('Text', { exact: true }).fill('Hello again');
   await page.getByRole('button', { name: 'Look at it before it goes out' }).click();
   await expect(page.getByText('None of these people can be reached by email.')).toBeVisible();
-  expect(await inbox()).toHaveLength(1);
+  expect(await inbox(request, maya)).toHaveLength(1);
 }); // prettier-ignore
 
 test('a speaker is called after an approval, and the answer is there to read', async ({
@@ -408,6 +405,73 @@ test('another AI app reads the event with a key, until the key is taken back', a
   await page.getByRole('button', { name: 'Take it back' }).click();
   await expect(page.getByText('No app is connected.')).toBeVisible();
   expect((await ask()).status()).toBe(401);
+});
+
+test('a visitor registers, confirms, and has a ticket; the next one waits for a place', async ({
+  browser,
+  page,
+  request,
+}, info) => {
+  await makeEvent(page);
+  await page.getByRole('button', { name: 'Publish event' }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const publicPage = page.getByRole('link', { name: 'Open the public page' });
+  const address = (await publicPage.getAttribute('href')) ?? '';
+  await page.getByRole('link', { name: 'Tickets' }).click();
+  await page.getByLabel('Name of the ticket').fill('Visitor');
+  await page.getByLabel('Places').fill('1');
+  await page.getByRole('button', { name: 'Add ticket' }).click();
+  await expect(page.getByText('0 of 1 given out')).toBeVisible();
+  await page.getByRole('button', { name: 'Add a question' }).click();
+  await page.getByLabel('Question 1', { exact: true }).fill('What do you eat?');
+  await page.getByLabel('It has to be answered').check();
+  await page.getByRole('button', { name: 'Save questions' }).click();
+  await expect(page.getByText('Saved')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+
+  const other = await browser.newContext();
+  const visitor = await other.newPage();
+  const register = async (name: string, button: string) => {
+    const email = newEmail();
+    await visitor.goto(address);
+    await visitor.getByRole('button', { name: 'Register' }).click();
+    await visitor.getByLabel('Your name').fill(name);
+    await visitor.getByLabel('Your email address').fill(email);
+    await visitor.getByLabel('What do you eat?').fill('Everything');
+    await visitor.getByRole('button', { name: button }).click();
+    return email;
+  };
+  const linkTo = async (email: string) => {
+    await expect.poll(async () => (await inbox(request, email)).length).toBeGreaterThan(0);
+    const [message] = await inbox(request, email);
+    return /http\S+\/ticket\/\S+/.exec(message?.text ?? '')?.[0] ?? '';
+  };
+  const ben = await register('Ben Thomas', 'Get my ticket');
+  await expect(visitor.getByText('Look into your inbox')).toBeVisible();
+  await expectNoAccessibilityProblems(visitor);
+  await visitor.goto(await linkTo(ben));
+  await expectNoAccessibilityProblems(visitor);
+  await visitor.getByRole('button', { name: 'Yes, I confirm my place' }).click();
+  await expect(visitor.getByRole('img', { name: /Ben Thomas/ })).toBeVisible();
+  await expectNoAccessibilityProblems(visitor);
+  await visitor.screenshot({ path: info.outputPath('ticket.png'), fullPage: true });
+
+  await register('Carl', 'Wait for a place');
+  await expect(visitor.getByText('You are on the waiting list.')).toBeVisible();
+  await other.close();
+
+  await page.reload();
+  await expect(page.getByText('1 of 1 given out, 1 waiting')).toBeVisible();
+  const list = page.getByRole('list', { name: 'Registrations' });
+  await expect(list.getByText('Everything')).toHaveCount(2);
+  await expect(list.getByText('Has a ticket')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('tickets.png'), fullPage: true });
+
+  // Everybody with a ticket can be written to
+  await page.goto(page.url().replace('/tickets', '/messages'));
+  await page.getByLabel('Everybody with a ticket').check();
+  await expect(page.getByText('1 person')).toBeVisible();
 });
 
 test('a visitor finds the schedule on the public page, without an account', async ({

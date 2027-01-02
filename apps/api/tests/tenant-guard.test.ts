@@ -20,6 +20,7 @@ const WITHOUT_GUARD = [
   'Organization',
   'PublicAddress', // Asked by visitors, who belong to none. Says where an event is, not what is in it.
   'Stop', // Also has the switch for everybody
+  'TicketCode', // Asked by whoever holds a ticket. The code cannot be guessed and is the permission
   'User',
 ];
 

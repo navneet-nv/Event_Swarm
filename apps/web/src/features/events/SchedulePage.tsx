@@ -214,6 +214,9 @@ export function SchedulePage() {
                     <Link to="assistant">Assistant</Link>
                   </Button>
                   <Button asChild variant="outline" size="sm">
+                    <Link to="tickets">Tickets</Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
                     <Link to="messages">Messages</Link>
                   </Button>
                   <Button asChild variant="outline" size="sm">

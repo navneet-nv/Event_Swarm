@@ -18,4 +18,5 @@ import '../modules/people/person.model.ts';
 import '../modules/runs/run.models.ts';
 import '../modules/schedule/schedule.models.ts';
 import '../modules/stop-switch/stop-switch.model.ts';
+import '../modules/tickets/ticket.models.ts';
 import '../modules/users/user.model.ts';

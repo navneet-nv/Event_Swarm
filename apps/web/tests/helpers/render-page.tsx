@@ -21,6 +21,8 @@ import { PeoplePage } from '../../src/features/people/PeoplePage';
 import { ProposalsPage } from '../../src/features/proposals/ProposalsPage';
 import { PublicEventPage } from '../../src/features/public/PublicEventPage';
 import { UnsubscribePage } from '../../src/features/public/UnsubscribePage';
+import { TicketPage } from '../../src/features/public/TicketPage';
+import { TicketsPage } from '../../src/features/tickets/TicketsPage';
 import { createApiClient } from '../../src/lib/api-client';
 import { ApiClientContext } from '../../src/lib/api-client-context';
 import { createQueryClient } from '../../src/lib/query-client';
@@ -42,6 +44,8 @@ export function renderPage(address: string) {
       { path: '/app/orgs/:orgId/events/:eventId/helpline', Component: HelplinePage },
       { path: '/app/orgs/:orgId/events/:eventId/messages', Component: MessagesPage },
       { path: '/app/orgs/:orgId/events/:eventId/calls', Component: CallsPage },
+      { path: '/app/orgs/:orgId/events/:eventId/tickets', Component: TicketsPage },
+      { path: '/ticket/:code', Component: TicketPage },
       { path: '/unsubscribe/:token', Component: UnsubscribePage },
       { path: '/app/orgs/:orgId/events/:eventId/connect', Component: ConnectPage },
       { path: '/app/orgs/:orgId/events/:eventId/assistant', Component: AssistantPage },

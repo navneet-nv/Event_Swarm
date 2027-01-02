@@ -13,6 +13,7 @@ import { isDuplicateKey } from '../../lib/mongo-errors.ts';
 import { readPage } from '../../lib/page.ts';
 import type { OrgContext } from '../../middleware/require-org.ts';
 import * as audit from '../audit/audit.repo.ts';
+import { removeAll as removeTickets } from '../tickets/ticket.repo.ts';
 import { removeAll as removeHelpline } from '../helpline/helpline.repo.ts';
 import * as sessions from '../schedule/session.repo.ts';
 import { insertAddress, makeSlug, removeAddress } from './address.ts';
@@ -107,6 +108,7 @@ export async function deleteEvent(org: OrgContext, eventId: string): Promise<voi
     await events.deleteEvent(org.id, eventId, session);
     await removeAddress(eventId, session);
     await removeHelpline({ organizationId: org.id, eventId }, session);
+    await removeTickets({ organizationId: org.id, eventId }, session);
     await audit.record(org, 'event.deleted', eventId, session, { name: event.name });
   });
 }

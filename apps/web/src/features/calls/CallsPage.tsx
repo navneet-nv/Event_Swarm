@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { LanguageSelect } from '@/features/assistant/voice/LanguageSelect';
 import { useSchedule } from '@/features/events/api';
 import { useMessageStatus, usePrepareMessage } from '@/features/messages/api';
-import { peopleOf, WhoGetsIt } from '@/features/messages/WhoGetsIt';
+import { peopleOf, WhoGetsIt, type Audience } from '@/features/messages/WhoGetsIt';
 import { useOrganization } from '@/features/organizations/api';
 import { ProposalCard } from '@/features/proposals/ProposalCard';
 import { CallLists } from './CallLists';
@@ -28,7 +28,7 @@ function Compose({ orgId, role, event, sessions }: ComposeProps) {
   const [question, setQuestion] = useState('');
   const [language, setLanguage] = useState<VoiceLanguage>('en');
   // Calling everybody is never what somebody wants without thinking about it
-  const [chosen, setChosen] = useState<string[] | null>([]);
+  const [chosen, setChosen] = useState<Audience>({ kind: 'sessions', ids: [] });
   const personIds = peopleOf(sessions, chosen);
   const isTooMany = personIds.length > MAX_CALLS;
   const submit = (form: FormEvent) => {

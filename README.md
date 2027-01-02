@@ -47,6 +47,14 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
 
 ![A visitor asks where to park, and sees from which article the answer comes](docs/images/helpline.png)
 
+**Registration and tickets**
+
+- Kinds of tickets with limits, and a form with your own questions, built without code
+- 200 people who want the last 50 places at the same moment get exactly 50
+- A place is held for 30 minutes until the address is confirmed. What nobody confirms goes to the waiting list, in order
+- The ticket is a page with a QR code. Who cannot come gives it back with one click
+- Everybody with a ticket can be written to, and the list can be saved for Excel
+
 **Running an event**
 
 - Organisations with six roles, invitations, and events in their own time zone

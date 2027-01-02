@@ -1,4 +1,10 @@
-import { CALL_STATUSES, FILE_STATUSES, IMPORT_STATUSES, MAX_FILE_BYTES } from '@elswarm/shared';
+import {
+  CALL_STATUSES,
+  FILE_STATUSES,
+  IMPORT_STATUSES,
+  MAX_FILE_BYTES,
+  REGISTRATION_STATUSES,
+} from '@elswarm/shared';
 import mongoose from 'mongoose';
 import { NEEDS_APPROVAL, TRANSITIONS } from '../modules/approvals/proposal.model.ts';
 import { CALL_LIST_STATUSES } from '../modules/calls/call.models.ts';
@@ -98,6 +104,19 @@ const RULES: Record<string, Record<string, unknown>> = {
     organizationId: { $type: 'objectId' },
     listId: { $type: 'objectId' },
     status: { $in: [...CALL_STATUSES] },
+  },
+  TicketType: {
+    $and: [
+      { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
+      { taken: { $gte: 0 } },
+    ],
+  },
+  RegistrationForm: { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
+  Registration: {
+    organizationId: { $type: 'objectId' },
+    eventId: { $type: 'objectId' },
+    ticketTypeId: { $type: 'objectId' },
+    status: { $in: [...REGISTRATION_STATUSES] },
   },
   Suppression: { organizationId: { $type: 'objectId' }, address: { $type: 'string' } },
   AuditSeal: { hash: { $regex: '^[0-9a-f]{64}$' } },

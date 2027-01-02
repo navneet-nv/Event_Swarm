@@ -1,13 +1,13 @@
 import { can, type Article, type Helpline, type OpenQuestion } from '@elswarm/shared';
-import { useId, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { Check } from '@/components/Check';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { QueryState } from '@/components/QueryState';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { useAiStatus } from '@/features/assistant/api';
 import { useSchedule } from '@/features/events/api';
 import { useOrganization } from '@/features/organizations/api';
@@ -22,23 +22,6 @@ import {
 type Ids = { orgId: string; eventId: string };
 type Changes = ReturnType<typeof useArticleChanges>;
 const showError = { onError: (error: Error) => toast.error(error.message) };
-
-function Check(props: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  const id = useId();
-  const { label, checked, onChange } = props;
-  return (
-    <div className="flex items-center gap-2">
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="size-4 accent-primary"
-      />
-      <Label htmlFor={id}>{label}</Label>
-    </div>
-  );
-}
 
 /** How the helpline presents itself. What it may do is fixed, and not a setting. */
 function SetupForm({ orgId, eventId, saved }: Ids & { saved: Helpline }) {

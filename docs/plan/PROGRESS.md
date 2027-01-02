@@ -44,7 +44,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [ ] S4-T01 · Design system and app frame
 - [ ] S4-T02 · Create an event
 - [ ] S4-T03 · Schedule board, approvals and chat. Inbox and chat work. **Open:** the board
-- [ ] S4-T04 · Public event page and registration. The page with text and schedule works. **Open:** sponsors, share images and everything about registration
+- [ ] S4-T04 · Public event page and registration. The page with text and schedule works. Registration has kinds of tickets with limits, a form that is built without code, places that are held until an address is confirmed, a waiting list in order, and a ticket with a QR code. **Open:** sponsors, share images, teams, promo codes, conditions in the form, a question for the age, and a check against bots (Turnstile needs a key)
 - [ ] S4-T05 · Payments
 - [ ] S4-T06 · QR tickets and check-in without internet
 - [ ] S4-T07 · Email that arrives. Sending with Resend instead of SES, one click to leave, news about bounces and complaints, and a stop when more than 4% fail. **Open:** a real account with a domain (SPF, DKIM, DMARC), invitations by email, a second approval for large lists, emails with pictures

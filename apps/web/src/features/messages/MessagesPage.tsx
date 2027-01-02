@@ -1,4 +1,11 @@
-import { can, unknownPlaceholders, type Event, type Role, type Session } from '@elswarm/shared';
+import {
+  can,
+  MAX_RECIPIENTS,
+  unknownPlaceholders,
+  type Event,
+  type Role,
+  type Session,
+} from '@elswarm/shared';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { QueryState } from '@/components/QueryState';
@@ -10,7 +17,8 @@ import { useOrganization } from '@/features/organizations/api';
 import { ProposalCard } from '@/features/proposals/ProposalCard';
 import { useMessageStatus, usePrepareMessage } from './api';
 import { CampaignList } from './CampaignList';
-import { peopleOf, WhoGetsIt } from './WhoGetsIt';
+import { useTicketHolders } from '@/features/tickets/api';
+import { peopleOf, WhoGetsIt, type Audience } from './WhoGetsIt';
 
 type ComposeProps = { orgId: string; role: Role; event: Event; sessions: Session[] };
 
@@ -18,8 +26,10 @@ function Compose({ orgId, role, event, sessions }: ComposeProps) {
   const prepare = usePrepareMessage(orgId);
   const [subject, setSubject] = useState('');
   const [text, setText] = useState('');
-  const [chosen, setChosen] = useState<string[] | null>(null);
-  const personIds = peopleOf(sessions, chosen);
+  const [chosen, setChosen] = useState<Audience>({ kind: 'schedule' });
+  const holders = useTicketHolders(orgId, event.id, chosen.kind === 'tickets');
+  const personIds = peopleOf(sessions, chosen, holders.data);
+  const isTooMany = personIds.length > MAX_RECIPIENTS;
   const [unknown] = unknownPlaceholders(`${subject} ${text}`);
   const submit = (form: FormEvent) => {
     form.preventDefault();
@@ -50,6 +60,7 @@ function Compose({ orgId, role, event, sessions }: ComposeProps) {
         question="Who gets it?"
         event={event}
         sessions={sessions}
+        hasTickets
         value={chosen}
         onChange={setChosen}
       />
@@ -84,6 +95,7 @@ function Compose({ orgId, role, event, sessions }: ComposeProps) {
             !subject.trim() ||
             !text.trim() ||
             personIds.length === 0 ||
+            isTooMany ||
             unknown !== undefined ||
             prepare.isPending
           }
@@ -91,7 +103,12 @@ function Compose({ orgId, role, event, sessions }: ComposeProps) {
           Look at it before it goes out
         </Button>
         <span role="status" className="text-sm text-muted-foreground">
-          {personIds.length === 1 ? '1 person' : `${personIds.length || 'No'} people`}
+          {holders.isLoading
+            ? 'Counting…'
+            : personIds.length === 1
+              ? '1 person'
+              : `${personIds.length || 'No'} people`}
+          {isTooMany && `. At most ${MAX_RECIPIENTS} can be written to at once`}
         </span>
       </div>
     </form>

@@ -242,15 +242,16 @@ it('housekeeping forgets what never arrived, and asks again for a check', async 
     FileModel.collection.updateMany({}, { $set: { createdAt: new Date(Date.now() - ms) } });
   const added: unknown[] = [];
   const queue = {
+    addOrLater: () => Promise.resolve(),
     add: (name: string, data: object) => {
       added.push({ name, ...data });
       return Promise.resolve();
     },
   };
-  await keepHouse(queue);
+  await keepHouse(queue, false);
   expect(added).toEqual([]);
   await age(11 * 60_000);
-  await keepHouse(queue);
+  await keepHouse(queue, false);
   expect(added).toMatchObject([{ name: 'file.check', fileId: stuck.file.id }]);
   expect((await world.call('get', path(`/${late.file.id}`))).status).toBe(404);
 });

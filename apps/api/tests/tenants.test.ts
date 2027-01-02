@@ -9,8 +9,10 @@ import {
   type OpenQuestion,
   type Permission,
   type Person,
+  type Registration,
   type Room,
   type Run,
+  type TicketType,
 } from '@elswarm/shared';
 import type { Express } from 'express';
 import { Types } from 'mongoose';
@@ -113,12 +115,23 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       changedAt: new Date(),
     },
   ]);
+  const ticketType = await world.make<TicketType>(`${world.base}/ticket-types`, {
+    name: 'Visitor',
+  });
+  const registration = await world.make<Registration>(`${world.base}/registrations`, {
+    ticketTypeId: ticketType.id,
+    name: 'A guest',
+  });
+  const unused = await world.make<TicketType>(`${world.base}/ticket-types`, { name: 'Press' });
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
   const [failedJob] = (failed.body as { data: FailedJob[] }).data;
   return {
     ...world,
     setImport,
-    bodies: bodiesFor(world, proposal, file),
+    bodies: {
+      ...bodiesFor(world, proposal, file),
+      'post /events/:eventId/registrations': { ticketTypeId: unused.id, name: 'Stolen' },
+    },
     ids: {
       orgId: world.org.id,
       eventId: world.event.id,
@@ -138,6 +151,8 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       campaignId: campaign?.id as string,
       listId: list?.id as string,
       callId: call?.id as string,
+      ticketTypeId: unused.id,
+      registrationId: registration.id,
     },
   };
 }
@@ -152,6 +167,12 @@ const inside = routesOf(app)
     ...route,
     name: `${route.method} ${route.path.replace('/orgs/:orgId', '')}`,
   }));
+
+/** What these say for our own IDs here, because of something that has nothing to do with the owner. */
+const OTHERWISE: Record<string, number> = {
+  'post /proposals/:proposalId/practice': 400, // It is for calls, and this proposal is about the schedule
+  'post /registrations/:registrationId/send': 503, // No email service is connected
+};
 
 /** Parameters that are not IDs, so there is nothing of somebody else to name. */
 const PLAIN: Record<string, string> = { number: '0' };
@@ -189,9 +210,9 @@ describe('another organisation', () => {
     }
     // The same request with our own IDs works, so the 404s above were really about the owner
     await mine.setImport(route.name);
-    // Practising is for calls, and this proposal is about the schedule
-    const good = route.path.endsWith('/practice') ? 401 : 300;
-    expect((await call({})).status).toBeLessThan(good);
+    const { status } = await call({});
+    if (OTHERWISE[route.name]) expect(status).toBe(OTHERWISE[route.name]);
+    else expect(status).toBeLessThan(300);
   });
 
   it.each(['room', 'person'])('cannot lend its %s', async (what) => {
@@ -263,6 +284,11 @@ describe('members', () => {
     expect(open.map(({ method, path }) => `${method} ${path}`)).toEqual([
       'get /public/events/:slug',
       'post /public/events/:slug/visits',
+      'get /public/events/:slug/registration',
+      'post /public/events/:slug/registration',
+      'get /public/tickets/:code',
+      'post /public/tickets/:code/confirm',
+      'post /public/tickets/:code/cancel',
       'get /public/events/:slug/runs',
       'post /public/events/:slug/runs',
       'get /public/events/:slug/runs/:runId',

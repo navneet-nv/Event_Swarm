@@ -6,6 +6,7 @@ import { readPage } from '../../lib/page.ts';
 import type { OrgContext } from '../../middleware/require-org.ts';
 import * as audit from '../audit/audit.repo.ts';
 import * as sessions from '../schedule/session.repo.ts';
+import { hasLiveTicket } from '../tickets/ticket.repo.ts';
 import type { PersonDoc } from './person.model.ts';
 import * as people from './person.repo.ts';
 
@@ -85,6 +86,9 @@ export async function deletePerson(org: OrgContext, personId: string): Promise<v
         'person-in-use',
         `${person.name} is in ${count === 1 ? 'a session' : `${count} sessions`}. Take them out of it first.`,
       );
+    }
+    if (await hasLiveTicket(org.id, personId, session)) {
+      throw conflict('person-in-use', `${person.name} has a ticket. Cancel it first.`);
     }
     await people.remove(org.id, personId, session);
     await audit.record(org, 'person.deleted', personId, session);

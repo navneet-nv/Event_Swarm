@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { formatDay, formatTime } from '@/features/events/format';
 import { useApiClient } from '@/lib/api-client-context';
 import { PublicHelpline } from './PublicHelpline';
+import { PublicRegistration } from './PublicRegistration';
 import { PublicRoot } from './PublicRoot';
 
 function usePublicEvent(slug: string) {
@@ -79,6 +80,7 @@ function EventView({ event }: { event: PublicEvent }) {
         </p>
       </header>
       {about && <p className="max-w-prose whitespace-pre-line">{about}</p>}
+      <PublicRegistration slug={event.slug} />
       {event.helpline && <PublicHelpline slug={event.slug} helpline={event.helpline} />}
       <section aria-labelledby="schedule" className="space-y-6">
         <div>

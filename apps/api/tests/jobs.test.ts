@@ -162,13 +162,13 @@ describe('housekeeping', () => {
     // The job is gone, as after a restart of Redis without a disk
     await redis.del(...(await redis.keys(`${prefix}:jobs:*`)));
     const add = vi.spyOn(jobs, 'add');
-    await keepHouse(jobs);
+    await keepHouse(jobs, false);
     expect(add, 'too early').not.toHaveBeenCalled();
     await ProposalModel.collection.updateMany(
       {},
       { $set: { createdAt: new Date(Date.now() - 61_000) } },
     );
-    await keepHouse(jobs);
+    await keepHouse(jobs, false);
     add.mockRestore();
     start();
     await soon(async () => expect((await read(proposal)).status).toBe('done'));
@@ -178,7 +178,7 @@ describe('housekeeping', () => {
     const old = await makeProposal(world);
     await ProposalModel.collection.updateMany({}, { $set: { expiresAt: new Date(0) } });
     const fresh = await world.make<Proposal>(`${orgPath()}/proposals`, moveKeynote(world));
-    await keepHouse(jobs);
+    await keepHouse(jobs, false);
     const saved = await ProposalModel.find({ organizationId: world.org.id }).sort({ _id: 1 });
     expect(saved.map(({ id, status }) => [id, status])).toEqual([
       [old.id, 'expired'],

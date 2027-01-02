@@ -52,6 +52,12 @@ export const JOBS = {
     id: ({ listId, round }) => `${listId}.${round}`,
     label: 'Call people',
   }),
+  'ticket.send': job({
+    queue: 'email',
+    data: z.strictObject({ organizationId: IdSchema, registrationId: IdSchema, at: z.number() }),
+    id: ({ registrationId, at }) => `${registrationId}.${at}`,
+    label: 'Send a ticket',
+  }),
   'file.check': job({
     queue: 'default',
     data: z.strictObject({ organizationId: IdSchema, fileId: IdSchema }),

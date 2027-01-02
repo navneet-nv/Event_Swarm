@@ -38,6 +38,17 @@ export async function suppress(
   );
 }
 
+/** An address that does not exist, or whose owner marked us as unwanted. Nothing at all goes there. */
+export async function isDead(organizationId: string, address: string): Promise<boolean> {
+  const reason = mongoose.trusted({ $in: ['bounced', 'complained'] satisfies Reason[] });
+  const found = await SuppressionModel.exists({
+    organizationId,
+    address: address.toLowerCase(),
+    reason,
+  });
+  return found !== null;
+}
+
 /** Which of these addresses must not get anything. */
 export async function suppressedOf(
   organizationId: string,

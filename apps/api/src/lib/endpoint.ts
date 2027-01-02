@@ -1,4 +1,4 @@
-import { SlugSchema, type Permission } from '@elswarm/shared';
+import { SlugSchema, TicketCodeSchema, type Permission } from '@elswarm/shared';
 import type { Request, RequestHandler, Response, Router } from 'express';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth-provider.ts';
@@ -64,6 +64,7 @@ const IdSchema = z.string().regex(/^[0-9a-f]{24}$/);
 const OTHERS: Record<string, z.ZodType<string | number>> = {
   number: z.coerce.number().int().min(0).max(1_000_000_000),
   slug: SlugSchema,
+  code: TicketCodeSchema,
 };
 
 function readParams(req: Request): Record<string, string | number> {
