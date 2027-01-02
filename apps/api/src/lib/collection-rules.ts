@@ -71,6 +71,12 @@ const RULES: Record<string, Record<string, unknown>> = {
     status: { $in: [...IMPORT_STATUSES] },
   },
   ImportRow: { organizationId: { $type: 'objectId' }, importId: { $type: 'objectId' } },
+  AccessKey: {
+    organizationId: { $type: 'objectId' },
+    userId: { $type: 'objectId' },
+    // A hash, never the key itself
+    keyHash: { $regex: '^[0-9a-f]{64}$' },
+  },
   FailedJob: { organizationId: { $type: 'objectId' }, name: { $type: 'string' } },
   Campaign: {
     organizationId: { $type: 'objectId' },

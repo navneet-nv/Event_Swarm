@@ -216,7 +216,7 @@ async function proposeChanges(
       },
       reason: why,
     },
-    'agent:assistant',
+    `agent:${context.agent}`,
   );
   const clock = (iso: string) => toLocal(iso, event.timezone).replace('T', ' ');
   const say = (content: (typeof proposal.preview.changes)[number]['after']) =>

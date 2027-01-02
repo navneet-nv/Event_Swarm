@@ -37,7 +37,7 @@ type Options = {
 };
 
 /** What goes back to the model when a tool refuses. It can correct itself with that. */
-function problemOf(error: unknown): string {
+export function problemOf(error: unknown): string {
   if (error instanceof AppError) return error.detail;
   if (error instanceof z.ZodError) {
     return error.issues.map(({ path, message }) => `${path.join('.')}: ${message}`).join('. ');

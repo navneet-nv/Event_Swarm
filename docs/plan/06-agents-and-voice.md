@@ -44,8 +44,8 @@ Voice and text use the same agent, the same tools and the same limits. Voice onl
 | A5 | Evaluation cases in English, Hindi and both mixed, and attacks | S3-T03, T11 |
 | A6 | Phone calls, each one or each list approved by a person | S4-T08 |
 
-Done so far: A1 and A2. Neither has spoken with a real provider yet, only with stand-ins that follow the
-documentation of each one.
+Done so far: A1, A2 and A4, and the cases of A5. None has spoken with a real model or voice yet, only with
+stand-ins that follow the documentation of each provider.
 
 ## How a talk works
 

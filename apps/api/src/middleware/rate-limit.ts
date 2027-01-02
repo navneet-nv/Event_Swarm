@@ -18,7 +18,7 @@ export type RateLimiter = {
    */
   limitPerIp(max: number, windowMs: number): RequestHandler;
   /** The same for one signed-in user, either for everything or for requests that change something. */
-  limitPerUser(kind: 'all' | 'writes', max: number, windowMs: number): RequestHandler;
+  limitPerUser(kind: 'all' | 'writes' | 'mcp', max: number, windowMs: number): RequestHandler;
   /**
    * Protects paid services. Refuses if Redis is down, so costs can never run away. `what` is named
    * in the message: "You have used all 20 AI requests for today."

@@ -186,7 +186,11 @@ export function AssistantPage() {
             <h1 className="display text-3xl">Assistant</h1>
             <p className="text-muted-foreground">
               It reads the schedule and prepares changes. You decide about each of them. AI can make
-              mistakes.
+              mistakes. You can also{' '}
+              <Link to="../connect" relative="path" className="underline">
+                connect another AI app
+              </Link>
+              .
             </p>
           </div>
           <QueryState query={organization}>

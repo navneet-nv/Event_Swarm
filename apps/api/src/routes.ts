@@ -4,6 +4,7 @@ import type { AppDependencies } from './app.ts';
 import { orgEndpoints, userEndpoints } from './lib/endpoint.ts';
 import { requireOrg } from './middleware/require-org.ts';
 import { createRequireUser } from './middleware/require-user.ts';
+import { addAccessKeyRoutes } from './modules/access-keys/access-key.routes.ts';
 import { addProposalRoutes } from './modules/approvals/proposal.routes.ts';
 import { addAuditRoutes } from './modules/audit/audit.routes.ts';
 import { addEventRoutes } from './modules/events/event.routes.ts';
@@ -52,6 +53,7 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addScheduleRoutes(org);
   addProposalRoutes(org, jobs);
   addRunRoutes(org, runner, voice);
+  addAccessKeyRoutes(org);
   addStopRoutes(org);
   addFileRoutes(org, dependencies);
   addImportRoutes(org, jobs);

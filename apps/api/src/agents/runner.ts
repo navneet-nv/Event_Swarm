@@ -127,7 +127,7 @@ export function createRunner({ model, logger, dailyTokens }: Options): Runner {
 
     try {
       await save({ type: 'started' });
-      const context: AgentContext = { org, eventId };
+      const context: AgentContext = { org, eventId, agent: 'assistant' };
       const system = organizerPrompt(await loadSchedule(context), { channel: run.channel });
       const steps = runAgent({
         model: using,
@@ -169,7 +169,7 @@ export function createRunner({ model, logger, dailyTokens }: Options): Runner {
   async function begin(org: OrgContext, eventId: string, question: Question) {
     const using = await requireAllowed(org.id);
     // A 404 now and not in the middle of an answer
-    await loadSchedule({ org, eventId });
+    await loadSchedule({ org, eventId, agent: 'assistant' });
     const run = await runs.insert({
       organizationId: org.id,
       eventId,

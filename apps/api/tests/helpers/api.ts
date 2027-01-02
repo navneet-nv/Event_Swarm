@@ -120,6 +120,7 @@ export const bodiesFor = (
   'post /events/:eventId/schedule/versions/:number/restore': { scheduleVersion: 1 },
   'post /events/:eventId/runs': { text: 'What is on?', conversationId: null },
   'post /events/:eventId/voice': { conversationId: null, language: 'multi' },
+  'post /events/:eventId/access-keys': { name: 'My app' },
   'post /files': { name: 'guests.csv', size: 10 },
   'post /imports': { fileId: file.id, kind: 'people', eventId: null },
   'post /imports/:importId/check': { columns: { name: 0 }, isDayFirst: true },

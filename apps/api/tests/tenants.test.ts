@@ -1,6 +1,7 @@
 import {
   can,
   ROLES,
+  type CreatedAccessKey,
   type CreatedFile,
   type FailedJob,
   type Import,
@@ -82,6 +83,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
   const run = await world.make<Run>(`${world.base}/runs`, { text: 'What is on?' });
   // Until its last event, so that nothing of it happens during a test
   await world.call('get', `${world.base}/runs/${run.id}/events`);
+  const key = await world.make<CreatedAccessKey>(`${world.base}/access-keys`, { name: 'My app' });
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
   const [failedJob] = (failed.body as { data: FailedJob[] }).data;
   return {
@@ -101,6 +103,7 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       fileId: file.id,
       importId: imported.id,
       runId: run.id,
+      keyId: key.id,
     },
   };
 }

@@ -27,8 +27,8 @@ it('every route of the API is in the contract', () => {
   const all = (stack: Layer[]): string[] =>
     stack.flatMap(({ route, handle }) => (route ? [route.path] : all(handle.stack ?? [])));
   const paths = all((app as unknown as { router: { stack: Layer[] } }).router.stack);
-  // For the host, and for browsers that send or fetch a file with a link
-  const others = ['/health', '/ready', '/uploads/:token', '/downloads/:token'];
+  // For the host, for browsers that send or fetch a file with a link, and for other AI apps
+  const others = ['/health', '/ready', '/uploads/:token', '/downloads/:token', '/mcp'];
   expect(paths.filter((path) => others.includes(path))).toHaveLength(others.length);
   expect(routesOf(app)).toHaveLength(paths.length - others.length);
 });

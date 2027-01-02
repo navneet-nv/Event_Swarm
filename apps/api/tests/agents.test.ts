@@ -195,7 +195,7 @@ describe('the tools', () => {
   const use = (name: string, input: unknown) => {
     const tool = ORGANIZER_TOOLS.find((candidate) => candidate.name === name);
     if (!tool) throw new Error(`no tool ${name}`);
-    return tool.run({ org: org(), eventId: world.event.id }, input);
+    return tool.run({ org: org(), eventId: world.event.id, agent: 'assistant' }, input);
   };
   const everything = async () =>
     JSON.stringify(

@@ -1,4 +1,5 @@
 // Importing a model registers it with mongoose. Add new models here.
+import '../modules/access-keys/access-key.model.ts';
 import '../modules/approvals/proposal.model.ts';
 import '../modules/audit/audit.model.ts';
 import '../modules/audit/seal.model.ts';

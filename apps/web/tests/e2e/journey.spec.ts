@@ -289,3 +289,42 @@ test('a late keynote: say it, see the change, approve it, and find it in the sch
   await page.getByRole('link', { name: 'Demo Fest' }).click();
   await expect(page.getByText('09:30–10:30')).toBeVisible();
 });
+
+test('another AI app reads the event with a key, until the key is taken back', async ({
+  page,
+  request,
+}) => {
+  await makeEvent(page);
+  await page.getByRole('link', { name: 'Assistant' }).click();
+  await page.getByRole('link', { name: 'connect another AI app' }).click();
+  await page.getByLabel('Which app is the key for?').fill('Desk helper');
+  await page.getByRole('button', { name: 'Make a key' }).click();
+  const key = await page.getByLabel('Access key', { exact: true }).inputValue();
+  const address = await page.getByLabel('Address of the MCP server', { exact: true }).inputValue();
+  await expectNoAccessibilityProblems(page);
+
+  const ask = () =>
+    request.post(address, {
+      headers: {
+        Authorization: `Bearer ${key}`,
+        Accept: 'application/json, text/event-stream',
+      },
+      data: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'find_sessions',
+          arguments: { text: 'keynote', day: null, room: null, person: null },
+        },
+      },
+    });
+  const answer = await ask();
+  expect(answer.status()).toBe(200);
+  expect(await answer.text()).toContain('Opening keynote');
+
+  await page.getByRole('button', { name: 'Take back: Desk helper' }).click();
+  await page.getByRole('button', { name: 'Take it back' }).click();
+  await expect(page.getByText('No app is connected.')).toBeVisible();
+  expect((await ask()).status()).toBe(401);
+});

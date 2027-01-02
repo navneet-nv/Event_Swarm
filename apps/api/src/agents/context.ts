@@ -12,7 +12,12 @@ import * as sessions from '../modules/schedule/session.repo.ts';
  * Who asks, and about which event. It comes from the request and never from the model, so there is no
  * sentence that leads to the data of somebody else.
  */
-export type AgentContext = { org: OrgContext; eventId: string };
+export type AgentContext = {
+  org: OrgContext;
+  eventId: string;
+  /** Who suggests something: our own assistant, or the name of another AI app. */
+  agent: string;
+};
 
 /** A session as the model sees it: short, with times as they are on the wall at the event. */
 export type SessionLine = {

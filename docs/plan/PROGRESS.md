@@ -33,7 +33,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [ ] S3-T09 · Budget and logistics
 - [ ] S3-T10 · Q&A with sources
 - [ ] S3-T11 · Safety
-- [ ] S3-T12 · Open it to other AI apps
+- [x] S3-T12 · Open it to other AI apps · done for the version of 2026-07-28 and for older clients. People make a key for each app and can take it back. **Open:** sign-in with OAuth instead of a key, which Clerk offers
 - [x] S3-T13 · Live progress · done
 - [ ] S3-T14 · The watch officer
 - [ ] Gate 3

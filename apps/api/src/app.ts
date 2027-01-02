@@ -7,6 +7,7 @@ import type { Runner } from './agents/runner.ts';
 import type { JobSender } from './jobs/job-sender.ts';
 import type { Logger } from './lib/logger.ts';
 import type { RateLimiter } from './middleware/rate-limit.ts';
+import { createMcpRouter } from './mcp/mcp.routes.ts';
 import { createCors } from './middleware/cors.ts';
 import { createErrorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import type { Idempotency } from './middleware/idempotency.ts';
@@ -70,6 +71,7 @@ export function createApp(dependencies: AppDependencies): Express {
     '/api/v1',
     rateLimiter.limitPerIp(1200, MINUTE_MS),
     createLinkRouter(dependencies),
+    createMcpRouter(dependencies),
     createApiRouter(dependencies),
   );
   app.use(notFoundHandler);

@@ -17,6 +17,7 @@ Plan and run an event from one place. This is version 2, built from scratch. The
   with OpenAI, Gemini or any other service with the same API, and every step can be followed live
 - Talk to the assistant in the browser, in English, Hindi or both mixed, and interrupt it at any time. Speech comes
   from OpenAI, Deepgram, ElevenLabs or Sarvam, with your own keys
+- An MCP server with the same tools, for other AI apps. Each app gets a key for one event that can be taken back
 - Proposals: an action is suggested, a person approves exactly that content, and only then it is carried out
 - A stop switch for each organisation, and one for all: `pnpm --filter api stop-switch on`
 - Import people and schedules from CSV or Excel: match the columns, see what every row would do, then confirm.

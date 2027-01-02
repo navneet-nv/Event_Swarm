@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router/dom';
 import { Toaster } from '../../src/components/ui/sonner';
 import { ActionsPage } from '../../src/features/actions/ActionsPage';
 import { AssistantPage } from '../../src/features/assistant/AssistantPage';
+import { ConnectPage } from '../../src/features/connect/ConnectPage';
 import { EventsPage } from '../../src/features/events/EventsPage';
 import { HistoryPage } from '../../src/features/events/HistoryPage';
 import { SchedulePage } from '../../src/features/events/SchedulePage';
@@ -32,6 +33,7 @@ export function renderPage(address: string) {
       { path: '/app/orgs/:orgId/events/:eventId/import', Component: StartImportPage },
       { path: '/app/orgs/:orgId/imports/:importId', Component: ImportPage },
       { path: '/app/orgs/:orgId/proposals', Component: ProposalsPage },
+      { path: '/app/orgs/:orgId/events/:eventId/connect', Component: ConnectPage },
       { path: '/app/orgs/:orgId/events/:eventId/assistant', Component: AssistantPage },
       { path: '/app/orgs/:orgId/actions', Component: ActionsPage },
       { path: '/app/orgs/:orgId/people', Component: PeoplePage },
