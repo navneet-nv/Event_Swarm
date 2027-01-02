@@ -11,7 +11,9 @@ export type ToolCall = {
 };
 
 export type Message =
-  | { role: 'system' | 'user'; content: string }
+  | { role: 'system'; content: string }
+  /** `image` is a picture as a data address. Not every model can look at one. */
+  | { role: 'user'; content: string; image?: string }
   | { role: 'assistant'; content: string; toolCalls?: ToolCall[] }
   | { role: 'tool'; callId: string; content: string };
 
@@ -20,7 +22,13 @@ export type ModelPart =
   | { type: 'tool_call'; call: ToolCall }
   | { type: 'usage'; input: number; output: number };
 
-export type ModelRequest = { messages: Message[]; tools: ToolSpec[]; signal: AbortSignal };
+export type ModelRequest = {
+  messages: Message[];
+  tools: ToolSpec[];
+  signal: AbortSignal;
+  /** For a form that has to be filled in: the one tool that has to be used. */
+  mustUse?: string;
+};
 
 /** A language model, whoever runs it. Only this file and agents/providers know about providers. */
 export type Model = {

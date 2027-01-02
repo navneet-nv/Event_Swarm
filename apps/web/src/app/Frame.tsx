@@ -20,6 +20,8 @@ import {
   UserCogIcon,
   UsersIcon,
   type LucideIcon,
+  HandshakeIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router';
@@ -54,6 +56,13 @@ const EVENT: Group[] = [
     items: [
       { text: 'Messages', to: '/messages', icon: MailIcon, allow: 'event:edit' },
       { text: 'Calls', to: '/calls', icon: PhoneIcon, allow: 'event:edit' },
+    ],
+  },
+  {
+    title: 'Money',
+    items: [
+      { text: 'Budget', to: '/money', icon: WalletIcon, allow: 'money:view' },
+      { text: 'Sponsors', to: '/sponsors', icon: HandshakeIcon, allow: 'money:view' },
     ],
   },
   {

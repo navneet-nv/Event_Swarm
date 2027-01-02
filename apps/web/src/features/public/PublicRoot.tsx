@@ -5,14 +5,21 @@ import { ApiClientContext } from '@/lib/api-client-context';
 import { createQueryClient } from '@/lib/query-client';
 import { readVisit } from './visit';
 
-type Props = { slug?: string; door?: string; judge?: string; children: ReactNode };
+type Props = {
+  slug?: string;
+  door?: string;
+  judge?: string;
+  sponsor?: string;
+  children: ReactNode;
+};
 /** For pages that nobody signs in for. The sign-in service is not even loaded there. */
-export function PublicRoot({ slug, door, judge, children }: Props) {
+export function PublicRoot({ slug, door, judge, sponsor, children }: Props) {
   const [api] = useState(() =>
     createApiClient({
       baseUrl: String(import.meta.env['VITE_API_URL']),
       ...(door && { door }),
       ...(judge && { judge }),
+      ...(sponsor && { sponsor }),
       ...(slug && { getVisit: () => readVisit(slug)?.visit ?? null }),
     }),
   );

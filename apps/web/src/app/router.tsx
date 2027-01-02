@@ -29,6 +29,12 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        path: '/sponsor',
+        lazy: async () => ({
+          Component: (await import('@/features/money/SponsorPage')).SponsorPage,
+        }),
+      },
+      {
         path: '/certificate/:code?',
         lazy: async () => ({
           Component: (await import('@/features/attendee/CertificatePage')).CertificatePage,
@@ -176,6 +182,18 @@ export const routes: RouteObject[] = [
                         path: '/app/orgs/:orgId/events/:eventId/contest',
                         lazy: async () => ({
                           Component: (await import('@/features/contest/ContestPage')).ContestPage,
+                        }),
+                      },
+                      {
+                        path: '/app/orgs/:orgId/events/:eventId/money',
+                        lazy: async () => ({
+                          Component: (await import('@/features/money/MoneyPage')).MoneyPage,
+                        }),
+                      },
+                      {
+                        path: '/app/orgs/:orgId/events/:eventId/sponsors',
+                        lazy: async () => ({
+                          Component: (await import('@/features/money/SponsorsPage')).SponsorsPage,
                         }),
                       },
                       {

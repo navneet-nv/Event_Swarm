@@ -1,6 +1,7 @@
 import { can } from '@elswarm/shared';
 import { z } from 'zod';
 import { AppError, conflict } from '../lib/errors.ts';
+import { correctionOf } from './amounts.ts';
 import { createCitations } from './citations.ts';
 import type { AgentContext } from './context.ts';
 import { ModelError, type Message, type Model, type ToolCall, type ToolSpec } from './model.ts';
@@ -108,6 +109,15 @@ export async function* runAgent(options: Options): AsyncGenerator<AgentStep> {
       // A number that no article has is an invention of the model
       const titles = citations.cited().flatMap((number) => context.sources[number - 1] ?? []);
       if (titles.length > 0) yield { type: 'sources', titles: [...new Set(titles)] };
+      if (!context.isPublic && !context.call) {
+        const figures = context.figures ?? { paise: new Set<number>(), lines: [] };
+        const before = [text, ...history.map(({ content: line }) => line)];
+        const correction = correctionOf(said.join('\n'), figures, before);
+        if (correction) {
+          yield { type: 'delta', text: `\n${correction}` };
+          said.push(correction);
+        }
+      }
       yield { type: 'answer', text: said.join('\n') };
       return;
     }

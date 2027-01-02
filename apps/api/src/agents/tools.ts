@@ -1,7 +1,8 @@
-import { fromLocal, toLocal, type Permission } from '@elswarm/shared';
+import { formatPaise, fromLocal, toLocal, type Permission } from '@elswarm/shared';
 import { z } from 'zod';
 import { badRequest, notFound } from '../lib/errors.ts';
 import { listProposals, propose } from '../modules/approvals/proposal.service.ts';
+import { readBudget } from '../modules/money/money.service.ts';
 import * as people from '../modules/people/person.repo.ts';
 import { readLive } from '../modules/watch/watch.service.ts';
 import type { SessionDoc } from '../modules/schedule/schedule.models.ts';
@@ -442,11 +443,59 @@ const proposeCalls = tool({
   },
 });
 
+const readBudgetNow = tool({
+  name: 'read_budget',
+  kind: 'read',
+  label: 'Looks at the budget',
+  description:
+    'The budget of this event, with every sum already made: what was planned, asked for, approved and paid, and what is left, for each part and for everything, and the money from tickets and sponsors.',
+  allow: 'money:view',
+  input: z.strictObject({}),
+  async run({ org, eventId, figures }) {
+    const { lines, total, income, resultPaise } = await readBudget(org, eventId);
+    // As text, so that nobody has to turn paise into rupees
+    const say = (paise: number) => {
+      figures?.paise.add(Math.abs(paise));
+      return formatPaise(paise);
+    };
+    const part = (name: string, line: typeof total) => ({
+      part: name,
+      planned: say(line.plannedPaise),
+      askedFor: say(line.requestedPaise),
+      approvedNotPaid: say(line.approvedPaise),
+      paid: say(line.paidPaise),
+      left: say(line.leftPaise),
+    });
+    const parts = lines.map(({ name, ...line }) => part(name, line));
+    const all = part('Everything', total);
+    figures?.lines.splice(
+      0,
+      Infinity,
+      ...[...parts, all].map(
+        (one) => `${one.part}: planned ${one.planned}, paid ${one.paid}, approved ${one.approvedNotPaid}, left ${one.left}`, // prettier-ignore
+      ),
+    );
+    return {
+      result: {
+        parts,
+        everything: all,
+        income: {
+          tickets: say(income.ticketsPaise),
+          sponsorsWhoPaid: say(income.sponsorsPaidPaise),
+          sponsorsWhoAgreed: say(income.sponsorsOpenPaise),
+        },
+        whatRemainsInTheEnd: say(resultPaise),
+      },
+    };
+  },
+});
+
 export const ORGANIZER_TOOLS: readonly Tool[] = [
   findSessions,
   freeRooms,
   findClashes,
   findProblemsNow,
+  readBudgetNow,
   proposeScheduleChanges,
   proposeNewSession,
   proposeMessage,

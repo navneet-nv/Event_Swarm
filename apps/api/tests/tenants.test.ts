@@ -2,10 +2,12 @@ import {
   can,
   ROLES,
   type Article,
+  type BudgetLine,
   type CreatedAccessKey,
   type CreatedDoor,
   type CreatedFile,
   type CreatedJudge,
+  type Expense,
   type FailedJob,
   type Import,
   type Issue,
@@ -15,17 +17,21 @@ import {
   type Registration,
   type Room,
   type Run,
+  type Sponsor,
   type TicketType,
 } from '@elswarm/shared';
+import { Readable } from 'node:stream';
 import type { Express } from 'express';
 import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { routesOf, type RouteInfo } from '../src/lib/endpoint.ts';
+import { createDatabaseStorage } from '../src/modules/files/file-storage.ts';
 import { FileModel } from '../src/modules/files/file.model.ts';
 import { addOpenQuestion } from '../src/modules/helpline/helpline.service.ts';
 import { ImportModel } from '../src/modules/imports/import.models.ts';
 import { noteFailedJob } from '../src/modules/jobs/failed-job.service.ts';
 import { CallListModel, CallModel } from '../src/modules/calls/call.models.ts';
+import { ExpenseModel } from '../src/modules/money/money.models.ts';
 import { CampaignModel } from '../src/modules/messages/campaign.models.ts';
 import { RunModel } from '../src/modules/runs/run.models.ts';
 import { MembershipModel } from '../src/modules/organizations/organization.model.ts';
@@ -140,6 +146,36 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
     touchedAt: new Date(),
   });
   const issue = await world.make<Issue>(`${world.base}/issues`, { title: 'No light' });
+  const line = await world.make<BudgetLine>(`${world.base}/budget/lines`, {
+    name: 'Food',
+    plannedPaise: 100,
+  });
+  const spare = await world.make<BudgetLine>(`${world.base}/budget/lines`, {
+    name: 'Gifts',
+    plannedPaise: 100,
+  });
+  const expense = await world.make<Expense>(`${world.base}/expenses`, {
+    title: 'Lunch',
+    lineId: line.id,
+    amountPaise: 50,
+  });
+  const sponsor = await world.make<Sponsor>(`${world.base}/sponsors`, { name: 'ACME' });
+  const { file: receipt } = await world.make<CreatedFile>(`/orgs/${world.org.id}/files`, {
+    name: 'bill.jpg',
+    size: 3,
+  });
+  const { key: storageKey } = await createDatabaseStorage().put(
+    Readable.from(Buffer.from('jpg')),
+    3,
+  );
+  await FileModel.updateOne(
+    { organizationId: world.org.id, _id: receipt.id },
+    { status: 'ready', storageKey },
+  );
+  await ExpenseModel.updateOne(
+    { organizationId: world.org.id, _id: expense.id },
+    { receiptId: receipt.id },
+  );
   const judge = await world.make<CreatedJudge>(`${world.base}/judges`, { name: 'Ravi' });
   const door = await world.make<CreatedDoor>(`${world.base}/doors`, { name: 'Main gate' });
   const failed = await world.call('get', `/orgs/${world.org.id}/failed-jobs`);
@@ -150,6 +186,9 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
     bodies: {
       ...bodiesFor(world, proposal, file),
       'post /events/:eventId/registrations': { ticketTypeId: unused.id, name: 'Stolen' },
+      'post /events/:eventId/expenses': { title: 'Stolen', lineId: line.id, amountPaise: 5 },
+      'post /events/:eventId/receipts/read': { receiptId: receipt.id },
+      'post /expenses/:expenseId/receipt': { version: 1, receiptId: receipt.id },
     },
     ids: {
       orgId: world.org.id,
@@ -175,6 +214,9 @@ async function makeFullWorld(user: string): Promise<FullWorld> {
       doorId: door.id,
       judgeId: judge.id,
       issueId: issue.id,
+      lineId: spare.id,
+      expenseId: expense.id,
+      sponsorId: sponsor.id,
       conversationId: talk.conversationId.toString(),
     },
   };
@@ -193,6 +235,9 @@ const inside = routesOf(app)
 
 /** What these say for our own IDs here, because of something that has nothing to do with the owner. */
 const OTHERWISE: Record<string, number> = {
+  // The model of this test reads nothing, and nobody has approved this yet (tests/money.test.ts)
+  'post /events/:eventId/receipts/read': 503,
+  'post /expenses/:expenseId/pay': 409,
   // Somebody has paid for this event, so it has to stay (tests/delete-event.test.ts)
   'delete /events/:eventId': 409,
   // The requests before this one have changed the schedule (tests/new-event.test.ts)
@@ -332,6 +377,7 @@ describe('members', () => {
       'post /public/tickets/:code/team/project',
       'get /public/judge',
       'post /public/judge/teams/:teamId/score',
+      'get /public/sponsor',
       'get /public/tickets/:code/day',
       'post /public/tickets/:code/saved',
       'post /public/tickets/:code/feedback',

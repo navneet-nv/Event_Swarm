@@ -673,6 +673,88 @@ test('on the day of the event, a report shows up on the board and somebody takes
   await expect(page.getByText(/Done by asha/)).toBeVisible();
 });
 
+test('a receipt is read from a photo, approved with a reason, and a sponsor sees only their own page', async ({
+  browser,
+  page,
+}, info) => {
+  await makeEvent(page);
+  await goTo(page, 'Budget');
+  await page.getByLabel('Part of the budget').fill('Food');
+  await page.getByLabel('Planned, in ₹').fill('10,000');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByText('₹10,000 left of ₹10,000')).toBeVisible();
+
+  // The smallest picture that there is. What is on it, the stand-in for the model makes up.
+  const pixel =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await page.getByLabel(/^Photo of the receipt/).setInputFiles({
+    name: 'bill.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pixel, 'base64'),
+  });
+  await expect(page.getByText(/An AI has filled in the form/)).toBeVisible();
+  await expect(page.getByLabel('Amount in ₹')).toHaveValue('12450');
+  await expect(page.getByText('Nothing was asked for yet.')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Part of the budget' }).selectOption({ label: 'Food' });
+  await expect(page.getByText(/Finance has to write down a reason/)).toBeVisible();
+  await page.getByRole('button', { name: 'Ask for it' }).click();
+  await expect(page.getByLabel(/^Photo of the receipt/)).toHaveValue('');
+  const approve = page.getByRole('button', { name: 'Approve: Lunch boxes' });
+  await expect(approve).toBeDisabled();
+  await page.getByLabel(/^Why is it right/).fill('Fifty more people have registered');
+  await approve.click();
+  await expect(page.getByText('⚠ ₹2,450 more than planned')).toBeVisible();
+  await page.getByRole('button', { name: 'Mark as paid: Lunch boxes' }).click();
+  await expect(page.getByText('₹12,450 paid · ₹0 approved')).toBeVisible();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('budget.png'), fullPage: true });
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download the receipt: Lunch boxes' }).click();
+  expect((await download).suggestedFilename()).toBe('bill.png');
+
+  await goTo(page, 'Sponsors');
+  for (const name of ['ACME', 'Bolt']) {
+    await page.getByLabel('Add a sponsor').fill(name);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByText(name, { exact: true })).toBeVisible();
+  }
+  const acme = page.getByRole('listitem').filter({ has: page.getByText('ACME', { exact: true }) });
+  await acme.getByText('ACME', { exact: true }).click();
+  await acme.getByLabel('Where we are').selectOption({ label: 'Agreed' });
+  await acme.getByLabel('Amount in ₹').fill('50000');
+  await acme.getByRole('button', { name: 'Add a promise' }).click();
+  await acme.getByLabel('Promise 1', { exact: true }).fill('Logo on the stage');
+  await acme.getByLabel('Done').check();
+  await acme.getByLabel('Photo for promise 1').setInputFiles({
+    name: 'stage.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pixel, 'base64'),
+  });
+  await expect(acme.getByText('There is a photo.')).toBeVisible();
+  await acme.getByRole('button', { name: 'Save' }).click();
+  await expect(acme.getByText('₹50,000 · 1 of 1 promises kept')).toBeVisible();
+  await acme.getByRole('button', { name: 'Make the page' }).click();
+  const address = await acme
+    .getByRole('textbox', { name: 'Address of the page for ACME' })
+    .inputValue();
+  await expectNoAccessibilityProblems(page);
+  await page.screenshot({ path: info.outputPath('sponsors.png'), fullPage: true });
+
+  const other = await browser.newContext();
+  const sponsor = await other.newPage();
+  await sponsor.goto(address);
+  await expect(sponsor.getByText('Logo on the stage')).toBeVisible();
+  await expect(sponsor.getByText('✓ Done')).toBeVisible();
+  await expect(sponsor.getByText('Bolt')).toHaveCount(0);
+  await expectNoAccessibilityProblems(sponsor);
+  await sponsor.screenshot({ path: info.outputPath('sponsor.png'), fullPage: true });
+  await acme.getByRole('button', { name: 'Close the page' }).click();
+  await expect(acme.getByRole('button', { name: 'Close the page' })).toHaveCount(0);
+  await sponsor.reload();
+  await expect(sponsor.getByText(/This link is not valid any more/)).toBeVisible();
+  await other.close();
+});
+
 test('a visitor plans the day, says how it was, and gets a certificate that can be checked', async ({
   browser,
   page,

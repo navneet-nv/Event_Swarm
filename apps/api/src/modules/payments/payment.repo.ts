@@ -91,6 +91,28 @@ export async function listUnchecked(
     .lean<PaymentDoc[]>();
 }
 
+/** What tickets have brought in, without what went back or is on its way back. */
+export async function ticketIncome(scope: {
+  organizationId: string;
+  eventId: string;
+}): Promise<number> {
+  const ids = {
+    organizationId: new mongoose.Types.ObjectId(scope.organizationId),
+    eventId: new mongoose.Types.ObjectId(scope.eventId),
+  };
+  const total = { $group: { _id: null, sum: { $sum: '$amountPaise' } } };
+  type Row = { sum: number };
+  const [[paid], [back]] = await Promise.all([
+    PaymentModel.aggregate<Row>([{ $match: { ...ids, status: 'paid' } }, total]),
+    // Money that came too late or twice was never counted above
+    RefundModel.aggregate<Row>([
+      { $match: { ...ids, reason: 'approved', status: { $ne: 'failed' } } },
+      total,
+    ]),
+  ]);
+  return Math.max(0, (paid?.sum ?? 0) - (back?.sum ?? 0));
+}
+
 // Refunds ----------------------------------------------------------------------------------------
 
 type NewRefund = {

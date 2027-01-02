@@ -1,11 +1,13 @@
 import {
   CALL_STATUSES,
+  EXPENSE_STATUSES,
   FILE_STATUSES,
   IMPORT_STATUSES,
   MAX_FILE_BYTES,
   PAYMENT_STATUSES,
   REGISTRATION_STATUSES,
   SCAN_RESULTS,
+  SPONSOR_STAGES,
 } from '@elswarm/shared';
 import mongoose from 'mongoose';
 import { NEEDS_APPROVAL, TRANSITIONS } from '../modules/approvals/proposal.model.ts';
@@ -170,6 +172,25 @@ const RULES: Record<string, Record<string, unknown>> = {
     organizationId: { $type: 'objectId' },
     registrationId: { $type: 'objectId' },
     stars: { $gte: 1, $lte: 5 },
+  },
+  BudgetLine: {
+    organizationId: { $type: 'objectId' },
+    eventId: { $type: 'objectId' },
+    plannedPaise: { $gte: 0 },
+  },
+  Expense: {
+    $and: [
+      { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
+      { amountPaise: { $gte: 1 }, status: { $in: [...EXPENSE_STATUSES] } },
+      // Nothing is approved or paid that nobody has decided about
+      { $or: [{ status: 'requested' }, { decidedBy: { $type: 'objectId' } }] },
+    ],
+  },
+  Sponsor: {
+    organizationId: { $type: 'objectId' },
+    eventId: { $type: 'objectId' },
+    amountPaise: { $gte: 0 },
+    stage: { $in: [...SPONSOR_STAGES] },
   },
   Issue: { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },
   SeenProblem: { organizationId: { $type: 'objectId' }, eventId: { $type: 'objectId' } },

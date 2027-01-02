@@ -13,8 +13,8 @@ function signOf(content: Buffer): string | null {
     ['a zip file', startsWith(content, 0x50, 0x4b, 0x03, 0x04)],
     ['a PDF file', startsWith(content, 0x25, 0x50, 0x44, 0x46, 0x2d)],
     ['an old Office file', startsWith(content, 0xd0, 0xcf, 0x11, 0xe0)],
-    ['an image', startsWith(content, 0x89, 0x50, 0x4e, 0x47)],
-    ['an image', startsWith(content, 0xff, 0xd8, 0xff)],
+    ['a PNG picture', startsWith(content, 0x89, 0x50, 0x4e, 0x47)],
+    ['a JPEG picture', startsWith(content, 0xff, 0xd8, 0xff)],
   ];
   return signs.find(([, fits]) => fits)?.[0] ?? null;
 }
@@ -57,6 +57,12 @@ export function inspect(type: FileType, content: Buffer): void {
       return;
     case 'pdf':
       if (sign !== 'a PDF file') throw wrong('a PDF file');
+      return;
+    case 'jpg':
+      if (sign !== 'a JPEG picture') throw wrong('a JPEG picture');
+      return;
+    case 'png':
+      if (sign !== 'a PNG picture') throw wrong('a PNG picture');
       return;
     case 'xlsx': {
       if (sign !== 'a zip file') throw wrong('an Excel file');

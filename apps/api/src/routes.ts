@@ -16,6 +16,7 @@ import { addEventRoutes } from './modules/events/event.routes.ts';
 import { addFileRoutes } from './modules/files/file.routes.ts';
 import { addHelplineRoutes } from './modules/helpline/helpline.routes.ts';
 import { addImportRoutes } from './modules/imports/import.routes.ts';
+import { addMoneyRoutes } from './modules/money/money.routes.ts';
 import { addMessageRoutes } from './modules/messages/message.routes.ts';
 import { addFailedJobRoutes } from './modules/jobs/failed-job.routes.ts';
 import { addMemberRoutes } from './modules/organizations/member.routes.ts';
@@ -73,6 +74,7 @@ export function createApiRouter(dependencies: AppDependencies): Router {
   addDoorRoutes(org);
   addWatchRoutes(org);
   addContestRoutes(org);
+  addMoneyRoutes(org, dependencies);
   addAttendeeRoutes(org);
   addRunRoutes(org, runner, voice);
   addHelplineRoutes(org, dependencies);

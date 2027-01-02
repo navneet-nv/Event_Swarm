@@ -211,6 +211,7 @@ describe('the tools', () => {
     ['find_free_rooms', { day: '2035-03-01', start: '09:00', end: '09:30' }],
     ['find_clashes', {}],
     ['find_problems', {}],
+    ['read_budget', {}],
   ];
 
   it('that read change nothing and give no contact details', async () => {

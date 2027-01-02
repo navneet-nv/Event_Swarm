@@ -25,6 +25,9 @@ import { ContestPage } from '../../src/features/contest/ContestPage';
 import { JudgePage } from '../../src/features/contest/JudgePage';
 import { AfterwardsPage } from '../../src/features/attendee/AfterwardsPage';
 import { CertificatePage } from '../../src/features/attendee/CertificatePage';
+import { MoneyPage } from '../../src/features/money/MoneyPage';
+import { SponsorPage } from '../../src/features/money/SponsorPage';
+import { SponsorsPage } from '../../src/features/money/SponsorsPage';
 import { LivePage } from '../../src/features/live/LivePage';
 import { TalksPage } from '../../src/features/talks/TalksPage';
 import { TicketPage } from '../../src/features/public/TicketPage';
@@ -59,6 +62,9 @@ export function renderPage(address: string) {
       { path: '/app/orgs/:orgId/events/:eventId/contest', Component: ContestPage },
       { path: '/judge', Component: JudgePage },
       { path: '/app/orgs/:orgId/events/:eventId/afterwards', Component: AfterwardsPage },
+      { path: '/app/orgs/:orgId/events/:eventId/money', Component: MoneyPage },
+      { path: '/app/orgs/:orgId/events/:eventId/sponsors', Component: SponsorsPage },
+      { path: '/sponsor', Component: SponsorPage },
       { path: '/certificate/:code?', Component: CertificatePage },
       { path: '/door', Component: DoorPage },
       { path: '/ticket/:code', Component: TicketPage },

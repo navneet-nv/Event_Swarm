@@ -13,6 +13,8 @@ import type { OrgEndpoints } from '../../lib/endpoint.ts';
 import * as service from './file.service.ts';
 
 const allow = 'event:edit';
+/** Finance adds receipts, and sees them in the list of expenses. */
+const add = 'files:add';
 const one = '/files/:fileId';
 type Needs = Pick<AppDependencies, 'env' | 'files' | 'jobs'>;
 
@@ -31,7 +33,7 @@ export function addFileRoutes(route: OrgEndpoints, { env, files }: Needs): void 
     '/files',
     {
       summary: 'Announce a file and get the address for its content',
-      allow,
+      allow: add,
       body: CreateFileSchema,
       response: CreatedFileSchema,
       status: 201,
@@ -40,7 +42,7 @@ export function addFileRoutes(route: OrgEndpoints, { env, files }: Needs): void 
   );
   route.get(
     one,
-    { summary: 'See whether a file can be used', allow, response: StoredFileSchema },
+    { summary: 'See whether a file can be used', allow: add, response: StoredFileSchema },
     ({ org, params }) => service.getFile(org, params.fileId),
   );
   route.post(

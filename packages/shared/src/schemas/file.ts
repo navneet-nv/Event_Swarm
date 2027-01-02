@@ -2,12 +2,14 @@ import { z } from 'zod';
 import { PaginatedSchema } from './api.ts';
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-export const FILE_TYPES = ['csv', 'xlsx', 'pdf'] as const;
+export const FILE_TYPES = ['csv', 'xlsx', 'pdf', 'jpg', 'png'] as const;
 export type FileType = (typeof FILE_TYPES)[number];
 
 /** What the name promises. Whether it is true is checked later, from the content. */
-export const fileTypeOf = (name: string): FileType | null =>
-  FILE_TYPES.find((type) => name.toLowerCase().endsWith(`.${type}`)) ?? null;
+export const fileTypeOf = (name: string): FileType | null => {
+  const small = name.toLowerCase().replace(/\.jpeg$/, '.jpg');
+  return FILE_TYPES.find((type) => small.endsWith(`.${type}`)) ?? null;
+};
 
 export const CreateFileSchema = z.strictObject({
   name: z
@@ -16,7 +18,10 @@ export const CreateFileSchema = z.strictObject({
     .min(5)
     .max(200)
     .regex(/^\P{Cc}*$/u, 'This name has characters that cannot be shown')
-    .refine((name) => fileTypeOf(name) !== null, 'Only CSV, Excel (.xlsx) and PDF files'),
+    .refine(
+      (name) => fileTypeOf(name) !== null,
+      'Only CSV, Excel (.xlsx), PDF, JPEG and PNG files',
+    ),
   /** In bytes. Exactly as many have to arrive. */
   size: z
     .number()

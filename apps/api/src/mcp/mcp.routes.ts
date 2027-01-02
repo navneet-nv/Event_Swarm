@@ -75,7 +75,9 @@ function createServer({ org, eventId, name, keyId }: Caller, { env, logger }: Ne
         }
       },
     );
-  for (const tool of ORGANIZER_TOOLS) if (can(org.role, tool.allow)) add(tool);
+  // Money stays inside: a key for another app was never made for that
+  const offered = ORGANIZER_TOOLS.filter(({ allow }) => allow !== 'money:view');
+  for (const tool of offered) if (can(org.role, tool.allow)) add(tool);
   return server;
 }
 

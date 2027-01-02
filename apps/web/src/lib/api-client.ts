@@ -54,6 +54,8 @@ type ApiClientConfig = {
   door?: string;
   /** The key of a judge. */
   judge?: string;
+  /** The key of a sponsor. */
+  sponsor?: string;
   timeoutMs?: number;
 };
 
@@ -109,6 +111,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       ...(visit && { 'X-Visit': visit }),
       ...(config.door && { 'X-Door': config.door }),
       ...(config.judge && { 'X-Judge': config.judge }),
+      ...(config.sponsor && { 'X-Sponsor': config.sponsor }),
     };
   };
 

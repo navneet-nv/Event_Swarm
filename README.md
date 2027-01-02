@@ -82,6 +82,18 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
 - Strict and generous judges are evened out, with the plain average beside it and an explanation in words
 - Two people lock the results. A score after that is refused, and written down
 
+**Money and sponsors**
+
+- The budget in parts, with what is paid, approved and left. The database adds up in whole paise, and a test compares 50
+  budgets made by chance with an independent count
+- Anybody in the team asks, and finance decides. More than what is left needs a written reason, also when two people
+  approve at the same moment
+- A photo of a receipt fills in the form. The model only copies what is printed, and a person looks at each field
+- The assistant knows the budget. If it says an amount that is not in there, code corrects it in the same answer
+- Each sponsor can have a page with what was promised to them, what is done, and photos of it. They see no other sponsor
+
+![The budget of an event in three parts, one of them over what was planned](docs/images/budget.png)
+
 **The day of the event**
 
 - A board with what is on, what is next and who is here, large enough to read from across the hall

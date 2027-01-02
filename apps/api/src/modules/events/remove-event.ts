@@ -3,6 +3,7 @@ import { conflict } from '../../lib/errors.ts';
 import { CallListModel } from '../calls/call.models.ts';
 import { ImportModel, ImportRowModel } from '../imports/import.models.ts';
 import { CampaignModel, DeliveryModel } from '../messages/campaign.models.ts';
+import { ExpenseModel, SponsorModel } from '../money/money.models.ts';
 import { PaymentModel } from '../payments/payment.models.ts';
 import { removeAll as removeTickets } from '../tickets/ticket.repo.ts';
 import * as events from './event.repo.ts';
@@ -11,7 +12,11 @@ type Scope = { organizationId: string; eventId: string };
 
 /** What must not vanish in the middle, or not at all. */
 export async function requireRemovable(scope: Scope, session: ClientSession): Promise<void> {
-  if (await PaymentModel.exists({ ...scope }).session(session)) {
+  const hasMoney =
+    (await PaymentModel.exists({ ...scope }).session(session)) ??
+    (await ExpenseModel.exists({ ...scope, status: 'paid' }).session(session)) ??
+    (await SponsorModel.exists({ ...scope, stage: 'paid' }).session(session));
+  if (hasMoney) {
     throw conflict(
       'event-has-payments',
       'There are payments for this event, and records of money have to stay. Archive it instead.',

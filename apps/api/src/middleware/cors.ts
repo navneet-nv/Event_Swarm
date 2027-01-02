@@ -25,6 +25,7 @@ export function createCors(env: Origins) {
       'X-Visit',
       'X-Door',
       'X-Judge',
+      'X-Sponsor',
     ],
     exposedHeaders: ['X-Request-Id', 'Retry-After'],
     maxAge: 600,

@@ -14,7 +14,9 @@ const clean = (cell: string) => cell.replace(/(?![\t\n\r])\p{Cc}/gu, '').trim();
 
 /** The first row with something in it has the names of the columns. Empty rows do not count. */
 export function readTable(type: FileType, content: Buffer): Table {
-  if (type === 'pdf') throw new BadFileError('A PDF has no columns. Use CSV or Excel.');
+  if (type !== 'csv' && type !== 'xlsx') {
+    throw new BadFileError('A PDF or a picture has no columns. Use CSV or Excel.');
+  }
   const raw = type === 'csv' ? readCsv(content) : readXlsx(content, MAX_COLUMNS + 1);
   const filled = raw.map((row) => row.map(clean)).filter((row) => row.some((cell) => cell !== ''));
   const [header, ...rows] = filled;

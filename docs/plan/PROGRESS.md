@@ -30,7 +30,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [ ] S3-T06 · Scheduling with a solver
 - [x] S3-T07 · Communications · done for email: the assistant writes to the people of chosen sessions, and code checks each time and room in the text. WhatsApp comes with S4-T08. **Open:** the scores with a real model
 - [ ] S3-T08 · Content
-- [ ] S3-T09 · Budget and logistics
+- [x] S3-T09 · Budget and logistics · done: sums by the database, the assistant with a check of every amount it says, and receipts read from a photo that a person compares before anything is saved. Readiness is the checklist of S4-T02 and the board of the day. **Open:** reading a receipt with a real model, questions about money in the quality tests
 - [x] S3-T10 · Q&A with sources · done as the helpline of an event, by text and voice. Articles are written in the app and found by words and by meaning. **Open:** reading PDF files, a check against bots (Turnstile needs a key), the scores with a real model
 - [ ] S3-T11 · Safety
 - [x] S3-T12 · Open it to other AI apps · done for the version of 2026-07-28 and for older clients. People make a key for each app and can take it back. **Open:** sign-in with OAuth instead of a key, which Clerk offers
@@ -51,7 +51,7 @@ Built in the order of [06-agents-and-voice.md](06-agents-and-voice.md): the assi
 - [ ] S4-T08 · WhatsApp
 - [ ] S4-T09 · Social publishing
 - [x] S4-T10 · Hackathon: teams, projects, judging · done. Projects are shared out by a small algorithm of our own instead of OR-Tools. **Open:** a board for people who look for a team, files with a project, a summary by the AI for judges
-- [ ] S4-T11 · Sponsors, vendors and spending
+- [x] S4-T11 · Sponsors, vendors and spending · done: stages, promises with a date and a photo, a page for each sponsor, and purchases that need a reason when they are over the budget. **Open:** letters to sponsors written by the assistant, comparing offers side by side, matching an order with its delivery and invoice
 - [ ] S4-T12 · The event day. The board and reporting problems work. **Open:** shifts of volunteers, a page for each speaker, the emergency message, a summary of the day, a rehearsal with real people
 - [ ] S4-T13 · The attendee’s side. The page of a ticket has the code, a schedule of one’s own with a warning about clashes, a calendar address that follows changes, feedback without a name, a certificate that anybody can check, and “my data” to save or delete. Visitors can ask the helpline. **Open:** announcements and a map on that page, feedback for single sessions, themes in the comments by the AI, correcting a name. How soon a calendar program reads the address again is up to that program
 - [ ] S4-T14 · Retire v1. Does not apply: see 00-STACK.md

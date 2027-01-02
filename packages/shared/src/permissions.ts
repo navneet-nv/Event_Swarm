@@ -10,6 +10,9 @@ export const PERMISSIONS = {
   'agents:ask': ['owner', 'admin', 'organizer', 'finance'],
   'messages:approve': ['owner', 'admin', 'organizer'],
   'money:approve': ['owner', 'finance'],
+  'money:view': ['owner', 'admin', 'organizer', 'finance'],
+  /** To add one. The list of all files is for those who plan. */
+  'files:add': ['owner', 'admin', 'organizer', 'finance'],
   'people:check-in': ['owner', 'admin', 'organizer', 'checkin'],
   'event:view': ['owner', 'admin', 'organizer', 'finance', 'checkin', 'viewer'],
 } as const satisfies Record<string, readonly Role[]>;

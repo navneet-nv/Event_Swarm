@@ -63,6 +63,10 @@ export const ruleModel: Model = {
   name: 'rules',
   stream(request) {
     const last = request.messages.at(-1);
+    if (request.mustUse === 'save_fields') {
+      const fields = { title: 'Lunch boxes', vendor: 'Sagar Caterers', total: '₹ 12,450.00' };
+      return play([['save_fields', fields]], request);
+    }
     if (contentOf(request.messages[0]).startsWith('You are the helpline')) {
       return play(visitorTurn(last), request);
     }

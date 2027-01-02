@@ -79,7 +79,7 @@ it('shows each role what it can use, and how many suggestions wait', async () =>
   expect(await links()).toEqual([
     'Waiting for a decision2',
     ...['Demo Fest', 'Schedule', 'Assistant', 'Live', 'Import', 'History', 'Messages', 'Calls'],
-    ...['Tickets', 'Check-in', 'Contest', 'Helpline', 'Talks', 'Afterwards'],
+    ...['Budget', 'Sponsors', 'Tickets', 'Check-in', 'Contest', 'Helpline', 'Talks', 'Afterwards'],
     ...['Robotics Club', 'Events', 'Approvals', 'People', 'Actions', 'All organisations'],
   ]);
 });

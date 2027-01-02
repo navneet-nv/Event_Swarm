@@ -42,6 +42,10 @@ function makeLink(env: LinkEnv, act: Act, organizationId: string, fileId: string
   return { path: `/${act}s/${token}`, expiresAt: new Date(until).toISOString() };
 }
 
+/** For somebody who may see this one file, and nothing else. */
+export const makeDownloadLink = (env: LinkEnv, organizationId: string, fileId: string): FileLink =>
+  makeLink(env, 'download', organizationId, fileId);
+
 /** Announces a file. Its content comes after this, to the address in the answer. */
 export async function createFile(
   org: OrgContext,
@@ -49,7 +53,7 @@ export async function createFile(
   env: LinkEnv,
 ): Promise<CreatedFile> {
   const type = fileTypeOf(name);
-  if (!type) throw badRequest('Only CSV, Excel (.xlsx) and PDF files.');
+  if (!type) throw badRequest('Only CSV, Excel (.xlsx), PDF, JPEG and PNG files.');
   const created = await inTransaction(async (session) => {
     const values = { organizationId: org.id, by: org.userId, name, size, type };
     const doc = await files.insert(values, session);

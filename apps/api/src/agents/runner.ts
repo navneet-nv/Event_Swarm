@@ -1,4 +1,5 @@
 import { EventEmitter, on } from 'node:events';
+import { z } from 'zod';
 import type { RunDelta, RunEvent, RunStatus } from '@elswarm/shared';
 import { AppError, conflict, notFound, tooMany, unavailable } from '../lib/errors.ts';
 import type { Logger } from '../lib/logger.ts';
@@ -25,6 +26,8 @@ import { ORGANIZER_TOOLS } from './tools.ts';
 import { createVisitorTools } from './visitor-tools.ts';
 
 const MAX_RUN_MS = 90_000;
+/** Somebody waits in front of a form that they can also fill in by hand. */
+const MAX_EXTRACT_MS = 30_000;
 /** The stop switch has to end everything within 5 seconds, also while a model thinks. */
 const CHECK_MS = 3000;
 const REMEMBERED_RUNS = 8;
@@ -64,6 +67,11 @@ export type Runner = {
     question: Question,
     signal: AbortSignal,
   ): Promise<{ run: RunDoc; steps: AsyncGenerator<AgentStep> }>;
+  /** Fills in a form from a text and a picture, without a talk and without any other tool. */
+  extract<Fields extends z.ZodType>(
+    org: OrgContext,
+    form: { system: string; text: string; image: string; fields: Fields; signal: AbortSignal },
+  ): Promise<z.output<Fields>>;
   /** What happened after number `after`, and then everything that happens until the end. */
   watch(
     scope: RunScope,
@@ -206,6 +214,7 @@ export function createRunner(options: Options): Runner {
         agent: isPublic ? 'helpline' : 'assistant',
         isPublic,
         sources: [],
+        figures: { paise: new Set(), lines: [] },
         ...(call && { call }),
       };
       const system = await systemOf(context, channel);
@@ -287,6 +296,38 @@ export function createRunner(options: Options): Runner {
     async answer(org, eventId, question, signal) {
       const { run, using } = await begin(org, eventId, question);
       return { run, steps: perform(org, run, using, signal, question.call) };
+    },
+
+    async extract(org, { system, text, image, fields, signal }) {
+      const using = await requireAllowed(org.id, 'organizer');
+      const { $schema: _, ...parameters } = z.toJSONSchema(fields, { io: 'input' });
+      const tool = {
+        name: 'save_fields',
+        description: 'Puts the fields into the form.',
+        parameters,
+      };
+      const failed = (error: unknown) => {
+        signal.throwIfAborted();
+        logger.warn({ err: error, model: using.name }, 'a form was not filled in');
+        return unavailable('It could not be read just now. Please fill in the fields by hand.');
+      };
+      let written = '';
+      try {
+        const messages: Message[] = [
+          { role: 'system', content: system },
+          { role: 'user', content: text, image },
+        ];
+        const limit = AbortSignal.any([signal, AbortSignal.timeout(MAX_EXTRACT_MS)]);
+        const request = { messages, tools: [tool], mustUse: tool.name, signal: limit };
+        for await (const part of using.stream(request)) {
+          if (part.type === 'usage') await runs.addUsage(org.id, 'organizer', using.name, part);
+          if (part.type === 'tool_call' && part.call.name === tool.name)
+            written = part.call.arguments;
+        }
+        return fields.parse(JSON.parse(written));
+      } catch (error) {
+        throw failed(error);
+      }
     },
 
     async *watch(scope, runId, after, signal) {

@@ -51,6 +51,15 @@ function toWire(message: Message): Record<string, unknown> {
   if (message.role === 'tool') {
     return { role: 'tool', tool_call_id: message.callId, content: message.content };
   }
+  if (message.role === 'user' && message.image) {
+    return {
+      role: 'user',
+      content: [
+        { type: 'text', text: message.content },
+        { type: 'image_url', image_url: { url: message.image } },
+      ],
+    };
+  }
   if (message.role !== 'assistant' || !message.toolCalls?.length) {
     return { role: message.role, content: message.content };
   }
@@ -85,7 +94,7 @@ export function createOpenAiCompatible(options: Options): Model {
   const { baseUrl, apiKey, model, reasoningEffort } = options;
   const { maxTokens = 1000, timeoutMs = 20_000, retries = 2 } = options;
 
-  async function open({ messages, tools, signal }: ModelRequest): Promise<Response> {
+  async function open({ messages, tools, signal, mustUse }: ModelRequest): Promise<Response> {
     const body = {
       model,
       stream: true,
@@ -96,6 +105,7 @@ export function createOpenAiCompatible(options: Options): Model {
       ...(tools.length > 0 && {
         tools: tools.map((tool) => ({ type: 'function', function: tool })),
       }),
+      ...(mustUse && { tool_choice: { type: 'function', function: { name: mustUse } } }),
     };
     const timer = new AbortController();
     const timeout = setTimeout(() => timer.abort(), timeoutMs);
