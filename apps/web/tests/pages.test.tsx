@@ -227,6 +227,7 @@ describe('the schedule', () => {
     // The role is known by now, so a button would be there
     await waitFor(() => expect(wasAsked).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(screen.queryByRole('button')).toBeNull();
+    // Only how to look at it
+    expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual(['List', 'Board']);
   });
 });

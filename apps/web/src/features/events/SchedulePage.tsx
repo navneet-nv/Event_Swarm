@@ -1,6 +1,6 @@
 import { can, type Event, type Room, type Session } from '@elswarm/shared';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { QueryState } from '@/components/QueryState';
@@ -14,6 +14,7 @@ import { Checklist } from './Checklist';
 import { CopyEventForm } from './CopyEventForm';
 import { useRemoveEvent, useSchedule, useScheduleChanges } from './api';
 import { byDay, formatTime } from './format';
+import { ScheduleBoard } from './ScheduleBoard';
 import { SessionForm } from './SessionForm';
 
 type Changes = ReturnType<typeof useScheduleChanges>;
@@ -227,6 +228,8 @@ function EventStatus({ orgId, event, changes }: { orgId: string; event: Event; c
 
 export function SchedulePage() {
   const { orgId = '', eventId = '' } = useParams();
+  const [search, setSearch] = useSearchParams();
+  const view = search.get('view') === 'board' ? 'board' : 'list';
   const organization = useOrganization(orgId);
   const schedule = useSchedule(orgId, eventId);
   const changes = useScheduleChanges(orgId, eventId);
@@ -244,23 +247,47 @@ export function SchedulePage() {
           {mayEdit && event.status !== 'archived' && <Checklist orgId={orgId} eventId={eventId} />}
           {mayEdit && <PublishDrafts event={event} sessions={sessions} changes={changes} />}
           {sessions.length === 0 && <p>No sessions yet.</p>}
-          {byDay(sessions, event.timezone).map(([day, list]) => (
-            <section key={day} aria-label={day} className="space-y-2">
-              <h2 className="display text-xl">{day}</h2>
-              <ul className="divide-y rounded-lg border">
-                {list.map((session) => (
-                  <SessionRow
-                    key={session.id}
-                    orgId={orgId}
-                    event={event}
-                    session={session}
-                    rooms={rooms}
-                    changes={mayEdit ? changes : null}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
+          {sessions.length > 0 && (
+            <div role="group" aria-label="How to show it" className="flex gap-2">
+              {(['list', 'board'] as const).map((one) => (
+                <Button
+                  key={one}
+                  size="sm"
+                  variant={one === view ? 'default' : 'outline'}
+                  aria-pressed={one === view}
+                  onClick={() => setSearch(one === 'board' ? { view: 'board' } : {})}
+                >
+                  {one === 'list' ? 'List' : 'Board'}
+                </Button>
+              ))}
+            </div>
+          )}
+          {view === 'board' && sessions.length > 0 && (
+            <ScheduleBoard
+              event={event}
+              rooms={rooms}
+              sessions={sessions}
+              changes={mayEdit ? changes : null}
+            />
+          )}
+          {view === 'list' &&
+            byDay(sessions, event.timezone).map(([day, list]) => (
+              <section key={day} aria-label={day} className="space-y-2">
+                <h2 className="display text-xl">{day}</h2>
+                <ul className="divide-y rounded-lg border">
+                  {list.map((session) => (
+                    <SessionRow
+                      key={session.id}
+                      orgId={orgId}
+                      event={event}
+                      session={session}
+                      rooms={rooms}
+                      changes={mayEdit ? changes : null}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
 
           {mayEdit && (
             <>

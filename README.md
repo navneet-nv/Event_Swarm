@@ -97,9 +97,13 @@ no speaker is needed twice, and shows what would change. Nothing happens until a
   year’s without its people
 - A list of what is left to do, which looks at what is there instead of being ticked off
 - A schedule in which no room and no speaker is ever booked twice, not even when two people save at the same moment
+- A board with the rooms side by side. Sessions are dragged to another time or room, with the mouse, a finger or the
+  keyboard, and it says at once what is in the way
 - A history of the schedule: compare any version, and go back to it
 - Import of people and schedules from CSV or Excel, with a check of every row before anything is saved, and an undo
 - A public page for each event
+
+![A talk is dragged to another hall, and the board says what is in the way](docs/images/board.png)
 
 **Safety**
 

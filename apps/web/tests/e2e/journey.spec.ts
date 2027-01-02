@@ -92,6 +92,77 @@ test('an event begins with a plan, says what is left to do, and is used again ne
   await expect(page.getByText('Publish 10 drafts')).toBeVisible();
 });
 
+test('a session is dragged to another time and room, and comes back with one click', async ({
+  page,
+}, info) => {
+  await makeEvent(page);
+  await page.getByLabel('Room name').fill('Hall B');
+  await page.getByRole('button', { name: 'Add room' }).click();
+  await expect(page.getByRole('button', { name: 'Delete Hall B' })).toBeVisible();
+  await addSession(page, 'Robot workshop', '11:00', '12:00', 'Hall B');
+  await expect(page.getByText('11:00–12:00')).toBeVisible();
+  await page.getByRole('button', { name: 'Board' }).click();
+  const keynote = page.getByRole('button', { name: /^Opening keynote \d/ });
+  await expect(keynote).toHaveAccessibleName('Opening keynote 09:00–10:00 Hall A');
+
+  // By its handle, which is all that a finger can hold
+  const isPhone = (page.viewportSize()?.width ?? 0) < 700;
+  const holdAt = async () => {
+    await keynote.scrollIntoViewIfNeeded();
+    const box = await keynote.boundingBox();
+    if (!box) throw new Error('It is not on the page');
+    return { x: box.x + (isPhone ? box.width - 12 : 30), y: box.y + 12, left: box.x };
+  };
+  const board = await page.getByRole('button', { name: /^Robot workshop \d/ }).boundingBox();
+  const aside = (board?.x ?? 0) - (await holdAt()).left;
+  const fingers = isPhone ? await page.context().newCDPSession(page) : null;
+  const point = async (type: 'Start' | 'Move' | 'End', x = 0, y = 0) => {
+    const touchPoints = type === 'End' ? [] : [{ x, y }];
+    if (fingers)
+      await fingers.send('Input.dispatchTouchEvent', { type: `touch${type}`, touchPoints });
+    else if (type === 'Move') await page.mouse.move(x, y);
+    else if (type === 'Start') await page.mouse.move(x, y).then(() => page.mouse.down());
+    else await page.mouse.up();
+  };
+  const drag = async (by: { x: number; y: number }) => {
+    const from = await holdAt();
+    await point('Start', from.x, from.y);
+    for (const part of [0.1, 0.3, 0.6, 1]) {
+      await point('Move', from.x + by.x * part, from.y + by.y * part);
+    }
+  };
+  // 18 pixels are a quarter of an hour. Two hours later it would be in the way of the workshop.
+  await drag({ x: aside, y: 8 * 18 });
+  await expect(page.getByText(/11:00–12:00, Hall B\. “Robot workshop” is there/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('board.png'), fullPage: true });
+  await point('End');
+  await expect(page.getByText(/Hall B is taken at that time by “Robot workshop”/)).toBeVisible();
+  await expect(keynote).toHaveAccessibleName('Opening keynote 09:00–10:00 Hall A');
+
+  await drag({ x: aside, y: 2 * 18 });
+  await expect(page.getByText(/09:30–10:30, Hall B\. Nothing is in the way/)).toBeVisible();
+  await point('End');
+  await expect(page.getByText('Opening keynote: 09:30–10:30, Hall B')).toBeVisible();
+  await page.reload();
+  await expect(keynote).toHaveAccessibleName('Opening keynote 09:30–10:30 Hall B');
+  await expectNoAccessibilityProblems(page);
+
+  await keynote.focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Opening keynote: 09:30–10:45, Hall A')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(keynote).toHaveAccessibleName('Opening keynote 09:30–10:30 Hall B');
+
+  // Behind the workshop, which changes the order of the list. The next key still moves the same session.
+  await keynote.focus();
+  for (let step = 0; step < 12; step += 1) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Opening keynote: 12:30–13:30, Hall B')).toBeVisible();
+  await expect(keynote).toBeFocused();
+});
+
 test('somebody else cannot open my event, and a signed-out visitor is sent to sign in', async ({
   page,
 }) => {
